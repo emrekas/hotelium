@@ -276,7 +276,7 @@ namespace Hotelium.Tests.Application
             harness.Facade.SetActiveConfig(cfg);
 
             var importRes = await harness.Facade.ImportPropertyAsync(new ImportPropertyCommand("DEMO-MUC"));
-            Assert.That(harness.Facade.StartNewGameFromSnapshot(importRes.Value!, seed: 55UL, PropertyStartMode.AutoPlaceImportedRooms).IsSuccess, Is.True);
+            Assert.That(harness.Facade.StartNewGameFromSnapshot(importRes.Value!, seed: 55UL, PropertyStartMode.AutoPlaceImportedRooms, includeStarterTeam: false, seedOpeningArrivals: false).IsSuccess, Is.True);
 
             // Hire receptionists (morning + evening), housekeeper, and technician so rooms stay repaired & bookable.
             Assert.That(harness.Facade.HireEmployee(new HireEmployeeCommand("Eva", EmployeeRole.Receptionist, 80, shiftStartMinuteOfDay: 420)).IsSuccess, Is.True);

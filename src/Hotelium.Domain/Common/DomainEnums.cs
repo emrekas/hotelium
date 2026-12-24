@@ -154,6 +154,21 @@ namespace Hotelium.Domain.Common
         DemolishRefund = 14
     }
 
+    public enum GuestVisualState
+    {
+        TaxiArriving = 0,
+        WalkingToReception = 1,
+        QueuingAtReception = 2,
+        CheckingIn = 3,
+        WalkingToRoom = 4,
+        InRoomResting = 5,
+        InRoomActive = 6,
+        WalkingToCheckOut = 7,
+        CheckingOut = 8,
+        LeavingToTaxi = 9,
+        Departed = 10
+    }
+
     public enum LoanTier
     {
         Starter = 0,

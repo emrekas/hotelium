@@ -133,7 +133,7 @@ namespace Hotelium.Tests.Application
 
             Assert.That(roomPlacedCount, Is.GreaterThanOrEqualTo(10));
             Assert.That(txCount, Is.GreaterThan(0));
-            Assert.That(hiredCount, Is.EqualTo(1));
+            Assert.That(hiredCount, Is.EqualTo(5), "4 starter team members + 1 hired candidate.");
             Assert.That(nightAuditCount, Is.EqualTo(1));
         }
     }

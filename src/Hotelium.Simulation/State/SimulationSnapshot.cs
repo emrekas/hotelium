@@ -95,6 +95,7 @@ namespace Hotelium.Simulation.State
         public ReputationState Reputation { get; set; }
         public List<MarketEvent> MarketEvents { get; set; }
         public SimulationSaveSnapshot Simulation { get; set; }
+        public List<GuestAgentSnapshot> GuestAgents { get; set; }
 
         public SimulationWorldSnapshot(
             Hotel hotel,
@@ -112,7 +113,8 @@ namespace Hotelium.Simulation.State
             MarketingState marketing,
             ReputationState reputation,
             List<MarketEvent> marketEvents,
-            SimulationSaveSnapshot simulation)
+            SimulationSaveSnapshot simulation,
+            List<GuestAgentSnapshot>? guestAgents = null)
         {
             Hotel = hotel;
             FloorGrid = floorGrid;
@@ -130,6 +132,30 @@ namespace Hotelium.Simulation.State
             Reputation = reputation;
             MarketEvents = marketEvents;
             Simulation = simulation;
+            GuestAgents = guestAgents ?? new List<GuestAgentSnapshot>();
         }
+    }
+
+    public sealed class GuestAgentSnapshot
+    {
+        public Guid ReservationId { get; set; }
+        public Guid GuestId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public GuestSegment Segment { get; set; }
+        public int PartySize { get; set; }
+        public Guid? AssignedPlacedRoomId { get; set; }
+        public Guid? AssignedUnitId { get; set; }
+        public string AssignedUnitNumber { get; set; } = string.Empty;
+        public GuestVisualState VisualState { get; set; }
+        public int CurrentTileX { get; set; }
+        public int CurrentTileY { get; set; }
+        public int TargetTileX { get; set; }
+        public int TargetTileY { get; set; }
+        public float MoveProgress { get; set; }
+        public float MoodScore { get; set; }
+        public int StayNights { get; set; }
+        public decimal NightlyRate { get; set; }
+        public int StateTimerMinutes { get; set; }
+        public int WanderCooldownMinutes { get; set; }
     }
 }

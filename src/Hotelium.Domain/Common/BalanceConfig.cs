@@ -99,6 +99,7 @@ namespace Hotelium.Domain.Common
         public List<LoanTierConfig> LoanTiers { get; set; } = new List<LoanTierConfig>();
         public List<MarketingTierConfig> MarketingTiers { get; set; } = new List<MarketingTierConfig>();
         public List<ProgressionTierConfig> ProgressionTiers { get; set; } = new List<ProgressionTierConfig>();
+        public List<FurnitureItemDefinition> FurnitureCatalog { get; set; } = new List<FurnitureItemDefinition>();
 
         public static BalanceConfig CreateDefault()
         {
@@ -154,6 +155,29 @@ namespace Hotelium.Domain.Common
                     new ProgressionTierConfig { Tier = ProgressionTier.Tier1Startup, MinBookableRooms = 0, MinReputation = 0f, MinProfitableMonths = 0, MinCash = 0m },
                     new ProgressionTierConfig { Tier = ProgressionTier.Tier2Boutique, MinBookableRooms = 8, MinReputation = 55f, MinProfitableMonths = 1, MinCash = 0m },
                     new ProgressionTierConfig { Tier = ProgressionTier.Tier3CityHotel, MinBookableRooms = 14, MinReputation = 65f, MinProfitableMonths = 0, MinCash = 100000m }
+                },
+                FurnitureCatalog = new List<FurnitureItemDefinition>
+                {
+                    // Reception (4)
+                    new FurnitureItemDefinition { Key = "reception_desk_oak", DisplayName = "Oak Reception Desk", Category = RoomCategory.Reception, CostEur = 900m, CheckInSpeedBonusPct = 12f, PrestigeBonus = 4f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "reception_desk_marble", DisplayName = "Marble Front Desk", Category = RoomCategory.Reception, CostEur = 2800m, CheckInSpeedBonusPct = 28f, ComfortBonus = 3f, PrestigeBonus = 12f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "reception_luggage_rack", DisplayName = "Brass Luggage Rack", Category = RoomCategory.Reception, CostEur = 650m, CheckInSpeedBonusPct = 8f, ComfortBonus = 4f, PrestigeBonus = 3f, MaxPerRoom = 2 },
+                    new FurnitureItemDefinition { Key = "reception_key_cabinet", DisplayName = "Keycard Dispatch Cabinet", Category = RoomCategory.Reception, CostEur = 1100m, CheckInSpeedBonusPct = 15f, PrestigeBonus = 2f, MaxPerRoom = 1 },
+                    // GuestRoom (4)
+                    new FurnitureItemDefinition { Key = "guest_bed_single", DisplayName = "Comfort Single Bed", Category = RoomCategory.GuestRoom, CostEur = 700m, ComfortBonus = 8f, PrestigeBonus = 3f, RateBonusPct = 4f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "guest_bed_king", DisplayName = "Luxury King Bed", Category = RoomCategory.GuestRoom, CostEur = 1800m, ComfortBonus = 18f, PrestigeBonus = 10f, RateBonusPct = 10f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "guest_tv_55", DisplayName = "55\" Smart TV", Category = RoomCategory.GuestRoom, CostEur = 850m, ComfortBonus = 10f, PrestigeBonus = 5f, RateBonusPct = 5f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "guest_minibar", DisplayName = "Stocked Minibar", Category = RoomCategory.GuestRoom, CostEur = 650m, ComfortBonus = 8f, PrestigeBonus = 6f, RateBonusPct = 6f, MaxPerRoom = 1 },
+                    // HousekeepingRoom (4)
+                    new FurnitureItemDefinition { Key = "hk_cart_standard", DisplayName = "Standard Supply Cart", Category = RoomCategory.HousekeepingRoom, CostEur = 550m, CleanSpeedBonusPct = 12f, MaxPerRoom = 2 },
+                    new FurnitureItemDefinition { Key = "hk_cart_deluxe", DisplayName = "Deluxe Housekeeping Cart", Category = RoomCategory.HousekeepingRoom, CostEur = 1400m, CleanSpeedBonusPct = 25f, PrestigeBonus = 2f, MaxPerRoom = 2 },
+                    new FurnitureItemDefinition { Key = "hk_linen_shelf", DisplayName = "Organized Linen Rack", Category = RoomCategory.HousekeepingRoom, CostEur = 700m, CleanSpeedBonusPct = 10f, ComfortBonus = 2f, MaxPerRoom = 2 },
+                    new FurnitureItemDefinition { Key = "hk_ironing_station", DisplayName = "Steam & Iron Station", Category = RoomCategory.HousekeepingRoom, CostEur = 950m, CleanSpeedBonusPct = 15f, ComfortBonus = 3f, MaxPerRoom = 1 },
+                    // StaffRoom (4)
+                    new FurnitureItemDefinition { Key = "staff_locker_basic", DisplayName = "Staff Lockers", Category = RoomCategory.StaffRoom, CostEur = 450m, MoraleRecoveryBonusPct = 10f, FatigueRecoveryBonusPct = 8f, MaxPerRoom = 2 },
+                    new FurnitureItemDefinition { Key = "staff_coffee_machine", DisplayName = "Espresso Machine", Category = RoomCategory.StaffRoom, CostEur = 1100m, MoraleRecoveryBonusPct = 22f, FatigueRecoveryBonusPct = 20f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "staff_vending_snacks", DisplayName = "Snack Vending Machine", Category = RoomCategory.StaffRoom, CostEur = 1250m, MoraleRecoveryBonusPct = 18f, FatigueRecoveryBonusPct = 15f, MaxPerRoom = 1 },
+                    new FurnitureItemDefinition { Key = "staff_tool_cabinet", DisplayName = "Pro Tool Cabinet", Category = RoomCategory.StaffRoom, CostEur = 1350m, RepairSpeedBonusPct = 25f, MoraleRecoveryBonusPct = 6f, MaxPerRoom = 1 }
                 }
             };
         }
@@ -213,6 +237,25 @@ namespace Hotelium.Domain.Common
             return cfg;
         }
 
+        public FurnitureItemDefinition? GetFurnitureItem(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key) || FurnitureCatalog == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < FurnitureCatalog.Count; i++)
+            {
+                FurnitureItemDefinition item = FurnitureCatalog[i];
+                if (string.Equals(item.Key, key, StringComparison.Ordinal))
+                {
+                    return item;
+                }
+            }
+
+            return null;
+        }
+
         public DomainResult Validate()
         {
             if (DefaultGridWidth < 4 || DefaultGridHeight < 4)
@@ -269,6 +312,28 @@ namespace Hotelium.Domain.Common
             if (GuestSegments == null || GuestSegments.Count == 0)
             {
                 return DomainResult.Fail("CONFIG_MISSING_SEGMENTS", "GuestSegments must not be empty.");
+            }
+
+            if (FurnitureCatalog != null)
+            {
+                for (int i = 0; i < FurnitureCatalog.Count; i++)
+                {
+                    FurnitureItemDefinition f = FurnitureCatalog[i];
+                    if (string.IsNullOrWhiteSpace(f.Key))
+                    {
+                        return DomainResult.Fail("CONFIG_INVALID_FURNITURE", "FurnitureCatalog item Key cannot be empty.");
+                    }
+
+                    if (f.CostEur < 0m)
+                    {
+                        return DomainResult.Fail("CONFIG_INVALID_FURNITURE", $"Furniture item '{f.Key}' CostEur cannot be negative.");
+                    }
+
+                    if (f.MaxPerRoom < 1)
+                    {
+                        return DomainResult.Fail("CONFIG_INVALID_FURNITURE", $"Furniture item '{f.Key}' MaxPerRoom must be >= 1.");
+                    }
+                }
             }
 
             return DomainResult.Ok();
@@ -354,5 +419,22 @@ namespace Hotelium.Domain.Common
         public float MinReputation { get; set; }
         public int MinProfitableMonths { get; set; }
         public decimal MinCash { get; set; }
+    }
+
+    public sealed class FurnitureItemDefinition
+    {
+        public string Key { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public RoomCategory Category { get; set; }
+        public decimal CostEur { get; set; }
+        public float CheckInSpeedBonusPct { get; set; }
+        public float CleanSpeedBonusPct { get; set; }
+        public float RepairSpeedBonusPct { get; set; }
+        public float ComfortBonus { get; set; }
+        public float PrestigeBonus { get; set; }
+        public float RateBonusPct { get; set; }
+        public float MoraleRecoveryBonusPct { get; set; }
+        public float FatigueRecoveryBonusPct { get; set; }
+        public int MaxPerRoom { get; set; } = 1;
     }
 }

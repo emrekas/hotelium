@@ -24,7 +24,9 @@ namespace Hotelium.Application.Services
             BalanceConfig config,
             ulong seed,
             PropertyStartMode startMode,
-            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
+            bool includeStarterTeam = true,
+            bool seedOpeningArrivals = true)
         {
             if (snapshot is null) throw new ArgumentNullException(nameof(snapshot));
             if (config is null) throw new ArgumentNullException(nameof(config));
@@ -177,6 +179,15 @@ namespace Hotelium.Application.Services
             if (startMode == PropertyStartMode.AutoPlaceImportedRooms)
             {
                 AutoPlacer.PlaceImportedRooms(engine, chargeCost: true);
+                if (includeStarterTeam)
+                {
+                    engine.SeedStarterTeam();
+                }
+
+                if (seedOpeningArrivals)
+                {
+                    engine.SeedOpeningArrivals();
+                }
             }
             else
             {

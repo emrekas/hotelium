@@ -235,6 +235,36 @@ namespace Hotelium.Simulation
             var navigation = new GridNavigationService();
             navigation.EnsureCacheValid(world.FloorGrid);
 
+            if (snapshot.GuestAgents != null && snapshot.GuestAgents.Count > 0)
+            {
+                for (int i = 0; i < snapshot.GuestAgents.Count; i++)
+                {
+                    GuestAgentSnapshot ga = snapshot.GuestAgents[i];
+                    world.AddGuestAgent(GuestAgent.Rehydrate(
+                        ReservationId.From(ga.ReservationId),
+                        GuestId.From(ga.GuestId),
+                        ga.DisplayName,
+                        ga.Segment,
+                        ga.PartySize,
+                        ga.AssignedPlacedRoomId.HasValue ? PlacedRoomId.From(ga.AssignedPlacedRoomId.Value) : (PlacedRoomId?)null,
+                        ga.AssignedUnitId.HasValue ? UnitId.From(ga.AssignedUnitId.Value) : (UnitId?)null,
+                        ga.AssignedUnitNumber,
+                        ga.VisualState,
+                        new GridCoord(ga.CurrentTileX, ga.CurrentTileY),
+                        new GridCoord(ga.TargetTileX, ga.TargetTileY),
+                        ga.MoveProgress,
+                        ga.MoodScore,
+                        ga.StayNights,
+                        ga.NightlyRate,
+                        ga.StateTimerMinutes,
+                        ga.WanderCooldownMinutes));
+                }
+            }
+            else
+            {
+                GuestAgentSystem.RebuildFromReservations(world, navigation);
+            }
+
             var context = new SimulationContext(world, config, clock, random, scheduler, navigation);
             return new SimulationEngine(context);
         }
@@ -264,6 +294,34 @@ namespace Hotelium.Simulation
                 ScheduledEvents = eventDtos
             };
 
+            var guestAgentDtos = new List<GuestAgentSnapshot>(World.GuestAgents.Count);
+            for (int i = 0; i < World.GuestAgents.Count; i++)
+            {
+                GuestAgent ga = World.GuestAgents[i];
+                guestAgentDtos.Add(new GuestAgentSnapshot
+                {
+                    ReservationId = ga.ReservationId.Value,
+                    GuestId = ga.GuestId.Value,
+                    DisplayName = ga.DisplayName,
+                    Segment = ga.Segment,
+                    PartySize = ga.PartySize,
+                    AssignedPlacedRoomId = ga.AssignedPlacedRoomId?.Value,
+                    AssignedUnitId = ga.AssignedUnitId?.Value,
+                    AssignedUnitNumber = ga.AssignedUnitNumber,
+                    VisualState = ga.VisualState,
+                    CurrentTileX = ga.CurrentTile.X,
+                    CurrentTileY = ga.CurrentTile.Y,
+                    TargetTileX = ga.TargetTile.X,
+                    TargetTileY = ga.TargetTile.Y,
+                    MoveProgress = ga.MoveProgress,
+                    MoodScore = ga.MoodScore,
+                    StayNights = ga.StayNights,
+                    NightlyRate = ga.NightlyRate,
+                    StateTimerMinutes = ga.StateTimerMinutes,
+                    WanderCooldownMinutes = ga.WanderCooldownMinutes
+                });
+            }
+
             return new SimulationWorldSnapshot(
                 World.Hotel,
                 World.FloorGrid,
@@ -280,7 +338,8 @@ namespace Hotelium.Simulation
                 World.Marketing,
                 World.Reputation,
                 new List<MarketEvent>(World.MarketEvents),
-                simDto);
+                simDto,
+                guestAgentDtos);
         }
 
         public string ComputeStateHash()
@@ -596,9 +655,7 @@ namespace Hotelium.Simulation
                 World.Hotel.CurrencyCode);
 
             Navigation.EnsureCacheValid(World.FloorGrid);
-            GridCoord spawnTile = startTile
-                ?? Navigation.PrimaryReception?.WorkAnchorTile
-                ?? World.FloorGrid.EntranceTile;
+            GridCoord spawnTile = startTile ?? ResolveSpawnTileForRole(role);
 
             int resolvedShiftStart = shiftStartMinuteOfDay ?? GetDefaultShiftStartMinuteOfDay(role);
 
@@ -613,8 +670,289 @@ namespace Hotelium.Simulation
                 spawnTile);
 
             World.AddEmployee(emp);
-            _context.Emit(new EmployeeHiredEvent(TotalGameMinutes, emp.Id, emp.Role));
+            _context.Emit(new EmployeeHiredEvent(TotalGameMinutes, emp.Id, emp.Role, emp.DisplayName));
             return DomainResult<Employee>.Ok(emp);
+        }
+
+        private GridCoord ResolveSpawnTileForRole(EmployeeRole role)
+        {
+            switch (role)
+            {
+                case EmployeeRole.Receptionist:
+                    return Navigation.PrimaryReception?.WorkAnchorTile ?? World.FloorGrid.EntranceTile;
+                case EmployeeRole.Housekeeper:
+                    return Navigation.PrimaryHousekeepingRoom?.WorkAnchorTile
+                           ?? Navigation.PrimaryReception?.WorkAnchorTile
+                           ?? World.FloorGrid.EntranceTile;
+                case EmployeeRole.MaintenanceTechnician:
+                    return Navigation.PrimaryStaffRoom?.WorkAnchorTile
+                           ?? Navigation.PrimaryReception?.WorkAnchorTile
+                           ?? World.FloorGrid.EntranceTile;
+                default:
+                    return Navigation.PrimaryReception?.WorkAnchorTile ?? World.FloorGrid.EntranceTile;
+            }
+        }
+
+        /// <summary>
+        /// Seeds a lively opening starter team (2 Receptionists for full day coverage, 1 Housekeeper, 1 Maintenance Tech)
+        /// with zero hiring fee so players see active staff immediately on Day 1.
+        /// </summary>
+        public int SeedStarterTeam()
+        {
+            if (World.Employees.Count > 0)
+            {
+                return 0;
+            }
+
+            Navigation.EnsureCacheValid(World.FloorGrid);
+            if (Navigation.PrimaryReception == null && Navigation.PrimaryHousekeepingRoom == null)
+            {
+                return 0;
+            }
+
+            int dayStart = Config.StartingMinuteOfDay;
+            int hired = 0;
+            if (HireEmployee("Lena Braun", EmployeeRole.Receptionist, 62, shiftStartMinuteOfDay: dayStart).IsSuccess) hired++;
+            if (HireEmployee("Marcus Klein", EmployeeRole.Receptionist, 58, shiftStartMinuteOfDay: DefaultReceptionistShiftStartMinuteOfDay).IsSuccess) hired++;
+            if (HireEmployee("Hannah Weber", EmployeeRole.Housekeeper, 60, shiftStartMinuteOfDay: dayStart).IsSuccess) hired++;
+            if (HireEmployee("Lukas Meyer", EmployeeRole.MaintenanceTechnician, 55, shiftStartMinuteOfDay: dayStart).IsSuccess) hired++;
+            return hired;
+        }
+
+        /// <summary>
+        /// Seeds up to 3 immediate Day 1 guest arrivals checking in shortly after game start
+        /// so the hotel feels alive right away without waiting until 15:00.
+        /// </summary>
+        public int SeedOpeningArrivals()
+        {
+            var bookableUnits = new List<Unit>();
+            // Prefer sparkling-clean ready units so Day 1 opening guests check in right away.
+            for (int i = 0; i < World.SortedUnits.Count; i++)
+            {
+                Unit u = World.SortedUnits[i];
+                if (u.IsReadyForCheckIn)
+                {
+                    bookableUnits.Add(u);
+                }
+            }
+
+            if (bookableUnits.Count < 3)
+            {
+                for (int i = 0; i < World.SortedUnits.Count; i++)
+                {
+                    Unit u = World.SortedUnits[i];
+                    if (u.IsBookable && !u.IsOccupied && !bookableUnits.Contains(u))
+                    {
+                        bookableUnits.Add(u);
+                    }
+                }
+            }
+
+            if (bookableUnits.Count == 0)
+            {
+                return 0;
+            }
+
+            (string Name, GuestSegment Segment, int Nights, int DelayMinutes)[] openingSpecs =
+            {
+                ("Clara Hoffmann", GuestSegment.Business, 2, 5),
+                ("Jonas Keller", GuestSegment.Tourist, 2, 25),
+                ("Sofia Wagner", GuestSegment.EventVisitor, 1, 55)
+            };
+
+            GameDate today = Clock.CurrentDate;
+            int seeded = 0;
+
+            for (int i = 0; i < openingSpecs.Length && i < bookableUnits.Count; i++)
+            {
+                var spec = openingSpecs[i];
+                Unit unit = bookableUnits[i];
+                RoomType? rt = World.GetRoomType(unit.RoomTypeId);
+                if (rt == null) continue;
+
+                GameDate checkOut = today.AddDays(spec.Nights);
+                if (World.HasActiveUnitConflict(unit.Id, today, checkOut))
+                {
+                    continue;
+                }
+
+                var guest = new Guest(
+                    _context.NextGuestId(),
+                    spec.Name,
+                    spec.Segment,
+                    Math.Min(unit.MaxOccupancy, spec.Segment == GuestSegment.Tourist ? 2 : 1),
+                    spec.Nights,
+                    rt.BaseNightlyPrice,
+                    priceSensitivity: 0.45f,
+                    serviceExpectation: 0.55f,
+                    new[] { "EarlyArrival" });
+                World.AddGuest(guest);
+
+                var res = new Reservation(
+                    _context.NextReservationId(),
+                    guest.Id,
+                    rt.Id,
+                    unit.Id,
+                    today,
+                    checkOut,
+                    guest.PartySize,
+                    rt.PlayerNightlyRate,
+                    TotalGameMinutes);
+                World.AddReservation(res);
+                _context.Emit(new ReservationCreatedEvent(TotalGameMinutes, res.Id, unit.Id, guest.Segment));
+
+                long arrivalMinute = TotalGameMinutes + spec.DelayMinutes;
+                _context.Schedule(
+                    arrivalMinute,
+                    ScheduledEventTypes.CheckInArrival,
+                    referenceId: res.Id.Value,
+                    intPayload: 0,
+                    stringPayload: SimulationContext.FormatLong(arrivalMinute));
+                _context.Schedule(
+                    today.ToMidnightGameMinute() + 1410,
+                    ScheduledEventTypes.ReservationNoShowCheck,
+                    referenceId: res.Id.Value);
+
+                seeded++;
+            }
+
+            return seeded;
+        }
+
+        public DomainResult SendEmployeeToBreak(EmployeeId employeeId, int durationMinutes = 30)
+        {
+            Employee? emp = World.GetEmployee(employeeId);
+            if (emp == null || emp.State == EmployeeState.Resigned)
+            {
+                return DomainResult.Fail("EMPLOYEE_NOT_FOUND", $"Employee '{employeeId}' not found.");
+            }
+
+            EmployeeAiAndTaskSystem.ReleaseEmployeeTask(World, emp);
+            emp.StartManualBreak(durationMinutes);
+            _context.Emit(new EmployeeSentToBreakEvent(TotalGameMinutes, emp.Id, emp.DisplayName));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult GiveEmployeeRaise(EmployeeId employeeId, decimal percentIncrease = 0.10m)
+        {
+            Employee? emp = World.GetEmployee(employeeId);
+            if (emp == null || emp.State == EmployeeState.Resigned)
+            {
+                return DomainResult.Fail("EMPLOYEE_NOT_FOUND", $"Employee '{employeeId}' not found.");
+            }
+
+            if (percentIncrease <= 0m || percentIncrease > 1.00m)
+            {
+                return DomainResult.Fail("INVALID_RAISE_PERCENT", "Raise percentage must be between 0% and 100%.");
+            }
+
+            Money oldSalary = emp.MonthlySalary;
+            Money newSalary = Money.Of(oldSalary.Amount * (1m + percentIncrease), oldSalary.CurrencyCode);
+            emp.AdjustSalary(newSalary);
+            const float moraleBoost = 20f;
+            emp.AdjustMorale(moraleBoost);
+            _context.Emit(new EmployeeRaiseGivenEvent(TotalGameMinutes, emp.Id, emp.DisplayName, oldSalary, newSalary, moraleBoost));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult SetEmployeeShift(EmployeeId employeeId, int shiftStartMinuteOfDay, int shiftDurationMinutes = 480)
+        {
+            Employee? emp = World.GetEmployee(employeeId);
+            if (emp == null || emp.State == EmployeeState.Resigned)
+            {
+                return DomainResult.Fail("EMPLOYEE_NOT_FOUND", $"Employee '{employeeId}' not found.");
+            }
+
+            emp.SetShift(shiftStartMinuteOfDay, shiftDurationMinutes);
+            _context.Emit(new EmployeeShiftChangedEvent(
+                TotalGameMinutes, emp.Id, emp.DisplayName, emp.ShiftStartMinuteOfDay, emp.ShiftDurationMinutes));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult PlaceFurniture(PlacedRoomId roomId, string itemKey)
+        {
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            if (room == null)
+            {
+                return DomainResult.Fail("ROOM_NOT_FOUND", $"Placed room '{roomId}' not found.");
+            }
+
+            FurnitureItemDefinition? item = Config.GetFurnitureItem(itemKey);
+            if (item == null)
+            {
+                return DomainResult.Fail("FURNITURE_NOT_FOUND", $"Furniture item '{itemKey}' not found in catalog.");
+            }
+
+            if (item.Category != room.Category)
+            {
+                return DomainResult.Fail(
+                    "FURNITURE_CATEGORY_MISMATCH",
+                    $"'{item.DisplayName}' requires a {item.Category}, not {room.Category}.");
+            }
+
+            int existingCount = room.CountFurniture(item.Key);
+            if (existingCount >= item.MaxPerRoom)
+            {
+                return DomainResult.Fail(
+                    "FURNITURE_LIMIT_REACHED",
+                    $"Maximum {item.MaxPerRoom}x '{item.DisplayName}' allowed per room.");
+            }
+
+            Money cost = Money.Of(item.CostEur, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult.Fail(
+                    "INSUFFICIENT_FUNDS",
+                    $"Need {cost} to install '{item.DisplayName}', have {World.Ledger.CurrentBalance}.");
+            }
+
+            room.AddFurniture(item.Key);
+            if (cost.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.ConstructionCapEx,
+                    -cost,
+                    $"Installed {item.DisplayName}",
+                    room.Id.Value);
+            }
+
+            _context.Emit(new FurniturePlacedEvent(TotalGameMinutes, room.Id, item.Key, item.DisplayName, cost));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult<Money> RemoveFurniture(PlacedRoomId roomId, string itemKey)
+        {
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            if (room == null)
+            {
+                return DomainResult<Money>.Fail("ROOM_NOT_FOUND", $"Placed room '{roomId}' not found.");
+            }
+
+            FurnitureItemDefinition? item = Config.GetFurnitureItem(itemKey);
+            if (item == null)
+            {
+                return DomainResult<Money>.Fail("FURNITURE_NOT_FOUND", $"Furniture item '{itemKey}' not found in catalog.");
+            }
+
+            if (!room.RemoveFurniture(item.Key))
+            {
+                return DomainResult<Money>.Fail("FURNITURE_NOT_INSTALLED", $"'{item.DisplayName}' is not installed in this room.");
+            }
+
+            Money refund = Money.Of(item.CostEur, World.Hotel.CurrencyCode) * Config.DemolishRefundRatio;
+            if (refund.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.DemolishRefund,
+                    refund,
+                    $"Removed {item.DisplayName} (50% refund)",
+                    room.Id.Value);
+            }
+
+            _context.Emit(new FurnitureRemovedEvent(TotalGameMinutes, room.Id, item.Key, item.DisplayName, refund));
+            return DomainResult<Money>.Ok(refund);
         }
 
         public DomainResult FireEmployee(EmployeeId employeeId)

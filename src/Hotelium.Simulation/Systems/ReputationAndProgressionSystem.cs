@@ -69,6 +69,11 @@ namespace Hotelium.Simulation.Systems
                 Guest? guest = world.GetGuest(rec.Reservation.GuestId);
                 RoomType? roomType = world.GetRoomType(rec.Reservation.RoomTypeId);
 
+                Domain.Building.PlacedRoom? placedRoom = rec.Unit.PlacedRoomId.HasValue
+                    ? world.FloorGrid.GetRoomById(rec.Unit.PlacedRoomId.Value)
+                    : null;
+                RoomFurnitureBonuses furnitureBonuses = FurnitureBonusHelper.SumRoomBonuses(placedRoom, cfg);
+
                 SatisfactionBreakdown breakdown = ComputeSatisfactionBreakdown(
                     cfg,
                     rec.Reservation,
@@ -78,7 +83,8 @@ namespace Hotelium.Simulation.Systems
                     roomType,
                     rec.Receptionist,
                     hasHkRoom,
-                    hasStaffRoom);
+                    hasStaffRoom,
+                    furnitureBonuses);
 
                 rec.Stay.CompleteCheckOut(context.CurrentGameMinute, breakdown, cfg.SatisfactionWeights);
                 float stayScore = rec.Stay.FinalSatisfactionScore ?? 50f;
@@ -104,7 +110,9 @@ namespace Hotelium.Simulation.Systems
                     rec.Reservation.Id,
                     rec.Stay.Id,
                     rec.Unit.Id,
-                    stayScore));
+                    stayScore,
+                    guest?.DisplayName,
+                    rec.Unit.UnitNumber));
             }
         }
 
@@ -117,7 +125,8 @@ namespace Hotelium.Simulation.Systems
             RoomType? roomType,
             Employee? receptionist,
             bool hasHkRoom,
-            bool hasStaffRoom)
+            bool hasStaffRoom,
+            RoomFurnitureBonuses furnitureBonuses)
         {
             // Cleanliness (30%)
             float cleanliness = stay.ConditionAtCheckIn == UnitCondition.Clean
@@ -128,10 +137,11 @@ namespace Hotelium.Simulation.Systems
                 cleanliness -= 15f;
             }
 
-            // Room Quality & Maintenance (20%)
+            // Room Quality & Maintenance (20%) — boosted by installed guest room furniture
             float baseQuality = roomType?.BaseQuality ?? 55f;
             float expectation = guest?.ServiceExpectation ?? 0.55f;
-            float quality = baseQuality + 15f - ((expectation - 0.5f) * 20f);
+            float quality = baseQuality + 15f - ((expectation - 0.5f) * 20f)
+                            + furnitureBonuses.ComfortBonus + (furnitureBonuses.PrestigeBonus * 0.5f);
             if (unit.Maintenance == MaintenanceState.OutOfService) quality -= 20f;
             if (unit.Maintenance == MaintenanceState.OutOfOrder) quality -= 40f;
             if (unit.WearLevel > 40f) quality -= 10f;
@@ -140,7 +150,7 @@ namespace Hotelium.Simulation.Systems
             int skill = receptionist?.Skill ?? 50;
             float checkInService = 100f - (stay.CheckInWaitMinutes * 1.5f) + ((skill - 50) * 0.3f);
 
-            // Value for Money (20% — GDD §6)
+            // Value for Money (20% — GDD §6), fair price scales with furniture RateBonusPct
             float fairPriceMult = 1.0f;
             if (guest != null)
             {
@@ -154,7 +164,9 @@ namespace Hotelium.Simulation.Systems
                 }
             }
 
-            decimal fairPrice = (roomType?.BaseNightlyPrice.Amount ?? reservation.LockedNightlyRate.Amount) * (decimal)fairPriceMult;
+            decimal fairPrice = (roomType?.BaseNightlyPrice.Amount ?? reservation.LockedNightlyRate.Amount) *
+                                (decimal)fairPriceMult *
+                                (1m + ((decimal)furnitureBonuses.RateBonusPct / 100m));
             if (fairPrice <= 0m) fairPrice = 1m;
             decimal ratio = reservation.LockedNightlyRate.Amount / fairPrice;
             float valueForMoney = 80f - ((float)(ratio - 1.0m) * 80f);

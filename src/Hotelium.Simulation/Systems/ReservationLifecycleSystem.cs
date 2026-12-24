@@ -142,6 +142,8 @@ namespace Hotelium.Simulation.Systems
             context.Navigation.EnsureCacheValid(world.FloorGrid);
             PlacedRoomId? receptionId = context.Navigation.PrimaryReception?.Id ?? unit.PlacedRoomId;
 
+            GuestAgentSystem.SpawnForArrival(context, res, unit);
+
             var task = new OperationalTask(
                 context.NextTaskId(),
                 OperationalTaskType.CheckIn,
@@ -206,7 +208,51 @@ namespace Hotelium.Simulation.Systems
                 unit.Condition);
             world.AddStay(stay);
 
-            context.Emit(new GuestCheckedInEvent(context.CurrentGameMinute, res.Id, stay.Id, unit.Id));
+            // Post first night's room payment immediately at check-in so player hears/sees cash flow live.
+            // NightAudit checks folio description to avoid double-charging this business day.
+            if (context.CurrentDay >= res.CheckInDate && context.CurrentDay < res.CheckOutDate)
+            {
+                string nightDesc = $"Room night ({context.CurrentDay})";
+                bool alreadyPosted = false;
+                for (int i = 0; i < res.Folio.Items.Count; i++)
+                {
+                    if (res.Folio.Items[i].Type == FolioLineItemType.NightlyCharge &&
+                        string.Equals(res.Folio.Items[i].Description, nightDesc, StringComparison.Ordinal))
+                    {
+                        alreadyPosted = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyPosted)
+                {
+                    res.Folio.PostLineItem(
+                        FolioLineItemType.NightlyCharge,
+                        context.CurrentGameMinute,
+                        nightDesc,
+                        res.LockedNightlyRate,
+                        itemId: context.Random.Event.NextDeterministicGuid());
+                    res.Folio.RecordPayment(res.LockedNightlyRate);
+
+                    EconomyAndAuditSystem.PostTransaction(
+                        context,
+                        TransactionCategory.RoomRevenue,
+                        res.LockedNightlyRate,
+                        $"Check-in payment ({unit.UnitNumber}, {context.CurrentDay})",
+                        res.Id.Value,
+                        context.CurrentDay);
+                }
+            }
+
+            Domain.Guests.Guest? guest = world.GetGuest(res.GuestId);
+            context.Emit(new GuestCheckedInEvent(
+                context.CurrentGameMinute,
+                res.Id,
+                stay.Id,
+                unit.Id,
+                guest?.DisplayName,
+                unit.UnitNumber,
+                res.LockedNightlyRate.Amount));
         }
 
         /// <summary>

@@ -109,6 +109,10 @@ namespace Hotelium.Tests.Persistence
 
             Assert.That(actual.ProgressionTiers.Select(x => (x.Tier, x.MinBookableRooms, x.MinReputation, x.MinProfitableMonths, x.MinCash)),
                 Is.EqualTo(expected.ProgressionTiers.Select(x => (x.Tier, x.MinBookableRooms, x.MinReputation, x.MinProfitableMonths, x.MinCash))));
+
+            Assert.That(actual.FurnitureCatalog.Count, Is.EqualTo(16));
+            Assert.That(actual.FurnitureCatalog.Select(x => (x.Key, x.DisplayName, x.Category, x.CostEur, x.CheckInSpeedBonusPct, x.CleanSpeedBonusPct, x.RepairSpeedBonusPct, x.ComfortBonus, x.PrestigeBonus, x.RateBonusPct, x.MoraleRecoveryBonusPct, x.FatigueRecoveryBonusPct, x.MaxPerRoom)),
+                Is.EqualTo(expected.FurnitureCatalog.Select(x => (x.Key, x.DisplayName, x.Category, x.CostEur, x.CheckInSpeedBonusPct, x.CleanSpeedBonusPct, x.RepairSpeedBonusPct, x.ComfortBonus, x.PrestigeBonus, x.RateBonusPct, x.MoraleRecoveryBonusPct, x.FatigueRecoveryBonusPct, x.MaxPerRoom))));
         }
 
         [Test]

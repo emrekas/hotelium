@@ -72,7 +72,8 @@ namespace Hotelium.Application.Services
                 Marketing = new MarketingSaveData { ActiveTier = snapshot.Marketing.ActiveTier },
                 Reputation = MapReputation(snapshot.Reputation),
                 MarketEvents = MapMarketEvents(snapshot.MarketEvents),
-                Simulation = MapSimulation(snapshot.Simulation)
+                Simulation = MapSimulation(snapshot.Simulation),
+                GuestAgents = MapGuestAgents(snapshot.GuestAgents)
             };
 
             return payload;
@@ -128,6 +129,7 @@ namespace Hotelium.Application.Services
             ReputationState reputation = RehydrateReputation(payload.Reputation);
             List<MarketEvent> marketEvents = RehydrateMarketEvents(payload.MarketEvents);
             SimulationSaveSnapshot simulation = RehydrateSimulation(payload.Simulation);
+            List<GuestAgentSnapshot> guestAgents = RehydrateGuestAgents(payload.GuestAgents);
 
             return new SimulationWorldSnapshot(
                 hotel,
@@ -145,7 +147,8 @@ namespace Hotelium.Application.Services
                 marketing,
                 reputation,
                 marketEvents,
-                simulation);
+                simulation,
+                guestAgents);
         }
 
         private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
@@ -203,7 +206,8 @@ namespace Hotelium.Application.Services
                     BuildCostPaidAmount = r.BuildCostPaid.Amount,
                     IsConnectedToEntrance = r.IsConnectedToEntrance,
                     IsConnectedToReception = r.IsConnectedToReception,
-                    WorkAnchorTile = new GridCoordSaveData { X = r.WorkAnchorTile.X, Y = r.WorkAnchorTile.Y }
+                    WorkAnchorTile = new GridCoordSaveData { X = r.WorkAnchorTile.X, Y = r.WorkAnchorTile.Y },
+                    InstalledFurnitureKeys = new List<string>(r.InstalledFurnitureKeys)
                 });
             }
 
@@ -243,7 +247,8 @@ namespace Hotelium.Application.Services
                     Money.Of(r.BuildCostPaidAmount, currency),
                     r.IsConnectedToEntrance,
                     r.IsConnectedToReception,
-                    new GridCoord(r.WorkAnchorTile.X, r.WorkAnchorTile.Y)));
+                    new GridCoord(r.WorkAnchorTile.X, r.WorkAnchorTile.Y),
+                    r.InstalledFurnitureKeys));
             }
 
             return FloorGrid.Rehydrate(
@@ -577,7 +582,8 @@ namespace Hotelium.Application.Services
                     State = e.State,
                     CurrentTile = new GridCoordSaveData { X = e.CurrentTile.X, Y = e.CurrentTile.Y },
                     MoveProgress = e.MoveProgress,
-                    CurrentTaskId = e.CurrentTaskId?.Value
+                    CurrentTaskId = e.CurrentTaskId?.Value,
+                    BreakMinutesRemaining = e.BreakMinutesRemaining
                 });
             }
 
@@ -605,7 +611,8 @@ namespace Hotelium.Application.Services
                     e.State,
                     new GridCoord(e.CurrentTile.X, e.CurrentTile.Y),
                     e.MoveProgress,
-                    e.CurrentTaskId.HasValue ? TaskId.From(e.CurrentTaskId.Value) : (TaskId?)null));
+                    e.CurrentTaskId.HasValue ? TaskId.From(e.CurrentTaskId.Value) : (TaskId?)null,
+                    e.BreakMinutesRemaining));
             }
 
             return list;
@@ -1014,6 +1021,82 @@ namespace Hotelium.Application.Services
 
         private static SatisfactionBreakdown FromBreakdownDto(SatisfactionBreakdownSaveData d)
             => new SatisfactionBreakdown(d.Cleanliness, d.RoomQuality, d.CheckInService, d.ValueForMoney, d.Facilities);
+
+        private static List<GuestAgentSaveData> MapGuestAgents(List<GuestAgentSnapshot>? agents)
+        {
+            if (agents == null || agents.Count == 0)
+            {
+                return new List<GuestAgentSaveData>();
+            }
+
+            var list = new List<GuestAgentSaveData>(agents.Count);
+            for (int i = 0; i < agents.Count; i++)
+            {
+                GuestAgentSnapshot a = agents[i];
+                list.Add(new GuestAgentSaveData
+                {
+                    ReservationId = a.ReservationId,
+                    GuestId = a.GuestId,
+                    DisplayName = a.DisplayName,
+                    Segment = a.Segment,
+                    PartySize = a.PartySize,
+                    AssignedPlacedRoomId = a.AssignedPlacedRoomId,
+                    AssignedUnitId = a.AssignedUnitId,
+                    AssignedUnitNumber = a.AssignedUnitNumber,
+                    VisualState = a.VisualState,
+                    CurrentTileX = a.CurrentTileX,
+                    CurrentTileY = a.CurrentTileY,
+                    TargetTileX = a.TargetTileX,
+                    TargetTileY = a.TargetTileY,
+                    MoveProgress = a.MoveProgress,
+                    MoodScore = a.MoodScore,
+                    StayNights = a.StayNights,
+                    NightlyRate = a.NightlyRate,
+                    StateTimerMinutes = a.StateTimerMinutes,
+                    WanderCooldownMinutes = a.WanderCooldownMinutes
+                });
+            }
+
+            return list;
+        }
+
+        private static List<GuestAgentSnapshot> RehydrateGuestAgents(List<GuestAgentSaveData>? dtos)
+        {
+            if (dtos == null || dtos.Count == 0)
+            {
+                return new List<GuestAgentSnapshot>();
+            }
+
+            var list = new List<GuestAgentSnapshot>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                GuestAgentSaveData d = dtos[i];
+                list.Add(new GuestAgentSnapshot
+                {
+                    ReservationId = d.ReservationId,
+                    GuestId = d.GuestId,
+                    DisplayName = d.DisplayName,
+                    Segment = d.Segment,
+                    PartySize = d.PartySize,
+                    AssignedPlacedRoomId = d.AssignedPlacedRoomId,
+                    AssignedUnitId = d.AssignedUnitId,
+                    AssignedUnitNumber = d.AssignedUnitNumber,
+                    VisualState = d.VisualState,
+                    CurrentTileX = d.CurrentTileX,
+                    CurrentTileY = d.CurrentTileY,
+                    TargetTileX = d.TargetTileX,
+                    TargetTileY = d.TargetTileY,
+                    MoveProgress = d.MoveProgress,
+                    MoodScore = d.MoodScore,
+                    StayNights = d.StayNights,
+                    NightlyRate = d.NightlyRate,
+                    StateTimerMinutes = d.StateTimerMinutes,
+                    WanderCooldownMinutes = d.WanderCooldownMinutes
+                });
+            }
+
+            return list;
+        }
 
         private static int ClampMinuteOfDay(int minute)
         {

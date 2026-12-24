@@ -26,6 +26,7 @@ namespace Hotelium.Application.Abstractions
         public ReputationSaveData Reputation { get; set; } = new ReputationSaveData();
         public List<MarketEventSaveData> MarketEvents { get; set; } = new List<MarketEventSaveData>();
         public SimulationSaveData Simulation { get; set; } = new SimulationSaveData();
+        public List<GuestAgentSaveData> GuestAgents { get; set; } = new List<GuestAgentSaveData>();
     }
 
     public sealed class ExternalRefSaveData
@@ -95,6 +96,7 @@ namespace Hotelium.Application.Abstractions
         public bool IsConnectedToEntrance { get; set; }
         public bool IsConnectedToReception { get; set; }
         public GridCoordSaveData WorkAnchorTile { get; set; } = new GridCoordSaveData();
+        public List<string> InstalledFurnitureKeys { get; set; } = new List<string>();
     }
 
     public sealed class FloorGridSaveData
@@ -232,6 +234,7 @@ namespace Hotelium.Application.Abstractions
         public GridCoordSaveData CurrentTile { get; set; } = new GridCoordSaveData();
         public float MoveProgress { get; set; }
         public Guid? CurrentTaskId { get; set; }
+        public int BreakMinutesRemaining { get; set; }
     }
 
     public sealed class EmployeeCandidateSaveData
@@ -370,5 +373,28 @@ namespace Hotelium.Application.Abstractions
         public long NextEventSequenceId { get; set; } = 1;
         public Dictionary<string, RngStreamSaveData> RngStreams { get; set; } = new Dictionary<string, RngStreamSaveData>();
         public List<ScheduledEventSaveData> ScheduledEvents { get; set; } = new List<ScheduledEventSaveData>();
+    }
+
+    public sealed class GuestAgentSaveData
+    {
+        public Guid ReservationId { get; set; }
+        public Guid GuestId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public GuestSegment Segment { get; set; }
+        public int PartySize { get; set; }
+        public Guid? AssignedPlacedRoomId { get; set; }
+        public Guid? AssignedUnitId { get; set; }
+        public string AssignedUnitNumber { get; set; } = string.Empty;
+        public GuestVisualState VisualState { get; set; }
+        public int CurrentTileX { get; set; }
+        public int CurrentTileY { get; set; }
+        public int TargetTileX { get; set; }
+        public int TargetTileY { get; set; }
+        public float MoveProgress { get; set; }
+        public float MoodScore { get; set; }
+        public int StayNights { get; set; }
+        public decimal NightlyRate { get; set; }
+        public int StateTimerMinutes { get; set; }
+        public int WanderCooldownMinutes { get; set; }
     }
 }

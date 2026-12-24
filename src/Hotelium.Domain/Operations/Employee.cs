@@ -22,7 +22,7 @@ namespace Hotelium.Domain.Operations
         public int Skill { get; private set; }
         public float Morale { get; private set; }
         public float Fatigue { get; private set; }
-        public Money MonthlySalary { get; }
+        public Money MonthlySalary { get; private set; }
         public Money DailySalaryAccrual => MonthlySalary / 30m;
         public int ConsecutiveLowMoraleDays { get; private set; }
         public bool LowMoraleWarningIssued { get; private set; }
@@ -32,6 +32,7 @@ namespace Hotelium.Domain.Operations
         public GridCoord CurrentTile { get; private set; }
         public float MoveProgress { get; private set; }
         public TaskId? CurrentTaskId { get; private set; }
+        public int BreakMinutesRemaining { get; private set; }
 
         /// <summary>GDD §4 formula: Skill 50 = 1.0x, Skill 100 = 1.4x.</summary>
         public float SkillSpeedMultiplier => 0.6f + (0.008f * Skill);
@@ -79,7 +80,8 @@ namespace Hotelium.Domain.Operations
             EmployeeState state,
             GridCoord currentTile,
             float moveProgress,
-            TaskId? currentTaskId)
+            TaskId? currentTaskId,
+            int breakMinutesRemaining = 0)
         {
             return new Employee(id, displayName, role, skill, monthlySalary, shiftStartMinuteOfDay, shiftDurationMinutes, currentTile)
             {
@@ -89,7 +91,8 @@ namespace Hotelium.Domain.Operations
                 LowMoraleWarningIssued = lowMoraleWarningIssued,
                 State = state,
                 MoveProgress = Clamp01(moveProgress),
-                CurrentTaskId = currentTaskId
+                CurrentTaskId = currentTaskId,
+                BreakMinutesRemaining = Math.Max(0, breakMinutesRemaining)
             };
         }
 
@@ -127,6 +130,30 @@ namespace Hotelium.Domain.Operations
         {
             ShiftStartMinuteOfDay = ((startMinuteOfDay % GameDate.MinutesPerDay) + GameDate.MinutesPerDay) % GameDate.MinutesPerDay;
             ShiftDurationMinutes = Math.Max(60, Math.Min(GameDate.MinutesPerDay, durationMinutes));
+        }
+
+        public void AdjustSalary(Money newSalary)
+        {
+            if (newSalary.Amount < 0m)
+            {
+                throw new ArgumentOutOfRangeException(nameof(newSalary), "MonthlySalary cannot be negative.");
+            }
+
+            MonthlySalary = newSalary;
+        }
+
+        public void StartManualBreak(int durationMinutes = 30)
+        {
+            BreakMinutesRemaining = Math.Max(1, durationMinutes);
+            State = EmployeeState.Resting;
+        }
+
+        public void DecrementBreakMinute()
+        {
+            if (BreakMinutesRemaining > 0)
+            {
+                BreakMinutesRemaining--;
+            }
         }
 
         public void SetPosition(GridCoord tile, float moveProgress)

@@ -97,37 +97,57 @@ namespace Hotelium.Simulation.Systems
                     emp.SetState(EmployeeState.Idle);
                 }
 
-                // 2. Fatigue / Resting management
+                // 2. Fatigue / Resting management (walk to Staff Room & recover boosted by furniture)
                 if (!emp.CurrentTaskId.HasValue && (emp.Fatigue >= 95f || emp.State == EmployeeState.Resting))
                 {
-                    if (emp.Fatigue <= 15f)
+                    if (emp.BreakMinutesRemaining <= 0 && emp.Fatigue <= 15f)
                     {
                         emp.SetState(EmployeeState.Idle);
                     }
                     else
                     {
                         emp.SetState(EmployeeState.Resting);
-                        float recoveryRate = hasStaffRoom
+                        emp.DecrementBreakMinute();
+
+                        GridCoord restTile = nav.PrimaryStaffRoom?.WorkAnchorTile ?? ResolveHomeTile(world.FloorGrid, nav, emp);
+                        if (emp.CurrentTile != restTile &&
+                            nav.TryFindPath(world.FloorGrid, emp.CurrentTile, restTile, out IReadOnlyList<GridCoord> restPath) &&
+                            restPath.Count > 0)
+                        {
+                            emp.SetPosition(restPath[0], 0f);
+                        }
+
+                        var recoveryMults = FurnitureBonusHelper.GetStaffRecoveryMultipliers(world, cfg);
+                        float recoveryRate = (hasStaffRoom
                             ? cfg.FatigueRecoveryPerRestMinute
-                            : cfg.FatigueRecoveryPerRestMinute * 0.4f;
+                            : cfg.FatigueRecoveryPerRestMinute * 0.4f) * recoveryMults.FatigueMultiplier;
                         emp.AdjustFatigue(-recoveryRate);
+                        if (hasStaffRoom)
+                        {
+                            emp.AdjustMorale(0.15f * recoveryMults.MoraleMultiplier);
+                        }
                         continue;
                     }
                 }
 
-                // 3. Task Assignment for idle staff
+                // 3. Task Assignment for idle staff (walk calmly to home room when idle)
                 if (!emp.CurrentTaskId.HasValue)
                 {
-                    if (world.OpenTasks.Count == 0)
-                    {
-                        emp.SetState(EmployeeState.Idle);
-                        continue;
-                    }
-
-                    OperationalTask? bestTask = SelectBestPendingTask(context, emp);
+                    OperationalTask? bestTask = world.OpenTasks.Count > 0 ? SelectBestPendingTask(context, emp) : null;
                     if (bestTask == null)
                     {
-                        emp.SetState(EmployeeState.Idle);
+                        GridCoord homeTile = ResolveHomeTile(world.FloorGrid, nav, emp);
+                        if (emp.CurrentTile != homeTile &&
+                            nav.TryFindPath(world.FloorGrid, emp.CurrentTile, homeTile, out IReadOnlyList<GridCoord> homePath) &&
+                            homePath.Count > 0)
+                        {
+                            emp.SetState(EmployeeState.Walking);
+                            emp.SetPosition(homePath[0], 0f);
+                        }
+                        else
+                        {
+                            emp.SetState(EmployeeState.Idle);
+                        }
                         continue;
                     }
 
@@ -174,7 +194,20 @@ namespace Hotelium.Simulation.Systems
                     }
                 }
 
-                // 5. Work progress with Skill / Morale / Fatigue / Support-room modifiers (FR-021, FR-023)
+                // Wait for arriving guest visual actor to reach Reception before completing check-in work.
+                if (activeTask.Type == OperationalTaskType.CheckIn && activeTask.TargetReservationId.HasValue)
+                {
+                    State.GuestAgent? guestAgent = world.GetGuestAgentByReservation(activeTask.TargetReservationId.Value);
+                    if (guestAgent != null &&
+                        (guestAgent.VisualState == GuestVisualState.TaxiArriving ||
+                         guestAgent.VisualState == GuestVisualState.WalkingToReception))
+                    {
+                        emp.SetState(EmployeeState.Idle);
+                        continue;
+                    }
+                }
+
+                // 5. Work progress with Skill / Morale / Fatigue / Support-room / Furniture modifiers (FR-021, FR-023)
                 emp.SetState(EmployeeState.Working);
 
                 float speed = emp.GetEffectiveSpeedMultiplier(
@@ -191,6 +224,23 @@ namespace Hotelium.Simulation.Systems
                     speed /= penalty;
                 }
 
+                // Apply real furniture/equipment speed bonuses (0% bonus when no furniture is installed).
+                switch (activeTask.Type)
+                {
+                    case OperationalTaskType.CheckIn:
+                    case OperationalTaskType.CheckOut:
+                        speed *= FurnitureBonusHelper.GetCheckInSpeedMultiplier(world, cfg);
+                        break;
+                    case OperationalTaskType.Cleaning:
+                    case OperationalTaskType.Inspection:
+                        speed *= FurnitureBonusHelper.GetCleaningSpeedMultiplier(world, cfg);
+                        break;
+                    case OperationalTaskType.MinorRepair:
+                    case OperationalTaskType.OutOfOrderRepair:
+                        speed *= FurnitureBonusHelper.GetRepairSpeedMultiplier(world, cfg);
+                        break;
+                }
+
                 float fatigueGain = cfg.FatigueGainPerWorkMinute * (hasStaffRoom ? 1.0f : cfg.MissingStaffRoomFatigueMultiplier);
                 emp.AdjustFatigue(fatigueGain);
 
@@ -201,8 +251,31 @@ namespace Hotelium.Simulation.Systems
                     emp.ClearTask();
                     emp.SetState(EmployeeState.Idle);
                     CompleteTaskSideEffects(context, activeTask, emp);
-                    context.Emit(new TaskCompletedEvent(context.CurrentGameMinute, activeTask.Id, activeTask.Type, emp.Id));
+                    context.Emit(new TaskCompletedEvent(context.CurrentGameMinute, activeTask.Id, activeTask.Type, emp.Id, emp.DisplayName));
                 }
+            }
+
+            // Advance visual guest actors right after check-in/check-out tasks update this tick.
+            GuestAgentSystem.Tick(context);
+        }
+
+        public static GridCoord ResolveHomeTile(FloorGrid grid, Navigation.GridNavigationService nav, Employee emp)
+        {
+            nav.EnsureCacheValid(grid);
+            switch (emp.Role)
+            {
+                case EmployeeRole.Receptionist:
+                    return nav.PrimaryReception?.WorkAnchorTile ?? grid.EntranceTile;
+                case EmployeeRole.Housekeeper:
+                    return nav.PrimaryHousekeepingRoom?.WorkAnchorTile
+                           ?? nav.PrimaryReception?.WorkAnchorTile
+                           ?? grid.EntranceTile;
+                case EmployeeRole.MaintenanceTechnician:
+                    return nav.PrimaryStaffRoom?.WorkAnchorTile
+                           ?? nav.PrimaryReception?.WorkAnchorTile
+                           ?? grid.EntranceTile;
+                default:
+                    return nav.PrimaryReception?.WorkAnchorTile ?? grid.EntranceTile;
             }
         }
 

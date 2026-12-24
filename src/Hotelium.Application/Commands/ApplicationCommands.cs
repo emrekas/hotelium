@@ -26,19 +26,25 @@ namespace Hotelium.Application.Commands
         public ulong Seed { get; }
         public PropertyStartMode? StartMode { get; }
         public SimulationSpeed InitialSpeed { get; }
+        public bool IncludeStarterTeam { get; }
+        public bool SeedOpeningArrivals { get; }
 
         public StartNewGameCommand(
             string providerName,
             string externalPropertyId,
             ulong seed = 42UL,
             PropertyStartMode? startMode = null,
-            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
+            bool includeStarterTeam = true,
+            bool seedOpeningArrivals = true)
         {
             ProviderName = providerName ?? string.Empty;
             ExternalPropertyId = externalPropertyId ?? string.Empty;
             Seed = seed;
             StartMode = startMode;
             InitialSpeed = initialSpeed;
+            IncludeStarterTeam = includeStarterTeam;
+            SeedOpeningArrivals = seedOpeningArrivals;
         }
     }
 
@@ -153,6 +159,66 @@ namespace Hotelium.Application.Commands
         public FireEmployeeCommand(EmployeeId employeeId)
         {
             EmployeeId = employeeId;
+        }
+    }
+
+    public sealed class SendEmployeeToBreakCommand
+    {
+        public EmployeeId EmployeeId { get; }
+
+        public SendEmployeeToBreakCommand(EmployeeId employeeId)
+        {
+            EmployeeId = employeeId;
+        }
+    }
+
+    public sealed class GiveEmployeeRaiseCommand
+    {
+        public EmployeeId EmployeeId { get; }
+        public decimal PercentIncrease { get; }
+
+        public GiveEmployeeRaiseCommand(EmployeeId employeeId, decimal percentIncrease = 0.10m)
+        {
+            EmployeeId = employeeId;
+            PercentIncrease = percentIncrease;
+        }
+    }
+
+    public sealed class SetEmployeeShiftCommand
+    {
+        public EmployeeId EmployeeId { get; }
+        public int ShiftStartMinuteOfDay { get; }
+        public int ShiftDurationMinutes { get; }
+
+        public SetEmployeeShiftCommand(EmployeeId employeeId, int shiftStartMinuteOfDay, int shiftDurationMinutes = 480)
+        {
+            EmployeeId = employeeId;
+            ShiftStartMinuteOfDay = shiftStartMinuteOfDay;
+            ShiftDurationMinutes = shiftDurationMinutes;
+        }
+    }
+
+    public sealed class PlaceFurnitureCommand
+    {
+        public PlacedRoomId PlacedRoomId { get; }
+        public string ItemKey { get; }
+
+        public PlaceFurnitureCommand(PlacedRoomId placedRoomId, string itemKey)
+        {
+            PlacedRoomId = placedRoomId;
+            ItemKey = itemKey ?? string.Empty;
+        }
+    }
+
+    public sealed class RemoveFurnitureCommand
+    {
+        public PlacedRoomId PlacedRoomId { get; }
+        public string ItemKey { get; }
+
+        public RemoveFurnitureCommand(PlacedRoomId placedRoomId, string itemKey)
+        {
+            PlacedRoomId = placedRoomId;
+            ItemKey = itemKey ?? string.Empty;
         }
     }
 

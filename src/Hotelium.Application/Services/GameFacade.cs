@@ -218,7 +218,9 @@ namespace Hotelium.Application.Services
             PropertySnapshot snapshot,
             ulong seed = 42UL,
             PropertyStartMode? startMode = null,
-            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
+            bool includeStarterTeam = true,
+            bool seedOpeningArrivals = true)
         {
             if (snapshot is null)
             {
@@ -239,7 +241,9 @@ namespace Hotelium.Application.Services
                 config,
                 seed,
                 resolvedMode,
-                initialSpeed);
+                initialSpeed,
+                includeStarterTeam,
+                seedOpeningArrivals);
 
             _engine = engine;
             _lastSnapshot = snapshot;
@@ -275,7 +279,7 @@ namespace Hotelium.Application.Services
                 return CommandResult.Fail(cached.ErrorCode ?? "CACHE_NOT_FOUND", cached.ErrorMessage ?? "Cached property not found.");
             }
 
-            return StartNewGameFromSnapshot(cached.Value, command.Seed, command.StartMode, command.InitialSpeed);
+            return StartNewGameFromSnapshot(cached.Value, command.Seed, command.StartMode, command.InitialSpeed, command.IncludeStarterTeam, command.SeedOpeningArrivals);
         }
 
         public CommandResult RestartProperty(RestartPropertyCommand? command = null)
@@ -462,6 +466,146 @@ namespace Hotelium.Application.Services
                 : CommandResult.Fail(res.ErrorCode ?? "FIRE_FAILED", res.ErrorMessage ?? "Failed to fire employee.");
 
             Journal.Record(engine.TotalGameMinutes, nameof(FireEmployee), new FireEmployeeCommand(employeeId), result);
+            return result;
+        }
+
+        public CommandResult SendEmployeeToBreak(EmployeeId employeeId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SendEmployeeToBreak(employeeId);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "BREAK_FAILED", res.ErrorMessage ?? "Failed to send employee to break.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(SendEmployeeToBreak), new SendEmployeeToBreakCommand(employeeId), result);
+            return result;
+        }
+
+        public CommandResult GiveEmployeeRaise(EmployeeId employeeId, decimal percentIncrease = 0.10m)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.GiveEmployeeRaise(employeeId, percentIncrease);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "RAISE_FAILED", res.ErrorMessage ?? "Failed to give raise.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(GiveEmployeeRaise), new GiveEmployeeRaiseCommand(employeeId, percentIncrease), result);
+            return result;
+        }
+
+        public CommandResult SetEmployeeShift(EmployeeId employeeId, int shiftStartMinuteOfDay, int shiftDurationMinutes = 480)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SetEmployeeShift(employeeId, shiftStartMinuteOfDay, shiftDurationMinutes);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "SHIFT_FAILED", res.ErrorMessage ?? "Failed to update employee shift.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(SetEmployeeShift), new SetEmployeeShiftCommand(employeeId, shiftStartMinuteOfDay, shiftDurationMinutes), result);
+            return result;
+        }
+
+        public IReadOnlyList<FurnitureItemDto> GetFurnitureCatalog(RoomCategory? category = null)
+        {
+            BalanceConfig? cfg = _engine?.Config ?? _activeConfig;
+            if (cfg == null)
+            {
+                CommandResult<BalanceConfig> loaded = EnsureConfigLoaded();
+                if (!loaded.IsSuccess || loaded.Value == null)
+                {
+                    return Array.Empty<FurnitureItemDto>();
+                }
+
+                cfg = loaded.Value;
+            }
+
+            List<FurnitureItemDefinition> catalog = cfg.FurnitureCatalog;
+            if (catalog == null || catalog.Count == 0)
+            {
+                return Array.Empty<FurnitureItemDto>();
+            }
+
+            var list = new List<FurnitureItemDto>(catalog.Count);
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                FurnitureItemDefinition item = catalog[i];
+                if (category.HasValue && item.Category != category.Value)
+                {
+                    continue;
+                }
+
+                list.Add(new FurnitureItemDto
+                {
+                    Key = item.Key,
+                    DisplayName = item.DisplayName,
+                    Category = item.Category,
+                    CostEur = item.CostEur,
+                    CheckInSpeedBonusPct = item.CheckInSpeedBonusPct,
+                    CleanSpeedBonusPct = item.CleanSpeedBonusPct,
+                    RepairSpeedBonusPct = item.RepairSpeedBonusPct,
+                    ComfortBonus = item.ComfortBonus,
+                    PrestigeBonus = item.PrestigeBonus,
+                    RateBonusPct = item.RateBonusPct,
+                    MoraleRecoveryBonusPct = item.MoraleRecoveryBonusPct,
+                    FatigueRecoveryBonusPct = item.FatigueRecoveryBonusPct,
+                    MaxPerRoom = item.MaxPerRoom
+                });
+            }
+
+            return list;
+        }
+
+        public CommandResult PlaceFurniture(PlacedRoomId roomId, string itemKey)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.PlaceFurniture(roomId, itemKey);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "FURNITURE_PLACE_FAILED", res.ErrorMessage ?? "Failed to install furniture.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(PlaceFurniture), new PlaceFurnitureCommand(roomId, itemKey), result);
+            return result;
+        }
+
+        public CommandResult<decimal> RemoveFurniture(PlacedRoomId roomId, string itemKey)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<decimal>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Money> res = engine!.RemoveFurniture(roomId, itemKey);
+            DrainAndPublishEvents(engine);
+
+            CommandResult<decimal> result = res.IsSuccess
+                ? CommandResult<decimal>.Ok(res.Value.Amount)
+                : CommandResult<decimal>.Fail(res.ErrorCode ?? "FURNITURE_REMOVE_FAILED", res.ErrorMessage ?? "Failed to remove furniture.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(RemoveFurniture), new RemoveFurnitureCommand(roomId, itemKey), result);
             return result;
         }
 
@@ -1613,25 +1757,179 @@ namespace Hotelium.Application.Services
                     ? w.FloorGrid.GetRoomById(task.TargetPlacedRoomId.Value)
                     : null;
 
+                float progress01 = 0f;
+                if (task != null && task.BaseDurationMinutes > 0f)
+                {
+                    float done = task.BaseDurationMinutes - task.RemainingWorkMinutes;
+                    progress01 = Clamp01(done / task.BaseDurationMinutes);
+                }
+
                 list.Add(new AgentProxyDto
                 {
                     EmployeeId = e.Id,
                     DisplayName = e.DisplayName,
                     Role = e.Role,
                     State = e.State,
+                    Skill = e.Skill,
+                    Morale = e.Morale,
+                    Fatigue = e.Fatigue,
+                    ShiftStartMinuteOfDay = e.ShiftStartMinuteOfDay,
+                    ShiftDurationMinutes = e.ShiftDurationMinutes,
+                    MonthlySalary = e.MonthlySalary.Amount,
                     CurrentTileX = e.CurrentTile.X,
                     CurrentTileY = e.CurrentTile.Y,
                     MoveProgress = e.MoveProgress,
                     InterpolationAlpha = alpha,
                     CurrentTaskId = e.CurrentTaskId,
                     CurrentTaskType = task?.Type,
+                    CurrentTaskProgress01 = progress01,
                     TargetPlacedRoomId = task?.TargetPlacedRoomId,
                     TargetTileX = targetRoom?.WorkAnchorTile.X,
-                    TargetTileY = targetRoom?.WorkAnchorTile.Y
+                    TargetTileY = targetRoom?.WorkAnchorTile.Y,
+                    LowMoraleWarning = e.LowMoraleWarningIssued || e.Morale < _engine.Config.LowMoraleSpeedThreshold
                 });
             }
 
             return list;
+        }
+
+        public IReadOnlyList<GuestProxyDto> GetGuestAgentsView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<GuestProxyDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            double alpha = _engine.MoveInterpolationAlpha;
+            var list = new List<GuestProxyDto>(w.GuestAgents.Count);
+
+            for (int i = 0; i < w.GuestAgents.Count; i++)
+            {
+                GuestAgent g = w.GuestAgents[i];
+                list.Add(new GuestProxyDto
+                {
+                    ReservationId = g.ReservationId,
+                    GuestId = g.GuestId,
+                    DisplayName = g.DisplayName,
+                    Segment = g.Segment,
+                    PartySize = g.PartySize,
+                    AssignedPlacedRoomId = g.AssignedPlacedRoomId,
+                    AssignedUnitId = g.AssignedUnitId,
+                    AssignedUnitNumber = g.AssignedUnitNumber,
+                    VisualState = g.VisualState,
+                    CurrentTileX = g.CurrentTile.X,
+                    CurrentTileY = g.CurrentTile.Y,
+                    TargetTileX = g.TargetTile.X,
+                    TargetTileY = g.TargetTile.Y,
+                    MoveProgress = g.MoveProgress,
+                    InterpolationAlpha = alpha,
+                    MoodScore = g.MoodScore,
+                    StayNights = g.StayNights,
+                    NightlyRate = g.NightlyRate
+                });
+            }
+
+            return list;
+        }
+
+        public IReadOnlyList<ActiveTaskViewDto> GetActiveTasksView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<ActiveTaskViewDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            var list = new List<ActiveTaskViewDto>(w.OpenTasks.Count);
+
+            for (int i = 0; i < w.OpenTasks.Count; i++)
+            {
+                OperationalTask t = w.OpenTasks[i];
+                Employee? emp = t.AssignedEmployeeId.HasValue ? w.GetEmployee(t.AssignedEmployeeId.Value) : null;
+                PlacedRoom? room = t.TargetPlacedRoomId.HasValue ? w.FloorGrid.GetRoomById(t.TargetPlacedRoomId.Value) : null;
+                Unit? unit = t.TargetUnitId.HasValue ? w.GetUnit(t.TargetUnitId.Value) : null;
+
+                string roomLabel = room != null
+                    ? (room.Category == RoomCategory.GuestRoom ? (unit?.UnitNumber ?? "Guest Room") : room.Category.ToString())
+                    : (unit?.UnitNumber ?? string.Empty);
+
+                float progress01 = t.BaseDurationMinutes > 0f
+                    ? Clamp01((t.BaseDurationMinutes - t.RemainingWorkMinutes) / t.BaseDurationMinutes)
+                    : 0f;
+
+                list.Add(new ActiveTaskViewDto
+                {
+                    TaskId = t.Id,
+                    Type = t.Type,
+                    RequiredRole = t.RequiredRole,
+                    AssignedEmployeeId = t.AssignedEmployeeId,
+                    AssignedEmployeeName = emp?.DisplayName ?? string.Empty,
+                    TargetPlacedRoomId = t.TargetPlacedRoomId,
+                    TargetRoomLabel = roomLabel,
+                    TargetTileX = room?.WorkAnchorTile.X ?? w.FloorGrid.EntranceTile.X,
+                    TargetTileY = room?.WorkAnchorTile.Y ?? w.FloorGrid.EntranceTile.Y,
+                    Progress01 = progress01,
+                    MinutesRemaining = t.RemainingWorkMinutes,
+                    Status = t.Status
+                });
+            }
+
+            return list;
+        }
+
+        public IReadOnlyList<ObjectiveStatusDto> GetStarterObjectives()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<ObjectiveStatusDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            int totalCheckIns = w.Stays.Count;
+            int totalFurniture = Hotelium.Simulation.Systems.FurnitureBonusHelper.CountTotalInstalledFurniture(w.FloorGrid);
+            int activeBookings = w.ActiveReservations.Count;
+
+            decimal totalRevenue = 0m;
+            IReadOnlyList<FinancialTransaction> txs = w.Ledger.Transactions;
+            for (int i = 0; i < txs.Count; i++)
+            {
+                if (txs[i].Category == TransactionCategory.RoomRevenue)
+                {
+                    totalRevenue += txs[i].SignedAmount.Amount;
+                }
+            }
+
+            return new[]
+            {
+                BuildObjective("first_checkin", "Welcome Your First Guest", "Have a guest arrive and check in at Reception.", totalCheckIns, 1f),
+                BuildObjective("first_upgrade", "Upgrade a Room", "Install furniture or equipment inside any room.", totalFurniture, 1f),
+                BuildObjective("active_bookings", "Build Momentum", "Hold 2 or more active guest bookings at once.", activeBookings, 2f),
+                BuildObjective("first_1000_revenue", "Earn \u20AC1,000 Revenue", "Collect \u20AC1,000 in room revenue.", (float)totalRevenue, 1000f)
+            };
+        }
+
+        private static ObjectiveStatusDto BuildObjective(string id, string title, string description, float current, float target)
+        {
+            float clampedCurrent = current < 0f ? 0f : current;
+            float progress = target > 0f ? Clamp01(clampedCurrent / target) : 1f;
+            return new ObjectiveStatusDto
+            {
+                Id = id,
+                Title = title,
+                Description = description,
+                IsCompleted = clampedCurrent >= target,
+                CurrentValue = clampedCurrent,
+                TargetValue = target,
+                Progress01 = progress
+            };
+        }
+
+        private static float Clamp01(float value)
+        {
+            if (value < 0f) return 0f;
+            if (value > 1f) return 1f;
+            return value;
         }
 
         public IReadOnlyList<EventLogEntryDto> GetEventLog(int limit = 100)
@@ -1689,6 +1987,9 @@ namespace Hotelium.Application.Services
                 Reviews = GetReviewsView(reviewLimit),
                 Progression = GetProgressionView(),
                 Agents = GetAgentsView(),
+                Guests = GetGuestAgentsView(),
+                ActiveTasks = GetActiveTasksView(),
+                Objectives = GetStarterObjectives(),
                 EventLog = GetEventLog(eventLimit),
                 GameOver = GetBankruptcySummary()
             };
@@ -1815,6 +2116,9 @@ namespace Hotelium.Application.Services
             bool hasWarning = !r.IsConnectedToReception ||
                               (unit != null && (unit.Maintenance == MaintenanceState.OutOfOrder || unit.Maintenance == MaintenanceState.OutOfService || unit.Condition == UnitCondition.Dirty));
 
+            float qualityScore = Hotelium.Simulation.Systems.FurnitureBonusHelper.ComputeRoomQualityScore(r, rt, cfg);
+            int qualityStars = Hotelium.Simulation.Systems.FurnitureBonusHelper.ComputeRoomQualityStars(qualityScore);
+
             return new PlacedRoomDto
             {
                 Id = r.Id,
@@ -1840,7 +2144,10 @@ namespace Hotelium.Application.Services
                 WearLevel = unit?.WearLevel ?? 0f,
                 IsOccupied = unit?.IsOccupied ?? false,
                 IsBookable = unit?.IsBookable ?? false,
-                HasWarning = hasWarning
+                HasWarning = hasWarning,
+                InstalledFurnitureKeys = new List<string>(r.InstalledFurnitureKeys),
+                RoomQualityScore = qualityScore,
+                RoomQualityStars = qualityStars
             };
         }
 

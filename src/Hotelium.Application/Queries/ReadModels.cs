@@ -80,6 +80,9 @@ namespace Hotelium.Application.Queries
         public bool IsOccupied { get; set; }
         public bool IsBookable { get; set; }
         public bool HasWarning { get; set; }
+        public IReadOnlyList<string> InstalledFurnitureKeys { get; set; } = Array.Empty<string>();
+        public float RoomQualityScore { get; set; } = 50f;
+        public int RoomQualityStars { get; set; } = 3;
     }
 
     public sealed class FloorGridReadModel
@@ -403,15 +406,89 @@ namespace Hotelium.Application.Queries
         public string DisplayName { get; set; } = string.Empty;
         public EmployeeRole Role { get; set; }
         public EmployeeState State { get; set; }
+        public int Skill { get; set; }
+        public float Morale { get; set; }
+        public float Fatigue { get; set; }
+        public int ShiftStartMinuteOfDay { get; set; }
+        public int ShiftDurationMinutes { get; set; }
+        public decimal MonthlySalary { get; set; }
         public int CurrentTileX { get; set; }
         public int CurrentTileY { get; set; }
         public float MoveProgress { get; set; }
         public double InterpolationAlpha { get; set; }
         public TaskId? CurrentTaskId { get; set; }
         public OperationalTaskType? CurrentTaskType { get; set; }
+        public float CurrentTaskProgress01 { get; set; }
         public PlacedRoomId? TargetPlacedRoomId { get; set; }
         public int? TargetTileX { get; set; }
         public int? TargetTileY { get; set; }
+        public bool LowMoraleWarning { get; set; }
+    }
+
+    public sealed class GuestProxyDto
+    {
+        public ReservationId ReservationId { get; set; }
+        public GuestId GuestId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public GuestSegment Segment { get; set; }
+        public int PartySize { get; set; }
+        public PlacedRoomId? AssignedPlacedRoomId { get; set; }
+        public UnitId? AssignedUnitId { get; set; }
+        public string AssignedUnitNumber { get; set; } = string.Empty;
+        public GuestVisualState VisualState { get; set; }
+        public int CurrentTileX { get; set; }
+        public int CurrentTileY { get; set; }
+        public int TargetTileX { get; set; }
+        public int TargetTileY { get; set; }
+        public float MoveProgress { get; set; }
+        public double InterpolationAlpha { get; set; }
+        public float MoodScore { get; set; }
+        public int StayNights { get; set; }
+        public decimal NightlyRate { get; set; }
+    }
+
+    public sealed class ActiveTaskViewDto
+    {
+        public TaskId TaskId { get; set; }
+        public OperationalTaskType Type { get; set; }
+        public EmployeeRole RequiredRole { get; set; }
+        public EmployeeId? AssignedEmployeeId { get; set; }
+        public string AssignedEmployeeName { get; set; } = string.Empty;
+        public PlacedRoomId? TargetPlacedRoomId { get; set; }
+        public string TargetRoomLabel { get; set; } = string.Empty;
+        public int TargetTileX { get; set; }
+        public int TargetTileY { get; set; }
+        public float Progress01 { get; set; }
+        public float MinutesRemaining { get; set; }
+        public OperationalTaskStatus Status { get; set; }
+    }
+
+    public sealed class FurnitureItemDto
+    {
+        public string Key { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public RoomCategory Category { get; set; }
+        public decimal CostEur { get; set; }
+        public float CheckInSpeedBonusPct { get; set; }
+        public float CleanSpeedBonusPct { get; set; }
+        public float RepairSpeedBonusPct { get; set; }
+        public float ComfortBonus { get; set; }
+        public float PrestigeBonus { get; set; }
+        public float RateBonusPct { get; set; }
+        public float MoraleRecoveryBonusPct { get; set; }
+        public float FatigueRecoveryBonusPct { get; set; }
+        public int MaxPerRoom { get; set; } = 1;
+    }
+
+    public sealed class ObjectiveStatusDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; }
+        public float CurrentValue { get; set; }
+        public float TargetValue { get; set; }
+        public float Progress01 { get; set; }
     }
 
     public sealed class ProgressionTierStatusDto
@@ -505,6 +582,9 @@ namespace Hotelium.Application.Queries
         public ReviewsReadModel Reviews { get; set; } = new ReviewsReadModel();
         public ProgressionReadModel Progression { get; set; } = new ProgressionReadModel();
         public IReadOnlyList<AgentProxyDto> Agents { get; set; } = Array.Empty<AgentProxyDto>();
+        public IReadOnlyList<GuestProxyDto> Guests { get; set; } = Array.Empty<GuestProxyDto>();
+        public IReadOnlyList<ActiveTaskViewDto> ActiveTasks { get; set; } = Array.Empty<ActiveTaskViewDto>();
+        public IReadOnlyList<ObjectiveStatusDto> Objectives { get; set; } = Array.Empty<ObjectiveStatusDto>();
         public IReadOnlyList<EventLogEntryDto> EventLog { get; set; } = Array.Empty<EventLogEntryDto>();
         public GameOverSummaryDto? GameOver { get; set; }
     }

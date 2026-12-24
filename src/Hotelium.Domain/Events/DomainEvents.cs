@@ -136,12 +136,25 @@ namespace Hotelium.Domain.Events
         public ReservationId ReservationId { get; }
         public StayId StayId { get; }
         public UnitId UnitId { get; }
-        public GuestCheckedInEvent(long atMinute, ReservationId reservationId, StayId stayId, UnitId unitId)
+        public string? GuestName { get; }
+        public string? UnitNumber { get; }
+        public decimal NightlyRate { get; }
+        public GuestCheckedInEvent(
+            long atMinute,
+            ReservationId reservationId,
+            StayId stayId,
+            UnitId unitId,
+            string? guestName = null,
+            string? unitNumber = null,
+            decimal nightlyRate = 0m)
             : base(atMinute)
         {
             ReservationId = reservationId;
             StayId = stayId;
             UnitId = unitId;
+            GuestName = guestName;
+            UnitNumber = unitNumber;
+            NightlyRate = nightlyRate;
         }
     }
 
@@ -151,13 +164,24 @@ namespace Hotelium.Domain.Events
         public StayId StayId { get; }
         public UnitId UnitId { get; }
         public float SatisfactionScore { get; }
-        public GuestCheckedOutEvent(long atMinute, ReservationId reservationId, StayId stayId, UnitId unitId, float satisfactionScore)
+        public string? GuestName { get; }
+        public string? UnitNumber { get; }
+        public GuestCheckedOutEvent(
+            long atMinute,
+            ReservationId reservationId,
+            StayId stayId,
+            UnitId unitId,
+            float satisfactionScore,
+            string? guestName = null,
+            string? unitNumber = null)
             : base(atMinute)
         {
             ReservationId = reservationId;
             StayId = stayId;
             UnitId = unitId;
             SatisfactionScore = satisfactionScore;
+            GuestName = guestName;
+            UnitNumber = unitNumber;
         }
     }
 
@@ -193,11 +217,13 @@ namespace Hotelium.Domain.Events
     {
         public EmployeeId EmployeeId { get; }
         public EmployeeRole Role { get; }
-        public EmployeeHiredEvent(long atMinute, EmployeeId employeeId, EmployeeRole role)
+        public string? DisplayName { get; }
+        public EmployeeHiredEvent(long atMinute, EmployeeId employeeId, EmployeeRole role, string? displayName = null)
             : base(atMinute)
         {
             EmployeeId = employeeId;
             Role = role;
+            DisplayName = displayName;
         }
     }
 
@@ -256,12 +282,92 @@ namespace Hotelium.Domain.Events
         public TaskId TaskId { get; }
         public OperationalTaskType TaskType { get; }
         public EmployeeId? CompletedByEmployeeId { get; }
-        public TaskCompletedEvent(long atMinute, TaskId taskId, OperationalTaskType taskType, EmployeeId? completedByEmployeeId)
+        public string? EmployeeName { get; }
+        public TaskCompletedEvent(long atMinute, TaskId taskId, OperationalTaskType taskType, EmployeeId? completedByEmployeeId, string? employeeName = null)
             : base(atMinute)
         {
             TaskId = taskId;
             TaskType = taskType;
             CompletedByEmployeeId = completedByEmployeeId;
+            EmployeeName = employeeName;
+        }
+    }
+
+    public sealed class FurniturePlacedEvent : DomainEventBase
+    {
+        public PlacedRoomId PlacedRoomId { get; }
+        public string ItemKey { get; }
+        public string DisplayName { get; }
+        public Money Cost { get; }
+        public FurniturePlacedEvent(long atMinute, PlacedRoomId placedRoomId, string itemKey, string displayName, Money cost)
+            : base(atMinute)
+        {
+            PlacedRoomId = placedRoomId;
+            ItemKey = itemKey;
+            DisplayName = displayName;
+            Cost = cost;
+        }
+    }
+
+    public sealed class FurnitureRemovedEvent : DomainEventBase
+    {
+        public PlacedRoomId PlacedRoomId { get; }
+        public string ItemKey { get; }
+        public string DisplayName { get; }
+        public Money Refund { get; }
+        public FurnitureRemovedEvent(long atMinute, PlacedRoomId placedRoomId, string itemKey, string displayName, Money refund)
+            : base(atMinute)
+        {
+            PlacedRoomId = placedRoomId;
+            ItemKey = itemKey;
+            DisplayName = displayName;
+            Refund = refund;
+        }
+    }
+
+    public sealed class EmployeeRaiseGivenEvent : DomainEventBase
+    {
+        public EmployeeId EmployeeId { get; }
+        public string DisplayName { get; }
+        public Money OldSalary { get; }
+        public Money NewSalary { get; }
+        public float MoraleDelta { get; }
+        public EmployeeRaiseGivenEvent(long atMinute, EmployeeId employeeId, string displayName, Money oldSalary, Money newSalary, float moraleDelta)
+            : base(atMinute)
+        {
+            EmployeeId = employeeId;
+            DisplayName = displayName;
+            OldSalary = oldSalary;
+            NewSalary = newSalary;
+            MoraleDelta = moraleDelta;
+        }
+    }
+
+    public sealed class EmployeeSentToBreakEvent : DomainEventBase
+    {
+        public EmployeeId EmployeeId { get; }
+        public string DisplayName { get; }
+        public EmployeeSentToBreakEvent(long atMinute, EmployeeId employeeId, string displayName)
+            : base(atMinute)
+        {
+            EmployeeId = employeeId;
+            DisplayName = displayName;
+        }
+    }
+
+    public sealed class EmployeeShiftChangedEvent : DomainEventBase
+    {
+        public EmployeeId EmployeeId { get; }
+        public string DisplayName { get; }
+        public int ShiftStartMinuteOfDay { get; }
+        public int ShiftDurationMinutes { get; }
+        public EmployeeShiftChangedEvent(long atMinute, EmployeeId employeeId, string displayName, int shiftStartMinuteOfDay, int shiftDurationMinutes)
+            : base(atMinute)
+        {
+            EmployeeId = employeeId;
+            DisplayName = displayName;
+            ShiftStartMinuteOfDay = shiftStartMinuteOfDay;
+            ShiftDurationMinutes = shiftDurationMinutes;
         }
     }
 

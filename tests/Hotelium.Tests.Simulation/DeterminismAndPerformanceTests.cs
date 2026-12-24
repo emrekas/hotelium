@@ -157,7 +157,8 @@ namespace Hotelium.Tests.Simulation
 
             var roomsClone = src.FloorGrid.Rooms.Select(r =>
                 PlacedRoom.Rehydrate(r.Id, r.Category, r.RoomTypeId, r.LinkedUnitId, r.Bounds,
-                    r.Doors.ToList(), r.BuildCostPaid, r.IsConnectedToEntrance, r.IsConnectedToReception, r.WorkAnchorTile)).ToList();
+                    r.Doors.ToList(), r.BuildCostPaid, r.IsConnectedToEntrance, r.IsConnectedToReception, r.WorkAnchorTile,
+                    r.InstalledFurnitureKeys.ToList())).ToList();
             var gridClone = FloorGrid.Rehydrate(
                 src.FloorGrid.Width, src.FloorGrid.Height, src.FloorGrid.ExpansionCount,
                 src.FloorGrid.EntranceTile, src.FloorGrid.TopologyVersion, roomsClone);
@@ -192,7 +193,8 @@ namespace Hotelium.Tests.Simulation
             var empClone = src.Employees.Select(e =>
                 Employee.Rehydrate(e.Id, e.DisplayName, e.Role, e.Skill, e.Morale, e.Fatigue, e.MonthlySalary,
                     e.ConsecutiveLowMoraleDays, e.LowMoraleWarningIssued, e.ShiftStartMinuteOfDay,
-                    e.ShiftDurationMinutes, e.State, e.CurrentTile, e.MoveProgress, e.CurrentTaskId)).ToList();
+                    e.ShiftDurationMinutes, e.State, e.CurrentTile, e.MoveProgress, e.CurrentTaskId,
+                    e.BreakMinutesRemaining)).ToList();
 
             var candClone = src.CandidatePool.Select(c =>
                 new EmployeeCandidate(c.CandidateId, c.DisplayName, c.Role, c.Skill, c.MonthlySalary)).ToList();
@@ -216,11 +218,14 @@ namespace Hotelium.Tests.Simulation
                 src.Reputation.Reviews.Select(rv => new GuestReview(rv.Id, rv.ReservationId, rv.Day, rv.Segment,
                     rv.OverallScore, rv.Breakdown, rv.Headline, rv.BodyTemplateKey, rv.BodyRendered)));
 
+            string guestAgentJson = JsonSerializer.Serialize(src.GuestAgents);
+            var guestAgentsClone = JsonSerializer.Deserialize<List<GuestAgentSnapshot>>(guestAgentJson)!;
+
             return new SimulationWorldSnapshot(
                 hotelClone, gridClone, rtClone, unitsClone, guestsClone, resClone, staysClone,
                 empClone, candClone, tasksClone, ledgerClone, loansClone,
                 new MarketingState(src.Marketing.ActiveTier), repClone,
-                new List<MarketEvent>(src.MarketEvents), simClone);
+                new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone);
         }
     }
 }

@@ -74,7 +74,17 @@ namespace Hotelium.Simulation.State
                   .Append(r.Bounds.Width).Append(',').Append(r.Bounds.Height).Append('|')
                   .Append(r.IsConnectedToEntrance ? '1' : '0').Append('|')
                   .Append(r.IsConnectedToReception ? '1' : '0').Append('|')
-                  .Append(FmtDecimal(r.BuildCostPaid.Amount)).Append('\n');
+                  .Append(FmtDecimal(r.BuildCostPaid.Amount));
+                if (r.InstalledFurnitureKeys.Count > 0)
+                {
+                    sb.Append('|');
+                    for (int f = 0; f < r.InstalledFurnitureKeys.Count; f++)
+                    {
+                        if (f > 0) sb.Append(';');
+                        sb.Append(r.InstalledFurnitureKeys[f]);
+                    }
+                }
+                sb.Append('\n');
             }
 
             // RoomTypes (sorted)
@@ -161,7 +171,11 @@ namespace Hotelium.Simulation.State
                   .Append((int)e.State).Append('|')
                   .Append(e.CurrentTile.X).Append(',').Append(e.CurrentTile.Y).Append('|')
                   .Append(FmtFloat(e.MoveProgress)).Append('|')
-                  .Append(e.CurrentTaskId.HasValue ? e.CurrentTaskId.Value.ToString() : "N").Append('\n');
+                  .Append(e.CurrentTaskId.HasValue ? e.CurrentTaskId.Value.ToString() : "N").Append('|')
+                  .Append(e.BreakMinutesRemaining).Append('|')
+                  .Append(FmtDecimal(e.MonthlySalary.Amount)).Append('|')
+                  .Append(e.ShiftStartMinuteOfDay).Append('|')
+                  .Append(e.ShiftDurationMinutes).Append('\n');
             }
 
             // Candidate pool (sorted)
@@ -247,6 +261,22 @@ namespace Hotelium.Simulation.State
                   .Append(rv.ReservationId).Append('|')
                   .Append(FmtFloat(rv.OverallScore)).Append('|')
                   .Append(rv.BodyTemplateKey).Append('\n');
+            }
+
+            // GuestAgents (sorted by ReservationId)
+            var guestAgents = new List<GuestAgent>(world.GuestAgents);
+            guestAgents.Sort((a, b) => a.ReservationId.CompareTo(b.ReservationId));
+            for (int i = 0; i < guestAgents.Count; i++)
+            {
+                GuestAgent ga = guestAgents[i];
+                sb.Append("GA|").Append(ga.ReservationId).Append('|')
+                  .Append((int)ga.VisualState).Append('|')
+                  .Append(ga.CurrentTile.X).Append(',').Append(ga.CurrentTile.Y).Append('|')
+                  .Append(ga.TargetTile.X).Append(',').Append(ga.TargetTile.Y).Append('|')
+                  .Append(FmtFloat(ga.MoveProgress)).Append('|')
+                  .Append(FmtFloat(ga.MoodScore)).Append('|')
+                  .Append(ga.StateTimerMinutes).Append('|')
+                  .Append(ga.WanderCooldownMinutes).Append('\n');
             }
 
             // Scheduled events (strict dequeue order)

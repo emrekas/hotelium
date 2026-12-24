@@ -125,8 +125,11 @@ namespace Hotelium.Simulation.Systems
                 return;
             }
 
-            // Price-sensitivity conversion check (GDD §5).
-            decimal fairPriceAmount = selectedType.BaseNightlyPrice.Amount * (decimal)segCfg.FairPriceMultiplier;
+            // Price-sensitivity conversion check (GDD §5), boosted by guest room furniture upgrades.
+            float rateBonusPct = FurnitureBonusHelper.GetAverageRateBonusPctForRoomType(world, selectedType.Id, cfg);
+            decimal fairPriceAmount = selectedType.BaseNightlyPrice.Amount *
+                                      (decimal)segCfg.FairPriceMultiplier *
+                                      (1m + ((decimal)rateBonusPct / 100m));
             if (fairPriceAmount <= 0m) fairPriceAmount = 1m;
             float priceRatio = (float)(selectedType.PlayerNightlyRate.Amount / fairPriceAmount);
 

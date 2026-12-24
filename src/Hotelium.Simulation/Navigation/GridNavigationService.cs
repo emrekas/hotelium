@@ -58,6 +58,8 @@ namespace Hotelium.Simulation.Navigation
         public bool HasConnectedHousekeepingRoom { get; private set; }
         public bool HasConnectedStaffRoom { get; private set; }
         public PlacedRoom? PrimaryReception { get; private set; }
+        public PlacedRoom? PrimaryHousekeepingRoom { get; private set; }
+        public PlacedRoom? PrimaryStaffRoom { get; private set; }
         public int BuiltGuestRoomCount { get; private set; }
 
         public int CachedTopologyVersion => _cachedTopologyVersion;
@@ -116,6 +118,8 @@ namespace Hotelium.Simulation.Navigation
             HasConnectedHousekeepingRoom = false;
             HasConnectedStaffRoom = false;
             PrimaryReception = null;
+            PrimaryHousekeepingRoom = null;
+            PrimaryStaffRoom = null;
             BuiltGuestRoomCount = 0;
 
             int width = grid.Width;
@@ -142,10 +146,12 @@ namespace Hotelium.Simulation.Navigation
                 else if (room.Category == RoomCategory.HousekeepingRoom && room.IsConnectedToReception)
                 {
                     HasConnectedHousekeepingRoom = true;
+                    if (PrimaryHousekeepingRoom == null) PrimaryHousekeepingRoom = room;
                 }
                 else if (room.Category == RoomCategory.StaffRoom && room.IsConnectedToReception)
                 {
                     HasConnectedStaffRoom = true;
+                    if (PrimaryStaffRoom == null) PrimaryStaffRoom = room;
                 }
                 else if (room.Category == RoomCategory.Reception && room.IsConnectedToEntrance && PrimaryReception == null)
                 {

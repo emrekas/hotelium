@@ -79,20 +79,35 @@ namespace Hotelium.Simulation.Systems
                     continue;
                 }
 
-                res.Folio.PostLineItem(
-                    FolioLineItemType.NightlyCharge,
-                    context.CurrentGameMinute,
-                    $"Room night ({auditDay})",
-                    res.LockedNightlyRate,
-                    itemId: context.Random.Event.NextDeterministicGuid());
+                string nightDesc = $"Room night ({auditDay})";
+                bool alreadyCharged = false;
+                for (int fi = 0; fi < res.Folio.Items.Count; fi++)
+                {
+                    if (res.Folio.Items[fi].Type == FolioLineItemType.NightlyCharge &&
+                        string.Equals(res.Folio.Items[fi].Description, nightDesc, StringComparison.Ordinal))
+                    {
+                        alreadyCharged = true;
+                        break;
+                    }
+                }
 
-                PostTransaction(
-                    context,
-                    TransactionCategory.RoomRevenue,
-                    res.LockedNightlyRate,
-                    $"Room revenue ({auditDay})",
-                    res.Id.Value,
-                    auditDay);
+                if (!alreadyCharged)
+                {
+                    res.Folio.PostLineItem(
+                        FolioLineItemType.NightlyCharge,
+                        context.CurrentGameMinute,
+                        nightDesc,
+                        res.LockedNightlyRate,
+                        itemId: context.Random.Event.NextDeterministicGuid());
+
+                    PostTransaction(
+                        context,
+                        TransactionCategory.RoomRevenue,
+                        res.LockedNightlyRate,
+                        $"Room revenue ({auditDay})",
+                        res.Id.Value,
+                        auditDay);
+                }
 
                 soldRooms++;
             }

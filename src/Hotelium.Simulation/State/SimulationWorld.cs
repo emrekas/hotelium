@@ -34,6 +34,7 @@ namespace Hotelium.Simulation.State
         public List<OperationalTask> Tasks { get; } = new List<OperationalTask>();
         public List<Loan> Loans { get; } = new List<Loan>();
         public List<MarketEvent> MarketEvents { get; } = new List<MarketEvent>();
+        public List<GuestAgent> GuestAgents { get; } = new List<GuestAgent>();
 
         // Deterministic fast indices (rebuilt on load and maintained incrementally)
         public List<RoomType> SortedRoomTypes { get; } = new List<RoomType>();
@@ -52,6 +53,7 @@ namespace Hotelium.Simulation.State
         private readonly Dictionary<EmployeeId, Employee> _employeesById = new Dictionary<EmployeeId, Employee>();
         private readonly Dictionary<TaskId, OperationalTask> _tasksById = new Dictionary<TaskId, OperationalTask>();
         private readonly Dictionary<LoanId, Loan> _loansById = new Dictionary<LoanId, Loan>();
+        private readonly Dictionary<ReservationId, GuestAgent> _guestAgentsByReservation = new Dictionary<ReservationId, GuestAgent>();
 
         public SimulationWorld(
             Hotel hotel,
@@ -76,6 +78,32 @@ namespace Hotelium.Simulation.State
         public Employee? GetEmployee(EmployeeId id) => _employeesById.TryGetValue(id, out Employee? v) ? v : null;
         public OperationalTask? GetTask(TaskId id) => _tasksById.TryGetValue(id, out OperationalTask? v) ? v : null;
         public Loan? GetLoan(LoanId id) => _loansById.TryGetValue(id, out Loan? v) ? v : null;
+        public GuestAgent? GetGuestAgentByReservation(ReservationId id) => _guestAgentsByReservation.TryGetValue(id, out GuestAgent? v) ? v : null;
+
+        public void AddGuestAgent(GuestAgent agent)
+        {
+            if (agent is null) throw new ArgumentNullException(nameof(agent));
+            if (_guestAgentsByReservation.ContainsKey(agent.ReservationId))
+            {
+                return;
+            }
+
+            GuestAgents.Add(agent);
+            _guestAgentsByReservation[agent.ReservationId] = agent;
+        }
+
+        public void RemoveGuestAgentAt(int index)
+        {
+            GuestAgent agent = GuestAgents[index];
+            _guestAgentsByReservation.Remove(agent.ReservationId);
+            GuestAgents.RemoveAt(index);
+        }
+
+        public void ClearGuestAgents()
+        {
+            GuestAgents.Clear();
+            _guestAgentsByReservation.Clear();
+        }
 
         public void AddRoomType(RoomType roomType)
         {
@@ -274,6 +302,13 @@ namespace Hotelium.Simulation.State
                 SortedLoans.Add(l);
             }
             SortedLoans.Sort((a, b) => a.Id.CompareTo(b.Id));
+
+            _guestAgentsByReservation.Clear();
+            for (int i = 0; i < GuestAgents.Count; i++)
+            {
+                GuestAgent ga = GuestAgents[i];
+                _guestAgentsByReservation[ga.ReservationId] = ga;
+            }
         }
 
         public int CountBookableUnits()

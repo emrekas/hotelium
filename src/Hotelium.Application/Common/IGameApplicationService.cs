@@ -43,7 +43,9 @@ namespace Hotelium.Application.Common
             PropertySnapshot snapshot,
             ulong seed = 42UL,
             PropertyStartMode? startMode = null,
-            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x);
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
+            bool includeStarterTeam = true,
+            bool seedOpeningArrivals = true);
         Task<CommandResult> StartNewGameAsync(
             StartNewGameCommand command,
             CancellationToken cancellationToken = default);
@@ -59,8 +61,16 @@ namespace Hotelium.Application.Common
         CommandResult<EmployeeId> HireCandidate(Guid candidateId);
         CommandResult<EmployeeId> HireEmployee(HireEmployeeCommand command);
         CommandResult FireEmployee(EmployeeId employeeId);
+        CommandResult SendEmployeeToBreak(EmployeeId employeeId);
+        CommandResult GiveEmployeeRaise(EmployeeId employeeId, decimal percentIncrease = 0.10m);
+        CommandResult SetEmployeeShift(EmployeeId employeeId, int shiftStartMinuteOfDay, int shiftDurationMinutes = 480);
         CommandResult RefreshCandidates(bool chargeFee = true);
         CommandResult TriggerEmergencyRepair(UnitId unitId);
+
+        // Room Furniture / Equipment
+        IReadOnlyList<FurnitureItemDto> GetFurnitureCatalog(RoomCategory? category = null);
+        CommandResult PlaceFurniture(PlacedRoomId roomId, string itemKey);
+        CommandResult<decimal> RemoveFurniture(PlacedRoomId roomId, string itemKey);
 
         // Market & Finance
         CommandResult<decimal> SetRoomTypeRate(RoomTypeId roomTypeId, decimal nightlyAmount);
@@ -107,6 +117,9 @@ namespace Hotelium.Application.Common
         ReservationsReadModel GetReservationsView(int limit = 100);
         ProgressionReadModel GetProgressionView();
         IReadOnlyList<AgentProxyDto> GetAgentsView();
+        IReadOnlyList<GuestProxyDto> GetGuestAgentsView();
+        IReadOnlyList<ActiveTaskViewDto> GetActiveTasksView();
+        IReadOnlyList<ObjectiveStatusDto> GetStarterObjectives();
         IReadOnlyList<EventLogEntryDto> GetEventLog(int limit = 100);
         GameOverSummaryDto? GetBankruptcySummary();
         GameSnapshotReadModel GetFullSnapshot(int financeRangeDays = 30, int reviewLimit = 50, int eventLimit = 100);

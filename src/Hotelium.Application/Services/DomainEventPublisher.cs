@@ -44,6 +44,11 @@ namespace Hotelium.Application.Services
                 case EmployeeLowMoraleWarningEvent e: bus.Publish(e); break;
                 case TaskCreatedEvent e: bus.Publish(e); break;
                 case TaskCompletedEvent e: bus.Publish(e); break;
+                case FurniturePlacedEvent e: bus.Publish(e); break;
+                case FurnitureRemovedEvent e: bus.Publish(e); break;
+                case EmployeeRaiseGivenEvent e: bus.Publish(e); break;
+                case EmployeeSentToBreakEvent e: bus.Publish(e); break;
+                case EmployeeShiftChangedEvent e: bus.Publish(e); break;
                 case TransactionRecordedEvent e: bus.Publish(e); break;
                 case NightAuditCompletedEvent e: bus.Publish(e); break;
                 case MonthlyCycleCompletedEvent e: bus.Publish(e); break;
@@ -65,16 +70,41 @@ namespace Hotelium.Application.Services
                 case ReservationCanceledEvent _: return "Reservation canceled.";
                 case ReservationNoShowEvent _: return "Guest marked no-show.";
                 case DemandTurnedAwayEvent e: return $"Turned away {e.Segment} guest ({e.Reason}).";
-                case GuestCheckedInEvent _: return "Guest checked in.";
-                case GuestCheckedOutEvent e: return $"Guest checked out (score {e.SatisfactionScore:0.0}).";
+                case GuestCheckedInEvent e:
+                    if (!string.IsNullOrWhiteSpace(e.GuestName))
+                    {
+                        return string.IsNullOrWhiteSpace(e.UnitNumber)
+                            ? $"{e.GuestName} checked in (\u20AC{e.NightlyRate:0.##}/night)."
+                            : $"{e.GuestName} checked into Room {e.UnitNumber} (\u20AC{e.NightlyRate:0.##}/night).";
+                    }
+                    return "Guest checked in.";
+                case GuestCheckedOutEvent e:
+                    if (!string.IsNullOrWhiteSpace(e.GuestName))
+                    {
+                        return string.IsNullOrWhiteSpace(e.UnitNumber)
+                            ? $"{e.GuestName} checked out (score {e.SatisfactionScore:0.0})."
+                            : $"{e.GuestName} checked out of Room {e.UnitNumber} (score {e.SatisfactionScore:0.0}).";
+                    }
+                    return $"Guest checked out (score {e.SatisfactionScore:0.0}).";
                 case RoomConditionChangedEvent e: return $"Room condition: {e.OldCondition} -> {e.NewCondition}.";
                 case RoomMaintenanceChangedEvent e: return $"Room maintenance: {e.OldState} -> {e.NewState}.";
-                case EmployeeHiredEvent e: return $"Hired {e.Role}.";
+                case EmployeeHiredEvent e:
+                    return !string.IsNullOrWhiteSpace(e.DisplayName)
+                        ? $"Hired {e.Role} {e.DisplayName}."
+                        : $"Hired {e.Role}.";
                 case EmployeeFiredEvent _: return "Employee dismissed.";
                 case EmployeeResignedEvent e: return $"{e.DisplayName} resigned due to low morale.";
                 case EmployeeLowMoraleWarningEvent e: return $"{e.DisplayName} low morale warning ({e.ConsecutiveDays} days).";
+                case EmployeeRaiseGivenEvent e: return $"Gave {e.DisplayName} a raise ({e.OldSalary.ToDisplayString()} -> {e.NewSalary.ToDisplayString()}, +{e.MoraleDelta:0} morale).";
+                case EmployeeSentToBreakEvent e: return $"Sent {e.DisplayName} on a break to Staff Room.";
+                case EmployeeShiftChangedEvent e: return $"Updated {e.DisplayName} shift to {e.ShiftStartMinuteOfDay / 60:00}:{e.ShiftStartMinuteOfDay % 60:00} ({e.ShiftDurationMinutes / 60}h).";
+                case FurniturePlacedEvent e: return $"Installed {e.DisplayName} ({e.Cost.ToDisplayString()}).";
+                case FurnitureRemovedEvent e: return $"Removed {e.DisplayName} (refund {e.Refund.ToDisplayString()}).";
                 case TaskCreatedEvent e: return $"Task created: {e.TaskType}.";
-                case TaskCompletedEvent e: return $"Task completed: {e.TaskType}.";
+                case TaskCompletedEvent e:
+                    return !string.IsNullOrWhiteSpace(e.EmployeeName)
+                        ? $"{e.EmployeeName} completed {e.TaskType}."
+                        : $"Task completed: {e.TaskType}.";
                 case TransactionRecordedEvent e: return $"{e.Category}: {e.SignedAmount.ToDisplayString()} (bal {e.NewBalance.ToDisplayString()}).";
                 case NightAuditCompletedEvent e: return $"Night Audit {e.Day}: Occ {e.OccupancyPercent:0.0}%, ADR {e.Adr.ToDisplayString()}, RevPAR {e.RevPar.ToDisplayString()}.";
                 case MonthlyCycleCompletedEvent e: return $"Month {e.MonthIndex} settled (payroll {e.TotalPayrollPaid.ToDisplayString()}, loans {e.TotalLoanPayment.ToDisplayString()}, profitable: {e.WasProfitableMonth}).";
