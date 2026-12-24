@@ -17,6 +17,7 @@ namespace Hotelium.Presentation.World
         private HotelWorldView _worldView;
         private ParticleSystem _rainSystem;
         private ParticleSystemRenderer _rainRenderer;
+        private Material _rainMaterial;
 
         private WeatherCondition _currentWeather = WeatherCondition.Sunny;
         private float _targetSunMultiplier = 1f;
@@ -24,8 +25,8 @@ namespace Hotelium.Presentation.World
         private float _targetSkyBlend;
         private Color _targetSkyOvercast = RoomPalette.SkyHorizonColor;
         private float _targetRainRate;
-        private float _targetRainSpeed = 19f;
-        private float _targetRainLengthScale = 5.5f;
+        private float _targetRainSpeed = 20f;
+        private float _targetRainLengthScale = 3.2f;
         private float _targetTiltX = 6f;
         private float _targetTiltZ = 4f;
 
@@ -98,6 +99,15 @@ namespace Hotelium.Presentation.World
             if (_simulationHost != null)
             {
                 _simulationHost.OnStateDirty -= HandleStateDirty;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_rainMaterial != null)
+            {
+                RoomPalette.SafeDestroy(_rainMaterial);
+                _rainMaterial = null;
             }
         }
 
@@ -193,8 +203,8 @@ namespace Hotelium.Presentation.World
                     _targetSkyBlend = 0.34f;
                     _targetSkyOvercast = RoomPalette.Hex("#A8B8C8");
                     _targetRainRate = 0f;
-                    _targetRainSpeed = 18f;
-                    _targetRainLengthScale = 5.0f;
+                    _targetRainSpeed = 19f;
+                    _targetRainLengthScale = 3.0f;
                     _targetTiltX = 5f;
                     _targetTiltZ = 3f;
                     break;
@@ -205,8 +215,8 @@ namespace Hotelium.Presentation.World
                     _targetSkyBlend = 0.58f;
                     _targetSkyOvercast = RoomPalette.Hex("#687C94");
                     _targetRainRate = 190f;
-                    _targetRainSpeed = 19f;
-                    _targetRainLengthScale = 5.5f;
+                    _targetRainSpeed = 21f;
+                    _targetRainLengthScale = 3.2f;
                     _targetTiltX = 7f;
                     _targetTiltZ = 5f;
                     break;
@@ -217,8 +227,8 @@ namespace Hotelium.Presentation.World
                     _targetSkyBlend = 0.76f;
                     _targetSkyOvercast = RoomPalette.Hex("#425166");
                     _targetRainRate = 340f;
-                    _targetRainSpeed = 24f;
-                    _targetRainLengthScale = 7.2f;
+                    _targetRainSpeed = 25f;
+                    _targetRainLengthScale = 4.2f;
                     _targetTiltX = 14f;
                     _targetTiltZ = 10f;
                     break;
@@ -229,8 +239,8 @@ namespace Hotelium.Presentation.World
                     _targetSkyBlend = 0f;
                     _targetSkyOvercast = RoomPalette.SkyHorizonColor;
                     _targetRainRate = 0f;
-                    _targetRainSpeed = 18f;
-                    _targetRainLengthScale = 5.0f;
+                    _targetRainSpeed = 19f;
+                    _targetRainLengthScale = 3.0f;
                     _targetTiltX = 5f;
                     _targetTiltZ = 3f;
                     break;
@@ -274,10 +284,13 @@ namespace Hotelium.Presentation.World
             main.loop = true;
             main.playOnAwake = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = 0.92f;
+            main.startLifetime = 0.85f;
             main.startSpeed = _targetRainSpeed;
-            main.startSize = 0.075f;
-            main.startColor = new Color(0.76f, 0.89f, 1.0f, 0.56f);
+            main.startSize3D = true;
+            main.startSizeX = 0.028f;
+            main.startSizeY = 0.032f;
+            main.startSizeZ = 0.028f;
+            main.startColor = Color.white;
             main.gravityModifier = 0f;
             main.maxParticles = 600;
 
@@ -290,13 +303,16 @@ namespace Hotelium.Presentation.World
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(32f, 28f, 0.5f);
 
+            _rainMaterial = RoomPalette.CreateUnlitTransparentMaterial("Hotelium_RainStreak");
+            RoomPalette.ApplyBaseColor(_rainMaterial, new Color(0.82f, 0.91f, 1.0f, 0.28f));
+
             _rainRenderer = rainGo.GetComponent<ParticleSystemRenderer>();
             _rainRenderer.renderMode = ParticleSystemRenderMode.Stretch;
             _rainRenderer.lengthScale = _targetRainLengthScale;
-            _rainRenderer.velocityScale = 0.035f;
+            _rainRenderer.velocityScale = 0.022f;
             _rainRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _rainRenderer.receiveShadows = false;
-            _rainRenderer.sharedMaterial = RoomPalette.GetTransparent(new Color(0.78f, 0.90f, 1.0f, 0.54f));
+            _rainRenderer.sharedMaterial = _rainMaterial;
         }
 
         private void UpdateRainBounds(int gridWidth, int gridHeight, float tileSize)

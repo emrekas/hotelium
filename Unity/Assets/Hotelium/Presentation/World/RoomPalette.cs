@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Hotelium.Domain.Common;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Hotelium.Presentation.World
 {
@@ -54,6 +55,13 @@ namespace Hotelium.Presentation.World
         private static Material _sidewalkMaterial;
         private static Material _asphaltMaterial;
         private static Texture2D _softShadowTexture;
+        private static Material _litOpaqueTemplate;
+        private static Material _litEmissiveTemplate;
+        private static Material _litTransparentTemplate;
+        private static Material _unlitTransparentTemplate;
+        private static bool _templatesLoaded;
+        private static bool _diagnosticsLogged;
+        private static bool _loggedLitFallbackError;
         private static Shader _litShader;
         private static Shader _unlitShader;
         private static Font _builtinFont;
@@ -143,10 +151,50 @@ namespace Hotelium.Presentation.World
             return Color.magenta;
         }
 
+        private static void EnsureTemplatesLoaded()
+        {
+            if (_templatesLoaded)
+            {
+                return;
+            }
+
+            _templatesLoaded = true;
+            _litOpaqueTemplate = Resources.Load<Material>("Materials/HoteliumLitOpaque");
+            _litEmissiveTemplate = Resources.Load<Material>("Materials/HoteliumLitEmissive");
+            _litTransparentTemplate = Resources.Load<Material>("Materials/HoteliumLitTransparent");
+            _unlitTransparentTemplate = Resources.Load<Material>("Materials/HoteliumUnlitTransparent");
+        }
+
+        public static void LogRuntimeRenderingDiagnostics()
+        {
+            if (_diagnosticsLogged)
+            {
+                return;
+            }
+
+            _diagnosticsLogged = true;
+            EnsureTemplatesLoaded();
+            Shader lit = FindLitShader();
+            Shader unlit = FindUnlitShader();
+            Material litTpl = _litOpaqueTemplate;
+            Debug.Log(
+                "[Hotelium] RenderDiag: LitShader=" + (lit != null ? lit.name : "NULL") +
+                ", UnlitShader=" + (unlit != null ? unlit.name : "NULL") +
+                ", LitTemplate=" + (litTpl != null ? "OK" : "MISSING") +
+                ", Pipeline=" + (GraphicsSettings.currentRenderPipeline != null ? GraphicsSettings.currentRenderPipeline.name : "NULL"));
+        }
+
         public static Shader FindLitShader()
         {
             if (_litShader != null)
             {
+                return _litShader;
+            }
+
+            EnsureTemplatesLoaded();
+            if (_litOpaqueTemplate != null && _litOpaqueTemplate.shader != null)
+            {
+                _litShader = _litOpaqueTemplate.shader;
                 return _litShader;
             }
 
@@ -158,6 +206,12 @@ namespace Hotelium.Presentation.World
 
             if (_litShader == null)
             {
+                if (!_loggedLitFallbackError)
+                {
+                    _loggedLitFallbackError = true;
+                    Debug.LogError("[Hotelium] RoomPalette: Universal Render Pipeline/Lit shader not found! Falling back to Sprites/Default (broken depth sorting/lighting). Run UrpSetupUtility.ConfigureUrpAndPostProcessing().");
+                }
+
                 _litShader = Shader.Find("Sprites/Default");
             }
 
@@ -168,6 +222,13 @@ namespace Hotelium.Presentation.World
         {
             if (_unlitShader != null)
             {
+                return _unlitShader;
+            }
+
+            EnsureTemplatesLoaded();
+            if (_unlitTransparentTemplate != null && _unlitTransparentTemplate.shader != null)
+            {
+                _unlitShader = _unlitTransparentTemplate.shader;
                 return _unlitShader;
             }
 
@@ -183,6 +244,54 @@ namespace Hotelium.Presentation.World
             }
 
             return _unlitShader;
+        }
+
+        public static Material CreateUnlitTransparentMaterial(string name)
+        {
+            EnsureTemplatesLoaded();
+            Material mat = _unlitTransparentTemplate != null
+                ? new Material(_unlitTransparentTemplate) { name = name }
+                : new Material(FindUnlitShader()) { name = name };
+            ConfigureTransparentMaterial(mat);
+            return mat;
+        }
+
+        private static Material InstantiateLitOpaque(string name)
+        {
+            EnsureTemplatesLoaded();
+            Material mat = _litOpaqueTemplate != null
+                ? new Material(_litOpaqueTemplate) { name = name }
+                : new Material(FindLitShader()) { name = name };
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+            if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+            if (mat.HasProperty("_ReceiveShadows")) mat.SetFloat("_ReceiveShadows", 1f);
+            mat.renderQueue = (int)RenderQueue.Geometry;
+            return mat;
+        }
+
+        private static Material InstantiateLitEmissive(string name)
+        {
+            EnsureTemplatesLoaded();
+            Material mat = _litEmissiveTemplate != null
+                ? new Material(_litEmissiveTemplate) { name = name }
+                : InstantiateLitOpaque(name);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+            if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+            if (mat.HasProperty("_ReceiveShadows")) mat.SetFloat("_ReceiveShadows", 1f);
+            mat.renderQueue = (int)RenderQueue.Geometry;
+            return mat;
+        }
+
+        private static Material InstantiateLitTransparent(string name)
+        {
+            EnsureTemplatesLoaded();
+            Material mat = _litTransparentTemplate != null
+                ? new Material(_litTransparentTemplate) { name = name }
+                : new Material(FindLitShader()) { name = name };
+            ConfigureTransparentMaterial(mat);
+            return mat;
         }
 
         public static void ApplyBaseColor(Material mat, Color color)
@@ -306,22 +415,11 @@ namespace Hotelium.Presentation.World
             }
 
             EnsureSoftShadowTexture();
-            Shader sh = FindUnlitShader();
-            if (sh != null && sh.name == "Unlit/Color")
-            {
-                Shader spriteSh = Shader.Find("Sprites/Default");
-                if (spriteSh != null) sh = spriteSh;
-            }
-
-            var mat = new Material(sh)
-            {
-                name = "Hotelium_SoftShadow_" + key
-            };
+            Material mat = CreateUnlitTransparentMaterial("Hotelium_SoftShadow_" + key);
 
             Color c = new Color(0.10f, 0.08f, 0.07f, key / 100f);
             ApplyBaseColor(mat, c);
             ApplyMainTexture(mat, _softShadowTexture, Vector2.one);
-            ConfigureTransparentMaterial(mat);
             mat.renderQueue = 2990;
 
             SoftShadowCache[key] = mat;
@@ -516,10 +614,7 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            Material mat = new Material(FindLitShader())
-            {
-                name = "Hotelium_Opaque_" + ColorUtility.ToHtmlStringRGB(color)
-            };
+            Material mat = InstantiateLitOpaque("Hotelium_Opaque_" + ColorUtility.ToHtmlStringRGB(color));
 
             ApplyBaseColor(mat, color);
             ApplySmoothness(mat, 0.16f);
@@ -542,10 +637,7 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            Material mat = new Material(FindLitShader())
-            {
-                name = "Hotelium_Emissive_" + ColorUtility.ToHtmlStringRGB(baseColor)
-            };
+            Material mat = InstantiateLitEmissive("Hotelium_Emissive_" + ColorUtility.ToHtmlStringRGB(baseColor));
 
             ApplyBaseColor(mat, baseColor);
             ApplyEmission(mat, emissionColor * intensity);
@@ -557,10 +649,7 @@ namespace Hotelium.Presentation.World
 
         public static Material CreateDynamicEmissiveMaterial(Color baseColor, Color emissionColor, float intensity, string name)
         {
-            Material mat = new Material(FindLitShader())
-            {
-                name = name
-            };
+            Material mat = InstantiateLitEmissive(name);
 
             ApplyBaseColor(mat, baseColor);
             ApplyEmission(mat, emissionColor * intensity);
@@ -576,13 +665,9 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            Material mat = new Material(FindLitShader())
-            {
-                name = "Hotelium_Trans_" + ColorUtility.ToHtmlStringRGBA(color)
-            };
+            Material mat = InstantiateLitTransparent("Hotelium_Trans_" + ColorUtility.ToHtmlStringRGBA(color));
 
             ApplyBaseColor(mat, color);
-            ConfigureTransparentMaterial(mat);
             ApplySmoothness(mat, 0.08f);
 
             TransparentCache[key] = mat;
@@ -654,10 +739,7 @@ namespace Hotelium.Presentation.World
 
         private static Material CreateTexturedMaterial(string name, Texture2D tex, float gloss, Vector2 scale)
         {
-            var mat = new Material(FindLitShader())
-            {
-                name = name
-            };
+            Material mat = InstantiateLitOpaque(name);
 
             ApplyBaseColor(mat, Color.white);
             ApplyMainTexture(mat, tex, scale);

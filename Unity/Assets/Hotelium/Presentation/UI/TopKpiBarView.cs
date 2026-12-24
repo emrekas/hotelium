@@ -138,45 +138,56 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // --- LEFT CLUSTER: Identity + Star pill + Tier + Weather/Macro chips ---
-            RectTransform idCluster = UiFactory.CreateColumn("IdentityCluster", fill, 2f);
-            UiFactory.SetLayout(idCluster.gameObject, minWidth: 274f, prefWidth: 318f);
+            // --- LEFT CLUSTER: Identity + Tier tucked beside name + clean Star/Weather/Macro chips ---
+            RectTransform idCluster = UiFactory.CreateColumn("IdentityCluster", fill, 3f);
+            UiFactory.SetLayout(idCluster.gameObject, minWidth: 248f, prefWidth: 292f);
 
-            RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 5f, TextAnchor.MiddleLeft);
+            RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 6f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(idTopRow.gameObject, minHeight: 20f, prefHeight: 20f);
             _hotelNameLabel = UiFactory.CreateLabel("HotelName", idTopRow, "Hotelium", 14, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_hotelNameLabel.gameObject, flexWidth: 1f, prefHeight: 19f);
+            _hotelNameLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_hotelNameLabel.gameObject, minHeight: 19f, prefHeight: 19f);
+            _tierBadge = UiFactory.CreateBadge("TierBadge", idTopRow, "T1", UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
             _recoveryBadge = UiFactory.CreateBadge("RecoveryBadge", idTopRow, "REC 0d", UiTheme.SuccessBg, UiTheme.Success, 8, 16f);
             _recoveryBadge.gameObject.SetActive(false);
-            _tierBadge = UiFactory.CreateBadge("TierBadge", idTopRow, "T1", UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
+            RectTransform idTopSpacer = UiFactory.CreateRect("Spacer", idTopRow);
+            UiFactory.SetLayout(idTopSpacer.gameObject, flexWidth: 1f);
 
-            RectTransform idBotRow = UiFactory.CreateRow("Bot", idCluster, 4f, TextAnchor.MiddleLeft);
+            RectTransform idBotRow = UiFactory.CreateRow("Bot", idCluster, 5f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(idBotRow.gameObject, minHeight: 18f, prefHeight: 18f);
             _starBadge = UiFactory.CreateBadge("StarBadge", idBotRow, "3.0 / 5", UiTheme.WarningBg, UiTheme.AccentGold, 9, 17f, UiIcons.Star);
             _weatherChip = UiFactory.CreateBadge("WeatherChip", idBotRow, "SUN", UiTheme.BgCard, UiTheme.TextSecondary, 9, 17f, UiIcons.WeatherSun);
             _macroChip = UiFactory.CreateBadge("MacroChip", idBotRow, "NORMAL", UiTheme.BgCard, UiTheme.TextSecondary, 9, 17f);
+            RectTransform idBotSpacer = UiFactory.CreateRect("Spacer", idBotRow);
+            UiFactory.SetLayout(idBotSpacer.gameObject, flexWidth: 1f);
 
             // Flexible spacer centers the 5 KPI cards cleanly
             RectTransform leftSpacer = UiFactory.CreateRect("LeftSpacer", fill);
-            UiFactory.SetLayout(leftSpacer.gameObject, flexWidth: 1f, minWidth: 4f);
+            UiFactory.SetLayout(leftSpacer.gameObject, flexWidth: 1f, minWidth: 8f);
 
             // --- CENTER CLUSTER: <= 5 crisp KPI pill cards ---
             RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 6f, TextAnchor.MiddleCenter);
 
             // 1. Cash (large bold Inter-Bold + projected daily net cash flow /d + OD/INSOLV chip)
-            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 216f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
-            RectTransform cashTop = UiFactory.CreateRow("Top", cashStack, 5f, TextAnchor.MiddleLeft);
+            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 228f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
+            RectTransform cashTop = UiFactory.CreateRow("Top", cashStack, 6f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(cashTop.gameObject, minHeight: 13f, prefHeight: 13f);
             Text cashMicro = UiFactory.CreateLabel("Lbl", cashTop, "CASH", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(cashMicro.gameObject, prefHeight: 12f);
+            cashMicro.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(cashMicro.gameObject, minHeight: 13f, prefHeight: 13f);
             RectTransform profitRow = UiFactory.CreateRow("ProfitMini", cashTop, 2f, TextAnchor.MiddleRight);
-            UiFactory.SetLayout(profitRow.gameObject, flexWidth: 1f, prefHeight: 12f);
+            UiFactory.SetLayout(profitRow.gameObject, flexWidth: 1f, minHeight: 13f, prefHeight: 13f);
             RectTransform pArrowRt = UiFactory.CreateRect("Arrow", profitRow);
             _profitArrowImg = UiFactory.AddIconImage(pArrowRt.gameObject, UiIcons.ArrowUp, UiTheme.Success, false);
             UiFactory.SetLayout(pArrowRt.gameObject, minWidth: 8f, minHeight: 8f, prefWidth: 8f, prefHeight: 8f);
             pArrowRt.gameObject.SetActive(false);
             _profitDeltaText = UiFactory.CreateLabel("ProfitDelta", profitRow, string.Empty, 10, UiTheme.Success, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.SetLayout(_profitDeltaText.gameObject, prefHeight: 12f);
+            _profitDeltaText.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_profitDeltaText.gameObject, minHeight: 13f, prefHeight: 13f);
 
-            _cashValue = UiFactory.CreateLabel("Value", cashStack, "\u20AC0", UiTheme.FontKpiValue, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_cashValue.gameObject, prefHeight: 20f);
+            _cashValue = UiFactory.CreateLabel("Value", cashStack, "\u20AC0", 16, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _cashValue.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_cashValue.gameObject, minHeight: 22f, prefHeight: 22f);
 
             _overdraftChip = UiFactory.CreateBadge("OverdraftChip", _cashContainer, "OD!", UiTheme.DangerBg, UiTheme.Danger, 8, 13f);
             var odLe = _overdraftChip.GetComponent<LayoutElement>() ?? _overdraftChip.gameObject.AddComponent<LayoutElement>();
@@ -201,18 +212,21 @@ namespace Hotelium.Presentation.UI
             _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 122f, UiIcons.Guest, UiTheme.Purple);
 
             RectTransform rightSpacer = UiFactory.CreateRect("RightSpacer", fill);
-            UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 4f);
+            UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 8f);
 
             // --- RIGHT CLUSTER: Day/Clock + Speed pills + Incident chip + Report + Quick Tools ---
             RectTransform clockStack = UiFactory.CreateColumn("ClockCluster", fill, 0f);
-            UiFactory.SetLayout(clockStack.gameObject, minWidth: 74f, prefWidth: 82f);
+            UiFactory.SetLayout(clockStack.gameObject, minWidth: 74f, prefWidth: 80f);
             _dayLabel = UiFactory.CreateLabel("Day", clockStack, "DAY 1", 9, UiTheme.TextMuted, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.SetLayout(_dayLabel.gameObject, prefHeight: 13f);
-            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 16, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.SetLayout(_clockValue.gameObject, prefHeight: 21f);
+            _dayLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_dayLabel.gameObject, minHeight: 13f, prefHeight: 13f);
+            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 15, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            _clockValue.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_clockValue.gameObject, minHeight: 22f, prefHeight: 22f);
 
-            // Compact segmented speed control capsule
+            // Compact segmented speed control capsule (explicit width so outer reserves space in parent HLG!)
             RectTransform speedCapsule = UiFactory.CreatePanel("SpeedCapsule", fill, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 8, false);
+            UiFactory.SetLayout(speedCapsule.gameObject, minWidth: 158f, prefWidth: 158f, prefHeight: 40f);
             RectTransform speedFill = UiFactory.GetPanelFill(speedCapsule);
             var speedHlg = speedFill.gameObject.AddComponent<HorizontalLayoutGroup>();
             speedHlg.padding = new RectOffset(3, 3, 3, 3);
@@ -223,13 +237,13 @@ namespace Hotelium.Presentation.UI
             speedHlg.childForceExpandWidth = false;
             speedHlg.childForceExpandHeight = true;
 
-            _btnPause = UiFactory.CreateButton("SpeedPause", speedFill, string.Empty, UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 11, 34f, 34f, Color.clear, FontStyle.Bold, 13f);
-            _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
-            _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
-            _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
+            _btnPause = UiFactory.CreateButton("SpeedPause", speedFill, string.Empty, UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 11, 34f, 32f, Color.clear, FontStyle.Bold, 13f);
+            _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
+            _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
+            _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
 
             // Incident chip (calm when 0, glows coral when > 0)
-            _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 11, 52f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
+            _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 11, 54f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
 
             // Night Report icon button
             _btnNightReport = UiFactory.CreateButton("NightReportBtn", fill, string.Empty, UiIcons.Report, UiTheme.BtnNeutral, UiTheme.Info, () =>
@@ -239,7 +253,7 @@ namespace Hotelium.Presentation.UI
             }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
 
             // Quick Tools dropdown button
-            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.AccentSoft, UiTheme.TextPrimary, ToggleToolsPopover, 11, 78f, 38f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.AccentSoft, UiTheme.TextPrimary, ToggleToolsPopover, 11, 82f, 38f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
             _toolsAlertDot = CreateAlertDot(_btnTools.transform, UiTheme.Danger);
 
             // Slim Overdraft Warning Banner just below floating top bar
@@ -394,13 +408,13 @@ namespace Hotelium.Presentation.UI
 
             RectTransform fill = UiFactory.GetPanelFill(outer);
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(9, 10, 4, 4);
+            hlg.padding = new RectOffset(9, 10, 3, 3);
             hlg.spacing = 8f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = true;
+            hlg.childForceExpandHeight = false;
 
             RectTransform iconChip = UiFactory.CreateRect("IconChip", fill);
             UiFactory.AddSlicedImage(iconChip.gameObject, UiSprites.RoundedCard(6), new Color(iconColor.r, iconColor.g, iconColor.b, 0.14f), false);
@@ -411,7 +425,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.AddIconImage(iconRt.gameObject, icon, iconColor, false);
 
             stack = UiFactory.CreateColumn("Stack", fill, 0f);
-            UiFactory.SetLayout(stack.gameObject, flexWidth: 1f);
+            UiFactory.SetLayout(stack.gameObject, flexWidth: 1f, minHeight: 35f, prefHeight: 35f);
             return outer;
         }
 
@@ -419,9 +433,11 @@ namespace Hotelium.Presentation.UI
         {
             CreateKpiPill(parent, name, width, icon, iconColor, out RectTransform stack);
             Text lbl = UiFactory.CreateLabel("Lbl", stack, microLabel, UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(lbl.gameObject, prefHeight: 12f);
-            Text val = UiFactory.CreateLabel("Value", stack, initialValue, UiTheme.FontKpiValue - 1, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(val.gameObject, prefHeight: 20f);
+            lbl.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(lbl.gameObject, minHeight: 13f, prefHeight: 13f);
+            Text val = UiFactory.CreateLabel("Value", stack, initialValue, 16, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            val.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(val.gameObject, minHeight: 22f, prefHeight: 22f);
             return val;
         }
 
@@ -611,7 +627,7 @@ namespace Hotelium.Presentation.UI
             if (_macroChip != null)
             {
                 string multSuffix = Mathf.Abs(kpi.MacroDemandMultiplier - 1f) >= 0.01f
-                    ? (" " + kpi.MacroDemandMultiplier.ToString("0.00") + "\u00D7")
+                    ? (" " + kpi.MacroDemandMultiplier.ToString("0.0") + "\u00D7")
                     : string.Empty;
                 UiFactory.SetBadgeText(
                     _macroChip,
@@ -622,11 +638,6 @@ namespace Hotelium.Presentation.UI
 
             string weatherText = UiTheme.FormatWeatherShort(kpi.TodayWeather);
             if (kpi.IsWeekend) weatherText += " WKND";
-            if (!string.IsNullOrEmpty(kpi.ActiveCalendarEvent))
-            {
-                string shortEv = kpi.ActiveCalendarEvent.Length > 6 ? kpi.ActiveCalendarEvent.Substring(0, 6) : kpi.ActiveCalendarEvent;
-                weatherText += " " + shortEv;
-            }
 
             bool stormy = kpi.TodayWeather == WeatherCondition.Stormy || kpi.TodayWeather == WeatherCondition.Rainy;
             Color wBg = !string.IsNullOrEmpty(kpi.ActiveCalendarEvent)

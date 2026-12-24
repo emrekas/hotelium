@@ -57,6 +57,7 @@ namespace Hotelium.Presentation.World
 
         public void EnsureInitialized()
         {
+            RoomPalette.LogRuntimeRenderingDiagnostics();
             if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
             if (_gridRenderer == null) _gridRenderer = FindAnyObjectByType<GridRenderer>();
             if (_overlayController == null) _overlayController = FindAnyObjectByType<OverlayController>();

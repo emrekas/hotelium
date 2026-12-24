@@ -16,6 +16,8 @@ namespace Hotelium.Editor
     public static class UrpSetupUtility
     {
         private const string RenderingFolder = "Assets/Hotelium/Rendering";
+        private const string ResourcesFolder = "Assets/Resources";
+        private const string ResourcesMaterialsFolder = ResourcesFolder + "/Materials";
         private const string RendererAssetPath = RenderingFolder + "/HoteliumUrpRenderer.asset";
         private const string PipelineAssetPath = RenderingFolder + "/HoteliumUrpAsset.asset";
         private const string VolumeProfilePath = RenderingFolder + "/HoteliumVolumeProfile.asset";
@@ -23,6 +25,15 @@ namespace Hotelium.Editor
         private const string ScenePath = "Assets/Hotelium/Scenes/Main.unity";
         private const string DefaultPostProcessDataPath =
             "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
+
+        private static readonly string[] RequiredIncludedShaders =
+        {
+            "Universal Render Pipeline/Lit",
+            "Universal Render Pipeline/Unlit",
+            "Universal Render Pipeline/Particles/Unlit",
+            "Skybox/Procedural",
+            "UI/Default"
+        };
 
         [MenuItem("Hotelium/Configure URP & Post-Processing")]
         public static void ConfigureUrpAndPostProcessing()
@@ -33,6 +44,9 @@ namespace Hotelium.Editor
             UniversalRenderPipelineAsset urpAsset = EnsurePipelineAsset(rendererData);
             AssignPipelineToGraphicsAndQuality(urpAsset);
 
+            EnsureResourceMaterialTemplates();
+            EnsureAlwaysIncludedShaders();
+
             VolumeProfile profile = EnsureVolumeProfile();
             Material skyboxMat = EnsureSkyboxMaterial();
 
@@ -40,7 +54,166 @@ namespace Hotelium.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Hotelium] URP 17.7, Volume post-processing, and skybox configured under " + RenderingFolder);
+            Debug.Log("[Hotelium] URP 17.7, template Materials, Always Included Shaders, Volume, and skybox configured.");
+        }
+
+        private static void EnsureResourceMaterialTemplates()
+        {
+            EnsureFolder("Assets", "Resources");
+            EnsureFolder(ResourcesFolder, "Materials");
+
+            UpsertTemplateMaterial(
+                ResourcesMaterialsFolder + "/HoteliumLitOpaque.mat",
+                "Universal Render Pipeline/Lit",
+                "HoteliumLitOpaque",
+                mat =>
+                {
+                    ConfigureOpaqueTemplate(mat);
+                    mat.enableInstancing = true;
+                    mat.DisableKeyword("_EMISSION");
+                });
+
+            UpsertTemplateMaterial(
+                ResourcesMaterialsFolder + "/HoteliumLitEmissive.mat",
+                "Universal Render Pipeline/Lit",
+                "HoteliumLitEmissive",
+                mat =>
+                {
+                    ConfigureOpaqueTemplate(mat);
+                    mat.enableInstancing = true;
+                    mat.EnableKeyword("_EMISSION");
+                    if (mat.HasProperty("_EmissionColor"))
+                    {
+                        mat.SetColor("_EmissionColor", Color.black);
+                    }
+                });
+
+            UpsertTemplateMaterial(
+                ResourcesMaterialsFolder + "/HoteliumLitTransparent.mat",
+                "Universal Render Pipeline/Lit",
+                "HoteliumLitTransparent",
+                mat =>
+                {
+                    ConfigureTransparentTemplate(mat);
+                    mat.enableInstancing = true;
+                });
+
+            UpsertTemplateMaterial(
+                ResourcesMaterialsFolder + "/HoteliumUnlitTransparent.mat",
+                "Universal Render Pipeline/Unlit",
+                "HoteliumUnlitTransparent",
+                mat =>
+                {
+                    ConfigureTransparentTemplate(mat);
+                    mat.enableInstancing = true;
+                });
+        }
+
+        private static void UpsertTemplateMaterial(
+            string assetPath,
+            string shaderName,
+            string matName,
+            System.Action<Material> configure)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("[Hotelium] UrpSetupUtility: Shader not found: " + shaderName);
+                return;
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = matName };
+                AssetDatabase.CreateAsset(mat, assetPath);
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            configure(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static void ConfigureOpaqueTemplate(Material mat)
+        {
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+            if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 2);
+            if (mat.HasProperty("_ReceiveShadows")) mat.SetFloat("_ReceiveShadows", 1f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.One);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.Zero);
+            mat.SetOverrideTag("RenderType", "Opaque");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.DisableKeyword("_ALPHABLEND_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Geometry;
+        }
+
+        private static void ConfigureTransparentTemplate(Material mat)
+        {
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        private static void EnsureAlwaysIncludedShaders()
+        {
+            Object[] graphicsAssets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (graphicsAssets == null || graphicsAssets.Length == 0 || graphicsAssets[0] == null)
+            {
+                Debug.LogError("[Hotelium] UrpSetupUtility: Could not load ProjectSettings/GraphicsSettings.asset.");
+                return;
+            }
+
+            var so = new SerializedObject(graphicsAssets[0]);
+            SerializedProperty list = so.FindProperty("m_AlwaysIncludedShaders");
+            if (list == null || !list.isArray)
+            {
+                Debug.LogError("[Hotelium] UrpSetupUtility: m_AlwaysIncludedShaders property not found.");
+                return;
+            }
+
+            var existing = new System.Collections.Generic.HashSet<Object>();
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                Object obj = list.GetArrayElementAtIndex(i).objectReferenceValue;
+                if (obj != null)
+                {
+                    existing.Add(obj);
+                }
+            }
+
+            for (int i = 0; i < RequiredIncludedShaders.Length; i++)
+            {
+                Shader sh = Shader.Find(RequiredIncludedShaders[i]);
+                if (sh == null || existing.Contains(sh))
+                {
+                    continue;
+                }
+
+                int nextIdx = list.arraySize;
+                list.InsertArrayElementAtIndex(nextIdx);
+                list.GetArrayElementAtIndex(nextIdx).objectReferenceValue = sh;
+                existing.Add(sh);
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(graphicsAssets[0]);
         }
 
         private static void EnsureFolder(string parent, string childName)

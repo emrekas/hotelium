@@ -145,27 +145,81 @@ namespace Hotelium.Presentation.UI
             }
         }
 
+        private static bool IsFontUsable(Font font)
+        {
+            if (font == null) return false;
+            try
+            {
+                font.RequestCharactersInTexture("A0\u20AC", 16);
+                CharacterInfo info;
+                return font.GetCharacterInfo('A', out info, 16) && info.advance > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static void EnsureFontsLoaded()
         {
+            bool resolvedAny = false;
             if (!_regularFontLoaded)
             {
                 _regularFontLoaded = true;
-                _cachedRegularFont = Resources.Load<Font>("Fonts/Inter-Regular");
-                if (_cachedRegularFont == null)
-                {
-                    _cachedRegularFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                }
+                resolvedAny = true;
 
-                if (_cachedRegularFont == null)
+                Font candidate = Resources.Load<Font>("Fonts/Inter-Regular");
+                if (IsFontUsable(candidate))
                 {
-                    _cachedRegularFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                    _cachedRegularFont = candidate;
+                }
+                else
+                {
+                    if (candidate != null)
+                    {
+                        Debug.LogWarning("[Hotelium] Fonts/Inter-Regular loaded but has no usable glyphs — falling back to LegacyRuntime.ttf.");
+                    }
+
+                    candidate = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    if (IsFontUsable(candidate))
+                    {
+                        _cachedRegularFont = candidate;
+                    }
+                    else
+                    {
+                        _cachedRegularFont = Resources.GetBuiltinResource<Font>("Arial.ttf") ?? candidate;
+                    }
                 }
             }
 
             if (!_boldFontLoaded)
             {
                 _boldFontLoaded = true;
-                _cachedBoldFont = Resources.Load<Font>("Fonts/Inter-Bold");
+                resolvedAny = true;
+
+                Font boldCandidate = Resources.Load<Font>("Fonts/Inter-Bold");
+                if (IsFontUsable(boldCandidate))
+                {
+                    _cachedBoldFont = boldCandidate;
+                }
+                else
+                {
+                    if (boldCandidate != null)
+                    {
+                        Debug.LogWarning("[Hotelium] Fonts/Inter-Bold loaded but has no usable glyphs — falling back to regular font + Bold style.");
+                    }
+
+                    _cachedBoldFont = null;
+                }
+            }
+
+            if (resolvedAny)
+            {
+                Debug.Log(
+                    "[Hotelium] UI Font resolved: regular=" + (_cachedRegularFont != null ? _cachedRegularFont.name : "NULL") +
+                    " (usable=" + IsFontUsable(_cachedRegularFont) + "), bold=" +
+                    (_cachedBoldFont != null ? _cachedBoldFont.name : "NULL") +
+                    " (usable=" + IsFontUsable(_cachedBoldFont) + ")");
             }
         }
 
