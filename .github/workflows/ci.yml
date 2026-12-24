@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore solution
+        run: dotnet restore Hotelium.sln
+
+      - name: Build solution
+        run: dotnet build Hotelium.sln -c Release --no-restore
+
+      - name: Run tests
+        run: dotnet test Hotelium.sln -c Release --no-build --verbosity normal
+
+      - name: Verify Unity library sync (dry run)
+        run: pwsh -NoProfile -File tools/sync-unity-libs.ps1 -Configuration Release -NoRestore -SkipBuild -DryRun
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for tracked local secret files and secret literals
+        run: |
+          set -euo pipefail
+
+          tracked_files=$(git ls-files '*apaleo.local.json' '*.local.json' '.env')
+          if [ -n "$tracked_files" ]; then
+            echo "::error::Local secret file(s) must not be tracked in git:"
+            echo "$tracked_files"
+            exit 1
+          fi
+
+          # Scan source, config, and scripts (excluding docs/tests placeholders and this workflow).
+          if git grep -n -E 'HOTELIUM_APALEO_CLIENT[_]SECRET[[:space:]]*=[[:space:]]*["'\'']?[^[:space:]"'\''<>]+|["'\'']?[Cc]lient[_]?[Ss]ecret["'\'']?[[:space:]]*[:=][[:space:]]*["'\''][^"'\'']+["'\'']' -- ':!Documentation/**' ':!tests/**' ':!.github/workflows/ci.yml'; then
+            echo "::error::Potential Apaleo client secret literal detected in tracked files."
+            exit 1
+          fi
+
+          # Scan docs and tests for non-placeholder HOTELIUM_APALEO_CLIENT_SECRET= assignments.
+          matches=$(git grep -n -E 'HOTELIUM_APALEO_CLIENT[_]SECRET[[:space:]]*=[[:space:]]*["'\'']?[^[:space:]"'\''<>]+' -- 'Documentation/**' 'tests/**' || true)
+          if [ -n "$matches" ]; then
+            filtered=$(printf '%s\n' "$matches" | grep -viE '(placeholder|example|changeme|your[-_]|dummy|test[-_]|env-secret|file-secret|session-secret|super-secret)' || true)
+            if [ -n "$filtered" ]; then
+              echo "::error::Potential Apaleo client secret assignment detected:"
+              echo "$filtered"
+              exit 1
+            fi
+          fi
