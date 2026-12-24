@@ -1,0 +1,1915 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Hotelium.Application.Abstractions;
+using Hotelium.Application.Commands;
+using Hotelium.Application.Common;
+using Hotelium.Application.Events;
+using Hotelium.Application.Queries;
+using Hotelium.Domain.Building;
+using Hotelium.Domain.Common;
+using Hotelium.Domain.Economy;
+using Hotelium.Domain.Events;
+using Hotelium.Domain.Guests;
+using Hotelium.Domain.Market;
+using Hotelium.Domain.Operations;
+using Hotelium.Domain.Properties;
+using Hotelium.Domain.Reservations;
+using Hotelium.Domain.Rooms;
+using Hotelium.Simulation;
+using Hotelium.Simulation.Clock;
+using Hotelium.Simulation.State;
+
+namespace Hotelium.Application.Services
+{
+    /// <summary>
+    /// Concrete <see cref="IGameApplicationService"/> coordinating providers, offline cache,
+    /// persistence, event bus, command journal, autosaves, and SimulationEngine.
+    /// </summary>
+    public sealed class GameFacade : IGameApplicationService, IDisposable
+    {
+        private const int MaxEventLogEntries = 250;
+
+        private IHotelDataProvider _dataProvider;
+        private readonly IPropertySnapshotCache _snapshotCache;
+        private readonly ISaveRepository _saveRepository;
+        private readonly IGameConfigLoader _configLoader;
+        private readonly IGameEventBus _eventBus;
+        private readonly Func<DateTimeOffset> _utcNow;
+        private readonly List<EventLogEntryDto> _eventLog = new List<EventLogEntryDto>();
+
+        private BalanceConfig? _activeConfig;
+        private SimulationEngine? _engine;
+        private PropertySnapshot? _lastSnapshot;
+        private ulong _lastSeed = 42UL;
+        private SimulationSpeed _lastNonZeroSpeed = SimulationSpeed.Normal1x;
+        private long _nextLogSeq = 1;
+        private bool _disposed;
+
+        public IGameEventBus Events => _eventBus;
+        public CommandJournal Journal { get; }
+        public AutosaveCoordinator Autosave { get; }
+        public bool HasActiveGame => _engine != null;
+        public string ActiveProviderName => _dataProvider.ProviderName;
+        public SaveRecoveryInfoDto? LastLoadFailure { get; private set; }
+        public string GameVersion { get; set; } = "0.1.0";
+
+        public GameFacade(
+            IHotelDataProvider dataProvider,
+            IPropertySnapshotCache snapshotCache,
+            ISaveRepository saveRepository,
+            IGameConfigLoader configLoader,
+            IGameEventBus? eventBus = null,
+            BalanceConfig? preloadedConfig = null,
+            int autosaveDayInterval = 1,
+            bool enableAutosave = true,
+            bool enableCommandJournal = true,
+            Func<DateTimeOffset>? utcNow = null)
+        {
+            _dataProvider = dataProvider ?? throw new ArgumentNullException(nameof(dataProvider));
+            _snapshotCache = snapshotCache ?? throw new ArgumentNullException(nameof(snapshotCache));
+            _saveRepository = saveRepository ?? throw new ArgumentNullException(nameof(saveRepository));
+            _configLoader = configLoader ?? throw new ArgumentNullException(nameof(configLoader));
+            _eventBus = eventBus ?? new InProcessGameEventBus();
+            _activeConfig = preloadedConfig;
+            _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+
+            Journal = new CommandJournal(enableCommandJournal);
+            Autosave = new AutosaveCoordinator(
+                _eventBus,
+                (slot, display, ct) => SaveGameInternalAsync(slot, display, isAutosave: true, emitFailureEvent: false, ct),
+                dayInterval: autosaveDayInterval,
+                saveOnMonthlyCycle: true,
+                saveOnTierUnlock: true,
+                isEnabled: enableAutosave);
+        }
+
+        public void SetDataProvider(IHotelDataProvider provider)
+        {
+            _dataProvider = provider ?? throw new ArgumentNullException(nameof(provider));
+        }
+
+        public void SetActiveConfig(BalanceConfig config)
+        {
+            if (config is null) throw new ArgumentNullException(nameof(config));
+            DomainResult validation = config.Validate();
+            if (!validation.IsSuccess)
+            {
+                throw new ArgumentException($"Invalid BalanceConfig: {validation.ErrorMessage}", nameof(config));
+            }
+
+            _activeConfig = config;
+        }
+
+        public CommandResult ReloadBalanceConfig(string? overrideFilePath = null)
+        {
+            ConfigLoadResult loaded = _configLoader.Load(overrideFilePath);
+            if (!loaded.IsSuccess || loaded.Config == null)
+            {
+                return CommandResult.Fail("CONFIG_LOAD_FAILED", loaded.ErrorMessage ?? "Failed to load balance config.");
+            }
+
+            _activeConfig = loaded.Config;
+            return CommandResult.Ok();
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Provider & Import
+        // ─────────────────────────────────────────────────────────────────────
+
+        public async Task<CommandResult<ProviderConnectionStatus>> TestProviderConnectionAsync(
+            CancellationToken cancellationToken = default)
+        {
+            ProviderResult<ProviderConnectionStatus> res = await _dataProvider
+                .TestConnectionAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return res.IsSuccess && res.Value != null
+                ? CommandResult<ProviderConnectionStatus>.Ok(res.Value)
+                : CommandResult<ProviderConnectionStatus>.Fail(
+                    $"PROVIDER_{res.ErrorKind.ToString().ToUpperInvariant()}",
+                    res.Message ?? "Provider connection test failed.");
+        }
+
+        public async Task<CommandResult<IReadOnlyList<PropertySummaryDto>>> BrowsePropertiesAsync(
+            PropertyBrowserFilter? filter = null,
+            CancellationToken cancellationToken = default)
+        {
+            ProviderResult<IReadOnlyList<PropertySummaryDto>> res = await _dataProvider
+                .BrowsePropertiesAsync(filter ?? new PropertyBrowserFilter(), cancellationToken)
+                .ConfigureAwait(false);
+
+            return res.IsSuccess && res.Value != null
+                ? CommandResult<IReadOnlyList<PropertySummaryDto>>.Ok(res.Value)
+                : CommandResult<IReadOnlyList<PropertySummaryDto>>.Fail(
+                    $"PROVIDER_{res.ErrorKind.ToString().ToUpperInvariant()}",
+                    res.Message ?? "Failed to browse properties.");
+        }
+
+        public async Task<CommandResult<PropertySnapshot>> ImportPropertyAsync(
+            ImportPropertyCommand command,
+            CancellationToken cancellationToken = default)
+        {
+            if (command is null) throw new ArgumentNullException(nameof(command));
+            if (string.IsNullOrWhiteSpace(command.ExternalPropertyId))
+            {
+                return CommandResult<PropertySnapshot>.Fail("INVALID_PROPERTY_ID", "ExternalPropertyId cannot be empty.");
+            }
+
+            ProviderResult<PropertySnapshot> fetched = await _dataProvider
+                .GetPropertySnapshotAsync(command.ExternalPropertyId, command.Options, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!fetched.IsSuccess || fetched.Value == null)
+            {
+                return CommandResult<PropertySnapshot>.Fail(
+                    $"PROVIDER_{fetched.ErrorKind.ToString().ToUpperInvariant()}",
+                    fetched.Message ?? "Failed to import property snapshot.");
+            }
+
+            PropertySnapshot snapshot = fetched.Value;
+            SaveOperationResult cached = await _snapshotCache
+                .SaveAsync(snapshot, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!cached.IsSuccess)
+            {
+                return CommandResult<PropertySnapshot>.Fail(
+                    cached.ErrorCode ?? "CACHE_WRITE_FAILED",
+                    cached.ErrorMessage ?? "Failed to cache imported property snapshot.");
+            }
+
+            _eventBus.Publish(new PropertyCachedEvent(snapshot.ProviderName, snapshot.ExternalPropertyId, snapshot.Name));
+            AppendLog(0, nameof(PropertyCachedEvent), $"Cached property '{snapshot.Name}' ({snapshot.ExternalPropertyId}).");
+            return CommandResult<PropertySnapshot>.Ok(snapshot);
+        }
+
+        public IReadOnlyList<CachedPropertySummaryDto> ListCachedProperties()
+            => _snapshotCache.ListCachedProperties();
+
+        public async Task<CommandResult<PropertySnapshot>> LoadCachedPropertyAsync(
+            string providerName,
+            string externalPropertyId,
+            CancellationToken cancellationToken = default)
+        {
+            CacheLoadResult loaded = await _snapshotCache
+                .LoadAsync(providerName, externalPropertyId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!loaded.IsSuccess || loaded.Snapshot == null)
+            {
+                return CommandResult<PropertySnapshot>.Fail(
+                    $"CACHE_{loaded.Status.ToString().ToUpperInvariant()}",
+                    loaded.ErrorMessage ?? "Failed to load cached property snapshot.");
+            }
+
+            return CommandResult<PropertySnapshot>.Ok(loaded.Snapshot);
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Game Lifecycle
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult StartNewGameFromSnapshot(
+            PropertySnapshot snapshot,
+            ulong seed = 42UL,
+            PropertyStartMode? startMode = null,
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+        {
+            if (snapshot is null)
+            {
+                return CommandResult.Fail("INVALID_SNAPSHOT", "PropertySnapshot cannot be null.");
+            }
+
+            CommandResult<BalanceConfig> cfgRes = EnsureConfigLoaded();
+            if (!cfgRes.IsSuccess || cfgRes.Value == null)
+            {
+                return CommandResult.Fail(cfgRes.ErrorCode ?? "CONFIG_LOAD_FAILED", cfgRes.ErrorMessage ?? "Failed to load balance config.");
+            }
+
+            BalanceConfig config = cfgRes.Value;
+            PropertyStartMode resolvedMode = startMode ?? config.DefaultStartMode;
+
+            SimulationEngine engine = GameSessionFactory.CreateFromSnapshot(
+                snapshot,
+                config,
+                seed,
+                resolvedMode,
+                initialSpeed);
+
+            _engine = engine;
+            _lastSnapshot = snapshot;
+            _lastSeed = seed;
+            _lastNonZeroSpeed = initialSpeed == SimulationSpeed.Paused ? SimulationSpeed.Normal1x : initialSpeed;
+            LastLoadFailure = null;
+            _eventLog.Clear();
+            _nextLogSeq = 1;
+            Journal.Clear();
+
+            DrainAndPublishEvents(engine);
+            _eventBus.Publish(new GameStartedEvent(engine.World.Hotel.Id, engine.World.Hotel.Name, resolvedMode, seed));
+            AppendLog(engine.TotalGameMinutes, nameof(GameStartedEvent), $"Started '{engine.World.Hotel.Name}' ({resolvedMode}, seed {seed}).");
+
+            var ok = CommandResult.Ok();
+            Journal.Record(engine.TotalGameMinutes, nameof(StartNewGameFromSnapshot), new { snapshot.ProviderName, snapshot.ExternalPropertyId, seed, resolvedMode }, ok);
+            return ok;
+        }
+
+        public async Task<CommandResult> StartNewGameAsync(
+            StartNewGameCommand command,
+            CancellationToken cancellationToken = default)
+        {
+            if (command is null) throw new ArgumentNullException(nameof(command));
+
+            CommandResult<PropertySnapshot> cached = await LoadCachedPropertyAsync(
+                command.ProviderName,
+                command.ExternalPropertyId,
+                cancellationToken).ConfigureAwait(false);
+
+            if (!cached.IsSuccess || cached.Value == null)
+            {
+                return CommandResult.Fail(cached.ErrorCode ?? "CACHE_NOT_FOUND", cached.ErrorMessage ?? "Cached property not found.");
+            }
+
+            return StartNewGameFromSnapshot(cached.Value, command.Seed, command.StartMode, command.InitialSpeed);
+        }
+
+        public CommandResult RestartProperty(RestartPropertyCommand? command = null)
+        {
+            PropertySnapshot? snapshot = _lastSnapshot;
+            if (snapshot == null && _engine != null)
+            {
+                snapshot = ReconstructSnapshotFromEngine(_engine);
+            }
+
+            if (snapshot == null)
+            {
+                return CommandResult.Fail("NO_PROPERTY_SNAPSHOT", "No active or cached property snapshot is available to restart.");
+            }
+
+            ulong seed = command?.NewSeed ?? _lastSeed;
+            PropertyStartMode? mode = command?.StartMode ?? _engine?.World.Hotel.StartMode;
+            return StartNewGameFromSnapshot(snapshot, seed, mode, SimulationSpeed.Normal1x);
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Build Commands
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult<PlacedRoomId> PlaceRoom(PlaceRoomCommand command)
+        {
+            if (command is null) throw new ArgumentNullException(nameof(command));
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<PlacedRoomId>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<PlacedRoom> placed = engine!.PlaceRoom(
+                command.Category,
+                command.Bounds,
+                command.Doors,
+                command.RoomTypeId,
+                command.WorkAnchorTile,
+                chargeCost: true);
+
+            DrainAndPublishEvents(engine);
+
+            CommandResult<PlacedRoomId> result = placed.IsSuccess && placed.Value != null
+                ? CommandResult<PlacedRoomId>.Ok(placed.Value.Id)
+                : CommandResult<PlacedRoomId>.Fail(placed.ErrorCode ?? "BUILD_FAILED", placed.ErrorMessage ?? "Room placement failed.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(PlaceRoom), command, result);
+            return result;
+        }
+
+        public CommandResult<DemolishRoomResultDto> DemolishRoom(DemolishRoomCommand command)
+        {
+            if (command is null) throw new ArgumentNullException(nameof(command));
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<DemolishRoomResultDto>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Money> res = engine!.DemolishRoom(command.PlacedRoomId);
+            DrainAndPublishEvents(engine);
+
+            CommandResult<DemolishRoomResultDto> result = res.IsSuccess
+                ? CommandResult<DemolishRoomResultDto>.Ok(new DemolishRoomResultDto
+                {
+                    PlacedRoomId = command.PlacedRoomId,
+                    RefundAmount = res.Value.Amount,
+                    CurrencyCode = res.Value.CurrencyCode
+                })
+                : CommandResult<DemolishRoomResultDto>.Fail(res.ErrorCode ?? "DEMOLISH_FAILED", res.ErrorMessage ?? "Room demolish failed.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(DemolishRoom), command, result);
+            return result;
+        }
+
+        public CommandResult ExpandGrid()
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.ExpandGrid();
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "EXPAND_FAILED", res.ErrorMessage ?? "Grid expansion failed.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(ExpandGrid), new ExpandGridCommand(), result);
+            return result;
+        }
+
+        public CommandResult<AutoPlaceResultDto> AutoPlaceImportedRooms(bool chargeCost = true)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<AutoPlaceResultDto>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            AutoPlaceResultDto summary = AutoPlacer.PlaceImportedRooms(engine!, chargeCost);
+            DrainAndPublishEvents(engine!);
+            _eventBus.Publish(new AutoPlaceCompletedEvent(
+                summary.PlacedRoomsCount,
+                summary.PlacedGuestRoomsCount,
+                summary.SkippedGuestRoomsCount));
+            AppendLog(
+                engine!.TotalGameMinutes,
+                nameof(AutoPlaceCompletedEvent),
+                $"Auto-placed {summary.PlacedRoomsCount} rooms ({summary.PlacedGuestRoomsCount} guest, {summary.SkippedGuestRoomsCount} skipped).");
+
+            var result = CommandResult<AutoPlaceResultDto>.Ok(summary);
+            Journal.Record(engine.TotalGameMinutes, nameof(AutoPlaceImportedRooms), new AutoPlaceImportedRoomsCommand(chargeCost), result);
+            return result;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Operations & Staff Commands
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult<EmployeeId> HireCandidate(Guid candidateId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<EmployeeId>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Employee> res = engine!.HireCandidate(candidateId);
+            DrainAndPublishEvents(engine);
+
+            CommandResult<EmployeeId> result = res.IsSuccess && res.Value != null
+                ? CommandResult<EmployeeId>.Ok(res.Value.Id)
+                : CommandResult<EmployeeId>.Fail(res.ErrorCode ?? "HIRE_FAILED", res.ErrorMessage ?? "Failed to hire candidate.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(HireCandidate), new HireCandidateCommand(candidateId), result);
+            return result;
+        }
+
+        public CommandResult<EmployeeId> HireEmployee(HireEmployeeCommand command)
+        {
+            if (command is null) throw new ArgumentNullException(nameof(command));
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<EmployeeId>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            if (string.IsNullOrWhiteSpace(command.DisplayName))
+            {
+                return CommandResult<EmployeeId>.Fail("INVALID_NAME", "Employee display name cannot be empty.");
+            }
+
+            Money? salary = command.MonthlySalaryOverride.HasValue
+                ? Money.Of(command.MonthlySalaryOverride.Value, engine!.World.Hotel.CurrencyCode)
+                : (Money?)null;
+
+            DomainResult<Employee> res = engine!.HireEmployee(
+                command.DisplayName,
+                command.Role,
+                command.Skill,
+                salary,
+                command.ShiftStartMinuteOfDay);
+
+            DrainAndPublishEvents(engine);
+
+            CommandResult<EmployeeId> result = res.IsSuccess && res.Value != null
+                ? CommandResult<EmployeeId>.Ok(res.Value.Id)
+                : CommandResult<EmployeeId>.Fail(res.ErrorCode ?? "HIRE_FAILED", res.ErrorMessage ?? "Failed to hire employee.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(HireEmployee), command, result);
+            return result;
+        }
+
+        public CommandResult FireEmployee(EmployeeId employeeId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.FireEmployee(employeeId);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "FIRE_FAILED", res.ErrorMessage ?? "Failed to fire employee.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(FireEmployee), new FireEmployeeCommand(employeeId), result);
+            return result;
+        }
+
+        public CommandResult RefreshCandidates(bool chargeFee = true)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.RefreshCandidates(chargeFee);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "REFRESH_FAILED", res.ErrorMessage ?? "Failed to refresh candidates.");
+
+            if (result.IsSuccess)
+            {
+                _eventBus.Publish(new CandidatePoolRefreshedEvent(engine.World.CandidatePool.Count, chargeFee));
+                AppendLog(engine.TotalGameMinutes, nameof(CandidatePoolRefreshedEvent), $"Refreshed {engine.World.CandidatePool.Count} candidates.");
+            }
+
+            Journal.Record(engine.TotalGameMinutes, nameof(RefreshCandidates), new RefreshCandidatesCommand(chargeFee), result);
+            return result;
+        }
+
+        public CommandResult TriggerEmergencyRepair(UnitId unitId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.TriggerEmergencyRepair(unitId);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "REPAIR_FAILED", res.ErrorMessage ?? "Emergency repair failed.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(TriggerEmergencyRepair), new EmergencyRepairRoomCommand(unitId), result);
+            return result;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Market & Finance Commands
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult<decimal> SetRoomTypeRate(RoomTypeId roomTypeId, decimal nightlyAmount)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<decimal>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Money> res = engine!.SetRoomTypeRate(roomTypeId, nightlyAmount);
+            CommandResult<decimal> result = res.IsSuccess
+                ? CommandResult<decimal>.Ok(res.Value.Amount)
+                : CommandResult<decimal>.Fail(res.ErrorCode ?? "PRICE_FAILED", res.ErrorMessage ?? "Failed to update room rate.");
+
+            if (result.IsSuccess)
+            {
+                _eventBus.Publish(new RoomPriceChangedEvent(roomTypeId, res.Value.Amount, res.Value.CurrencyCode));
+                AppendLog(engine.TotalGameMinutes, nameof(RoomPriceChangedEvent), $"Room rate updated to {res.Value.ToDisplayString()}.");
+            }
+
+            Journal.Record(engine.TotalGameMinutes, nameof(SetRoomTypeRate), new SetRoomPriceCommand(roomTypeId, nightlyAmount), result);
+            return result;
+        }
+
+        public CommandResult SetMarketingTier(MarketingTier tier)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SetMarketingTier(tier);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "MARKETING_FAILED", res.ErrorMessage ?? "Failed to set marketing tier.");
+
+            if (result.IsSuccess)
+            {
+                _eventBus.Publish(new MarketingCampaignChangedEvent(tier));
+                AppendLog(engine.TotalGameMinutes, nameof(MarketingCampaignChangedEvent), $"Marketing tier set to {tier}.");
+            }
+
+            Journal.Record(engine.TotalGameMinutes, nameof(SetMarketingTier), new SetMarketingCampaignCommand(tier), result);
+            return result;
+        }
+
+        public CommandResult<LoanId> TakeLoan(LoanTier tier)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<LoanId>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Loan> res = engine!.TakeLoan(tier);
+            DrainAndPublishEvents(engine);
+
+            CommandResult<LoanId> result = res.IsSuccess && res.Value != null
+                ? CommandResult<LoanId>.Ok(res.Value.Id)
+                : CommandResult<LoanId>.Fail(res.ErrorCode ?? "LOAN_FAILED", res.ErrorMessage ?? "Failed to take loan.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(TakeLoan), new TakeLoanCommand(tier), result);
+            return result;
+        }
+
+        public CommandResult RepayLoan(LoanId loanId, decimal amount)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.RepayLoan(loanId, amount);
+            DrainAndPublishEvents(engine);
+
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "REPAY_FAILED", res.ErrorMessage ?? "Loan repayment failed.");
+
+            Journal.Record(engine.TotalGameMinutes, nameof(RepayLoan), new RepayLoanCommand(loanId, amount), result);
+            return result;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Simulation Loop
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult SetSpeed(SimulationSpeed speed)
+        {
+            if (_engine == null)
+            {
+                return CommandResult.Fail("NO_ACTIVE_GAME", "No active game session.");
+            }
+
+            if (_engine.World.Hotel.IsBankrupt)
+            {
+                return CommandResult.Fail("GAME_OVER", "Simulation clock is frozen after bankruptcy.");
+            }
+
+            SimulationSpeed prev = _engine.Speed;
+            _engine.SetSpeed(speed);
+            if (speed != SimulationSpeed.Paused)
+            {
+                _lastNonZeroSpeed = speed;
+            }
+
+            if (prev != speed)
+            {
+                _eventBus.Publish(new SimulationSpeedChangedEvent(prev, speed));
+            }
+
+            return CommandResult.Ok();
+        }
+
+        public CommandResult TogglePause()
+        {
+            if (_engine == null)
+            {
+                return CommandResult.Fail("NO_ACTIVE_GAME", "No active game session.");
+            }
+
+            return _engine.Speed == SimulationSpeed.Paused
+                ? SetSpeed(_lastNonZeroSpeed == SimulationSpeed.Paused ? SimulationSpeed.Normal1x : _lastNonZeroSpeed)
+                : SetSpeed(SimulationSpeed.Paused);
+        }
+
+        public TickResultDto Advance(double realDeltaSeconds)
+        {
+            if (_engine == null)
+            {
+                return new TickResultDto();
+            }
+
+            TickBatchResult batch = _engine.Advance(realDeltaSeconds);
+            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
+            return MapTickResult(_engine, batch, published);
+        }
+
+        public TickResultDto AdvanceTicks(int count)
+        {
+            if (_engine == null)
+            {
+                return new TickResultDto();
+            }
+
+            TickBatchResult batch = _engine.AdvanceTicks(count);
+            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
+            return MapTickResult(_engine, batch, published);
+        }
+
+        public TickResultDto AdvanceDays(int days)
+        {
+            if (_engine == null)
+            {
+                return new TickResultDto();
+            }
+
+            TickBatchResult batch = _engine.AdvanceDays(days);
+            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
+            return MapTickResult(_engine, batch, published);
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Save / Load
+        // ─────────────────────────────────────────────────────────────────────
+
+        public Task<CommandResult> SaveGameAsync(
+            string slotId,
+            string? displayName = null,
+            CancellationToken cancellationToken = default)
+            => SaveGameInternalAsync(slotId, displayName ?? slotId, isAutosave: false, emitFailureEvent: true, cancellationToken);
+
+        private async Task<CommandResult> SaveGameInternalAsync(
+            string slotId,
+            string displayName,
+            bool isAutosave,
+            bool emitFailureEvent,
+            CancellationToken cancellationToken)
+        {
+            if (_engine == null)
+            {
+                return CommandResult.Fail("NO_ACTIVE_GAME", "No active game session to save.");
+            }
+
+            // Capture immutable snapshot synchronously before async IO to prevent state tearing.
+            SimulationWorldSnapshot worldSnapshot = _engine.ExportSaveData();
+            GameSavePayload payload = SavePayloadMapper.ToSavePayload(worldSnapshot);
+
+            var summary = new SaveSummaryData
+            {
+                HotelName = worldSnapshot.Hotel.Name,
+                CurrencyCode = worldSnapshot.Hotel.CurrencyCode,
+                DayNumber = _engine.Clock.DayNumber,
+                CashBalance = worldSnapshot.Ledger.CurrentBalance.Amount,
+                StarRating = worldSnapshot.Reputation.StarRating,
+                RoomCount = _engine.Navigation.BuiltGuestRoomCount,
+                IsBankrupt = worldSnapshot.Hotel.IsBankrupt
+            };
+
+            var request = new SaveWriteRequest
+            {
+                SlotId = slotId,
+                DisplayName = string.IsNullOrWhiteSpace(displayName) ? slotId : displayName,
+                GameVersion = GameVersion,
+                BalanceConfigVersion = _engine.Config.Version,
+                SavedAtUtc = _utcNow(),
+                Summary = summary,
+                Payload = payload
+            };
+
+            SaveOperationResult saveRes = await _saveRepository
+                .SaveAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!saveRes.IsSuccess)
+            {
+                string code = saveRes.ErrorCode ?? "SAVE_WRITE_FAILED";
+                string msg = saveRes.ErrorMessage ?? "Save operation failed.";
+                if (emitFailureEvent)
+                {
+                    _eventBus.Publish(new SaveFailedNotification(slotId, code, msg, isAutosave));
+                }
+
+                return CommandResult.Fail(code, msg);
+            }
+
+            _eventBus.Publish(new GameSavedEvent(slotId, request.DisplayName, summary.DayNumber));
+            AppendLog(_engine.TotalGameMinutes, nameof(GameSavedEvent), $"Saved slot '{slotId}' (Day {summary.DayNumber}).");
+            return CommandResult.Ok();
+        }
+
+        public async Task<CommandResult> LoadGameAsync(
+            string slotId,
+            bool useBackup = false,
+            CancellationToken cancellationToken = default)
+        {
+            CommandResult<BalanceConfig> cfgRes = EnsureConfigLoaded();
+            if (!cfgRes.IsSuccess || cfgRes.Value == null)
+            {
+                return CommandResult.Fail(cfgRes.ErrorCode ?? "CONFIG_LOAD_FAILED", cfgRes.ErrorMessage ?? "Failed to load balance config.");
+            }
+
+            SaveLoadResult loadRes = await _saveRepository
+                .LoadAsync(slotId, useBackup, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!loadRes.IsSuccess || loadRes.Payload == null)
+            {
+                string code = loadRes.ErrorCode ?? $"SAVE_{loadRes.Status.ToString().ToUpperInvariant()}";
+                string msg = loadRes.ErrorMessage ?? "Failed to load save slot.";
+                LastLoadFailure = new SaveRecoveryInfoDto
+                {
+                    SlotId = slotId,
+                    ErrorCode = code,
+                    ErrorMessage = msg,
+                    BackupAvailable = loadRes.BackupAvailable,
+                    LatestAutosaveSlotId = loadRes.LatestAutosaveSlotId
+                };
+
+                return CommandResult.Fail(code, msg);
+            }
+
+            SimulationEngine restored = GameSessionFactory.RestoreFromPayload(loadRes.Payload, cfgRes.Value);
+            _engine = restored;
+            _lastSnapshot = ReconstructSnapshotFromEngine(restored);
+            _lastNonZeroSpeed = restored.Speed == SimulationSpeed.Paused ? SimulationSpeed.Normal1x : restored.Speed;
+            LastLoadFailure = null;
+            _eventLog.Clear();
+            _nextLogSeq = 1;
+            Journal.Clear();
+
+            _eventBus.Publish(new GameLoadedEvent(slotId, useBackup, restored.World.Hotel.Id, restored.Clock.DayNumber));
+            AppendLog(restored.TotalGameMinutes, nameof(GameLoadedEvent), $"Loaded slot '{slotId}'{(useBackup ? " (backup)" : string.Empty)} at Day {restored.Clock.DayNumber}.");
+            return CommandResult.Ok();
+        }
+
+        public IReadOnlyList<SaveSlotSummaryDto> ListSaveSlots()
+            => _saveRepository.ListSaveSlots();
+
+        public async Task<CommandResult> DeleteSaveSlotAsync(
+            string slotId,
+            CancellationToken cancellationToken = default)
+        {
+            SaveOperationResult res = await _saveRepository.DeleteSlotAsync(slotId, cancellationToken).ConfigureAwait(false);
+            return res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "SAVE_DELETE_FAILED", res.ErrorMessage ?? "Failed to delete save slot.");
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Determinism & Integrity
+        // ─────────────────────────────────────────────────────────────────────
+
+        public string ComputeStateHash()
+            => _engine != null ? _engine.ComputeStateHash() : string.Empty;
+
+        public string ComputeLedgerHash()
+        {
+            if (_engine == null)
+            {
+                return string.Empty;
+            }
+
+            Ledger ledger = _engine.World.Ledger;
+            var sb = new StringBuilder(1024);
+            sb.Append(ledger.CurrencyCode).Append('|')
+              .Append(ledger.CurrentBalance.Amount.ToString("0.00####", CultureInfo.InvariantCulture)).Append('|')
+              .Append(ledger.Transactions.Count).Append('\n');
+
+            IReadOnlyList<FinancialTransaction> txs = ledger.Transactions;
+            for (int i = 0; i < txs.Count; i++)
+            {
+                FinancialTransaction tx = txs[i];
+                sb.Append(tx.Id).Append('|')
+                  .Append(tx.GameMinute).Append('|')
+                  .Append(tx.BusinessDay.DayIndex).Append('|')
+                  .Append((int)tx.Category).Append('|')
+                  .Append(tx.SignedAmount.Amount.ToString("0.00####", CultureInfo.InvariantCulture)).Append('|')
+                  .Append(tx.Description).Append('|')
+                  .Append(tx.ReferenceId.HasValue ? tx.ReferenceId.Value.ToString("D") : "N")
+                  .Append('\n');
+            }
+
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()));
+                var hex = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    hex.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+                }
+
+                return hex.ToString();
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Read-Model Queries (Zero Mutable Domain Leaks)
+        // ─────────────────────────────────────────────────────────────────────
+
+        public KpiSummaryDto GetKpiSummary()
+        {
+            if (_engine == null)
+            {
+                return new KpiSummaryDto();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            _engine.Navigation.EnsureCacheValid(w.FloorGrid);
+
+            DailyFinancialSnapshot? latestSnap = w.Ledger.DailySnapshots.Count > 0
+                ? w.Ledger.DailySnapshots[w.Ledger.DailySnapshots.Count - 1]
+                : null;
+
+            int activeStaff = 0;
+            for (int i = 0; i < w.SortedEmployees.Count; i++)
+            {
+                if (w.SortedEmployees[i].State != EmployeeState.Resigned)
+                {
+                    activeStaff++;
+                }
+            }
+
+            decimal cash = w.Ledger.CurrentBalance.Amount;
+            bool isOverdraft = cash < 0m;
+            int daysRemaining = Math.Max(0, cfg.OverdraftGraceDays - w.Hotel.ConsecutiveOverdraftDays);
+
+            return new KpiSummaryDto
+            {
+                HotelName = w.Hotel.Name,
+                ExternalCode = w.Hotel.ExternalRef?.ExternalCode ?? string.Empty,
+                City = w.Hotel.Location.City,
+                CountryCode = w.Hotel.Location.CountryCode,
+                CurrencyCode = w.Hotel.CurrencyCode,
+                CurrencySymbol = w.Ledger.CurrentBalance.GetSymbol(),
+                DayNumber = _engine.Clock.DayNumber,
+                DayIndex = _engine.Clock.DayIndex,
+                MinuteOfDay = _engine.Clock.MinuteOfDay,
+                FormattedTime = _engine.Clock.CurrentTime.ToString(),
+                TotalGameMinutes = _engine.TotalGameMinutes,
+                SimulationSpeed = _engine.Speed,
+                CashBalance = cash,
+                ReputationScore = w.Reputation.Score,
+                StarRating = w.Reputation.StarRating,
+                BookableRoomCount = w.CountBookableUnits(),
+                TotalPlacedRooms = w.FloorGrid.Rooms.Count,
+                TotalImportedUnits = w.Units.Count,
+                StaffCount = activeStaff,
+                OccupancyPercent = latestSnap?.OccupancyPercent ?? 0f,
+                Adr = latestSnap?.Adr.Amount ?? 0m,
+                RevPar = latestSnap?.RevPar.Amount ?? 0m,
+                TodayOperatingProfit = latestSnap?.OperatingProfit.Amount ?? 0m,
+                CashRunwayDays = latestSnap?.CashRunwayDays ?? 999f,
+                IsOverdraft = isOverdraft,
+                ConsecutiveOverdraftDays = w.Hotel.ConsecutiveOverdraftDays,
+                OverdraftDaysRemaining = daysRemaining,
+                CurrentTier = w.Hotel.CurrentTier,
+                ProfitableMonthsCount = w.Hotel.ProfitableMonthsCount,
+                IsBankrupt = w.Hotel.IsBankrupt,
+                BankruptcyCause = w.Hotel.BankruptcyCause,
+                HasHousekeepingRoom = _engine.Navigation.HasConnectedHousekeepingRoom,
+                HasStaffRoom = _engine.Navigation.HasConnectedStaffRoom,
+                HasReception = _engine.Navigation.PrimaryReception != null,
+                TurnedAwayToday = w.Hotel.TurnedAwayTodayCount,
+                TotalTurnedAway = w.Hotel.TotalTurnedAwayCount
+            };
+        }
+
+        public FloorGridReadModel GetGridView()
+        {
+            if (_engine == null)
+            {
+                return new FloorGridReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            FloorGrid g = w.FloorGrid;
+            BalanceConfig cfg = _engine.Config;
+
+            var rooms = new List<PlacedRoomDto>(g.Rooms.Count);
+            for (int i = 0; i < g.Rooms.Count; i++)
+            {
+                rooms.Add(MapPlacedRoomDto(w, cfg, g.Rooms[i]));
+            }
+
+            bool canExpand = (int)w.Hotel.CurrentTier >= (int)ProgressionTier.Tier3CityHotel &&
+                             w.Ledger.CurrentBalance.Amount >= cfg.Tier3ExpandCost;
+
+            return new FloorGridReadModel
+            {
+                Width = g.Width,
+                Height = g.Height,
+                ExpansionCount = g.ExpansionCount,
+                EntranceX = g.EntranceTile.X,
+                EntranceY = g.EntranceTile.Y,
+                TopologyVersion = g.TopologyVersion,
+                CanExpand = canExpand,
+                ExpandCost = cfg.Tier3ExpandCost,
+                ExpandAddWidth = cfg.Tier3ExpandWidth,
+                ExpandAddHeight = cfg.Tier3ExpandHeight,
+                Rooms = rooms
+            };
+        }
+
+        public RoomDetailDto? GetRoomDetails(PlacedRoomId placedRoomId)
+        {
+            if (_engine == null)
+            {
+                return null;
+            }
+
+            SimulationWorld w = _engine.World;
+            PlacedRoom? room = w.FloorGrid.GetRoomById(placedRoomId);
+            if (room == null)
+            {
+                return null;
+            }
+
+            PlacedRoomDto dto = MapPlacedRoomDto(w, _engine.Config, room);
+            Unit? unit = room.LinkedUnitId.HasValue ? w.GetUnit(room.LinkedUnitId.Value) : null;
+            RoomType? rt = room.RoomTypeId.HasValue ? w.GetRoomType(room.RoomTypeId.Value) : null;
+
+            string? guestName = null;
+            if (unit?.CurrentReservationId.HasValue == true)
+            {
+                Reservation? res = w.GetReservation(unit.CurrentReservationId.Value);
+                if (res != null)
+                {
+                    guestName = w.GetGuest(res.GuestId)?.DisplayName;
+                }
+            }
+
+            return new RoomDetailDto
+            {
+                Room = dto,
+                NightlyRate = rt?.PlayerNightlyRate.Amount,
+                CurrencyCode = w.Hotel.CurrencyCode,
+                MaxOccupancy = unit?.MaxOccupancy ?? rt?.MaxOccupancy,
+                CurrentReservationId = unit?.CurrentReservationId,
+                CurrentGuestName = guestName,
+                AttributeTags = unit != null
+                    ? (IReadOnlyList<string>)new List<string>(unit.AttributeTags)
+                    : (rt != null ? (IReadOnlyList<string>)new List<string>(rt.AttributeTags) : Array.Empty<string>())
+            };
+        }
+
+        public IReadOnlyList<RoomTypeViewDto> GetRoomTypesView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<RoomTypeViewDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            var list = new List<RoomTypeViewDto>(w.SortedRoomTypes.Count);
+
+            for (int i = 0; i < w.SortedRoomTypes.Count; i++)
+            {
+                RoomType rt = w.SortedRoomTypes[i];
+                int total = 0;
+                int placed = 0;
+                int bookable = 0;
+                int occupied = 0;
+
+                for (int u = 0; u < w.SortedUnits.Count; u++)
+                {
+                    Unit unit = w.SortedUnits[u];
+                    if (unit.RoomTypeId != rt.Id) continue;
+                    total++;
+                    if (unit.PlacedRoomId.HasValue) placed++;
+                    if (unit.IsBookable) bookable++;
+                    if (unit.IsOccupied) occupied++;
+                }
+
+                float occPct = bookable > 0 ? ((float)occupied / bookable) * 100f : 0f;
+                int minArea = rt.MinSize.Width * rt.MinSize.Height;
+
+                list.Add(new RoomTypeViewDto
+                {
+                    Id = rt.Id,
+                    Code = rt.Code,
+                    Name = rt.Name,
+                    Description = rt.Description,
+                    Archetype = rt.Archetype,
+                    MaxOccupancy = rt.MaxOccupancy,
+                    MinWidth = rt.MinSize.Width,
+                    MinHeight = rt.MinSize.Height,
+                    CostPerTile = rt.CostPerTile.Amount,
+                    FixtureKitCost = rt.FixtureKitCost.Amount,
+                    MinBuildCost = (rt.CostPerTile.Amount * minArea) + rt.FixtureKitCost.Amount,
+                    BaseNightlyPrice = rt.BaseNightlyPrice.Amount,
+                    PlayerNightlyRate = rt.PlayerNightlyRate.Amount,
+                    MinAllowedRate = rt.GetMinAllowedRate(cfg.MinRateMultiplier).Amount,
+                    MaxAllowedRate = rt.GetMaxAllowedRate(cfg.MaxRateMultiplier).Amount,
+                    CurrencyCode = rt.BaseNightlyPrice.CurrencyCode,
+                    BaseQuality = rt.BaseQuality,
+                    UnlockTier = rt.UnlockTier,
+                    IsUnlocked = rt.IsUnlocked,
+                    ImportedUnitCount = rt.ImportedUnitCount,
+                    TotalUnits = total,
+                    PlacedUnitCount = placed,
+                    UnplacedUnitCount = total - placed,
+                    BookableUnitCount = bookable,
+                    OccupiedUnitCount = occupied,
+                    OccupancyPercent = occPct,
+                    AttributeTags = new List<string>(rt.AttributeTags)
+                });
+            }
+
+            return list;
+        }
+
+        public IReadOnlyList<UnitViewDto> GetUnitsView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<UnitViewDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            var list = new List<UnitViewDto>(w.SortedUnits.Count);
+
+            for (int i = 0; i < w.SortedUnits.Count; i++)
+            {
+                Unit u = w.SortedUnits[i];
+                RoomType? rt = w.GetRoomType(u.RoomTypeId);
+
+                list.Add(new UnitViewDto
+                {
+                    Id = u.Id,
+                    UnitNumber = u.UnitNumber,
+                    RoomTypeId = u.RoomTypeId,
+                    RoomTypeCode = rt?.Code ?? string.Empty,
+                    RoomTypeName = rt?.Name ?? string.Empty,
+                    PlacedRoomId = u.PlacedRoomId,
+                    MaxOccupancy = u.MaxOccupancy,
+                    Condition = u.Condition,
+                    Maintenance = u.Maintenance,
+                    WearLevel = u.WearLevel,
+                    IsOccupied = u.IsOccupied,
+                    IsConnected = u.IsConnected,
+                    IsBookable = u.IsBookable,
+                    IsReadyForCheckIn = u.IsReadyForCheckIn,
+                    CurrentReservationId = u.CurrentReservationId,
+                    AttributeTags = new List<string>(u.AttributeTags)
+                });
+            }
+
+            return list;
+        }
+
+        public StaffRosterReadModel GetStaffView()
+        {
+            if (_engine == null)
+            {
+                return new StaffRosterReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            string currency = w.Hotel.CurrencyCode;
+            decimal totalPayroll = 0m;
+
+            var employees = new List<EmployeeViewDto>(w.SortedEmployees.Count);
+            for (int i = 0; i < w.SortedEmployees.Count; i++)
+            {
+                Employee e = w.SortedEmployees[i];
+                if (e.State != EmployeeState.Resigned)
+                {
+                    totalPayroll += e.MonthlySalary.Amount;
+                }
+
+                OperationalTask? task = e.CurrentTaskId.HasValue ? w.GetTask(e.CurrentTaskId.Value) : null;
+                employees.Add(new EmployeeViewDto
+                {
+                    Id = e.Id,
+                    DisplayName = e.DisplayName,
+                    Role = e.Role,
+                    Skill = e.Skill,
+                    Morale = e.Morale,
+                    Fatigue = e.Fatigue,
+                    MonthlySalary = e.MonthlySalary.Amount,
+                    CurrencyCode = currency,
+                    ConsecutiveLowMoraleDays = e.ConsecutiveLowMoraleDays,
+                    LowMoraleWarningIssued = e.LowMoraleWarningIssued,
+                    ShiftStartMinuteOfDay = e.ShiftStartMinuteOfDay,
+                    ShiftDurationMinutes = e.ShiftDurationMinutes,
+                    State = e.State,
+                    CurrentTileX = e.CurrentTile.X,
+                    CurrentTileY = e.CurrentTile.Y,
+                    MoveProgress = e.MoveProgress,
+                    CurrentTaskId = e.CurrentTaskId,
+                    CurrentTaskType = task?.Type,
+                    TargetPlacedRoomId = task?.TargetPlacedRoomId
+                });
+            }
+
+            var candidates = new List<EmployeeCandidateDto>(w.CandidatePool.Count);
+            for (int i = 0; i < w.CandidatePool.Count; i++)
+            {
+                EmployeeCandidate c = w.CandidatePool[i];
+                candidates.Add(new EmployeeCandidateDto
+                {
+                    CandidateId = c.CandidateId,
+                    DisplayName = c.DisplayName,
+                    Role = c.Role,
+                    Skill = c.Skill,
+                    MonthlySalary = c.MonthlySalary.Amount,
+                    CurrencyCode = currency
+                });
+            }
+
+            var openTasks = new List<OperationalTaskViewDto>(w.OpenTasks.Count);
+            for (int i = 0; i < w.OpenTasks.Count; i++)
+            {
+                OperationalTask t = w.OpenTasks[i];
+                openTasks.Add(new OperationalTaskViewDto
+                {
+                    Id = t.Id,
+                    Type = t.Type,
+                    RequiredRole = t.RequiredRole,
+                    Priority = t.Priority,
+                    TargetPlacedRoomId = t.TargetPlacedRoomId,
+                    TargetUnitId = t.TargetUnitId,
+                    AssignedEmployeeId = t.AssignedEmployeeId,
+                    BaseDurationMinutes = t.BaseDurationMinutes,
+                    RemainingWorkMinutes = t.RemainingWorkMinutes,
+                    Status = t.Status,
+                    CreatedAtGameMinute = t.CreatedAtGameMinute
+                });
+            }
+
+            return new StaffRosterReadModel
+            {
+                CurrencyCode = currency,
+                TotalMonthlyPayroll = totalPayroll,
+                CandidateRefreshFee = _engine.Config.CandidateRefreshFee,
+                Employees = employees,
+                Candidates = candidates,
+                OpenTasks = openTasks
+            };
+        }
+
+        public FinanceDashboardReadModel GetFinanceView(int rangeDays = 30)
+        {
+            if (_engine == null)
+            {
+                return new FinanceDashboardReadModel();
+            }
+
+            int clampedRange = rangeDays < 1 ? 30 : rangeDays;
+            Ledger ledger = _engine.World.Ledger;
+            string currency = ledger.CurrencyCode;
+
+            IReadOnlyList<DailyFinancialSnapshot> allSnaps = ledger.DailySnapshots;
+            int startIdx = Math.Max(0, allSnaps.Count - clampedRange);
+            var snaps = new List<DailyFinancialSnapshotDto>(allSnaps.Count - startIdx);
+
+            decimal totalRev = 0m;
+            decimal totalOpEx = 0m;
+            decimal totalOpProfit = 0m;
+            decimal totalCapEx = 0m;
+            decimal totalDebt = 0m;
+            decimal totalNetCash = 0m;
+            float sumOcc = 0f;
+            decimal sumAdr = 0m;
+            decimal sumRevPar = 0m;
+            float latestRunway = 999f;
+
+            for (int i = startIdx; i < allSnaps.Count; i++)
+            {
+                DailyFinancialSnapshot s = allSnaps[i];
+                totalRev += s.RoomRevenue.Amount;
+                totalOpEx += s.OperatingExpenses.Amount;
+                totalOpProfit += s.OperatingProfit.Amount;
+                totalCapEx += s.CapExNet.Amount;
+                totalDebt += s.DebtService.Amount;
+                totalNetCash += s.NetCashFlow.Amount;
+                sumOcc += s.OccupancyPercent;
+                sumAdr += s.Adr.Amount;
+                sumRevPar += s.RevPar.Amount;
+                latestRunway = s.CashRunwayDays;
+
+                snaps.Add(new DailyFinancialSnapshotDto
+                {
+                    DayIndex = s.Day.DayIndex,
+                    DayNumber = s.Day.DayNumber,
+                    HouseCount = s.HouseCount,
+                    OutOfOrderCount = s.OutOfOrderCount,
+                    AvailableRooms = s.AvailableRooms,
+                    SoldRooms = s.SoldRooms,
+                    RoomRevenue = s.RoomRevenue.Amount,
+                    OperatingExpenses = s.OperatingExpenses.Amount,
+                    OperatingProfit = s.OperatingProfit.Amount,
+                    CapExNet = s.CapExNet.Amount,
+                    DebtService = s.DebtService.Amount,
+                    NetCashFlow = s.NetCashFlow.Amount,
+                    OccupancyPercent = s.OccupancyPercent,
+                    Adr = s.Adr.Amount,
+                    RevPar = s.RevPar.Amount,
+                    EndingCash = s.EndingCash.Amount,
+                    CashRunwayDays = s.CashRunwayDays
+                });
+            }
+
+            int snapCount = snaps.Count;
+            IReadOnlyList<FinancialTransaction> allTx = ledger.Transactions;
+            int txLimit = Math.Min(100, allTx.Count);
+            var recentTx = new List<TransactionViewDto>(txLimit);
+            for (int i = allTx.Count - 1; i >= allTx.Count - txLimit; i--)
+            {
+                FinancialTransaction tx = allTx[i];
+                recentTx.Add(new TransactionViewDto
+                {
+                    Id = tx.Id,
+                    GameMinute = tx.GameMinute,
+                    DayNumber = tx.BusinessDay.DayNumber,
+                    Category = tx.Category,
+                    SignedAmount = tx.SignedAmount.Amount,
+                    CurrencyCode = currency,
+                    Description = tx.Description,
+                    ReferenceId = tx.ReferenceId
+                });
+            }
+
+            return new FinanceDashboardReadModel
+            {
+                CurrencyCode = currency,
+                CurrentBalance = ledger.CurrentBalance.Amount,
+                LedgerIntegrityValid = ledger.VerifyIntegrity(),
+                OverdraftLimit = _engine.Config.OverdraftLimit,
+                RangeDays = clampedRange,
+                TotalRoomRevenue = totalRev,
+                TotalOperatingExpenses = totalOpEx,
+                TotalOperatingProfit = totalOpProfit,
+                TotalCapExNet = totalCapEx,
+                TotalDebtService = totalDebt,
+                TotalNetCashFlow = totalNetCash,
+                AverageOccupancyPercent = snapCount > 0 ? sumOcc / snapCount : 0f,
+                AverageAdr = snapCount > 0 ? decimal.Round(sumAdr / snapCount, 2, MidpointRounding.AwayFromZero) : 0m,
+                AverageRevPar = snapCount > 0 ? decimal.Round(sumRevPar / snapCount, 2, MidpointRounding.AwayFromZero) : 0m,
+                LatestCashRunwayDays = latestRunway,
+                DailySnapshots = snaps,
+                RecentTransactions = recentTx
+            };
+        }
+
+        public LoansReadModel GetLoansView()
+        {
+            if (_engine == null)
+            {
+                return new LoansReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            string currency = w.Hotel.CurrencyCode;
+
+            int activeCount = 0;
+            decimal totalRemaining = 0m;
+            var loans = new List<LoanViewDto>(w.SortedLoans.Count);
+            for (int i = 0; i < w.SortedLoans.Count; i++)
+            {
+                Loan l = w.SortedLoans[i];
+                if (!l.IsPaidOff)
+                {
+                    activeCount++;
+                    totalRemaining += l.RemainingPrincipal.Amount;
+                }
+
+                loans.Add(new LoanViewDto
+                {
+                    Id = l.Id,
+                    Tier = l.Tier,
+                    OriginalPrincipal = l.OriginalPrincipal.Amount,
+                    RemainingPrincipal = l.RemainingPrincipal.Amount,
+                    MonthlyInterestRate = l.MonthlyInterestRate,
+                    TermMonths = l.TermMonths,
+                    RemainingMonths = l.RemainingMonths,
+                    OriginatedOnDayNumber = l.OriginatedOnDay.DayNumber,
+                    ScheduledMonthlyPrincipal = l.ScheduledMonthlyPrincipal.Amount,
+                    NextMonthlyInterest = l.CalculateMonthlyInterest().Amount,
+                    IsPaidOff = l.IsPaidOff,
+                    CurrencyCode = currency
+                });
+            }
+
+            var offers = new List<LoanOfferDto>(cfg.LoanTiers.Count);
+            for (int i = 0; i < cfg.LoanTiers.Count; i++)
+            {
+                LoanTierConfig t = cfg.LoanTiers[i];
+                bool unlocked = (int)w.Hotel.CurrentTier >= (int)t.RequiredProgressionTier &&
+                                w.Reputation.Score >= t.MinReputation &&
+                                w.Hotel.ProfitableMonthsCount >= t.MinProfitableMonths;
+                bool active = w.HasUnpaidLoanOfTier(t.Tier);
+
+                offers.Add(new LoanOfferDto
+                {
+                    Tier = t.Tier,
+                    Principal = t.Principal,
+                    MonthlyInterestRate = t.MonthlyInterestRate,
+                    TermMonths = t.TermMonths,
+                    IsUnlocked = unlocked,
+                    IsAlreadyActive = active,
+                    CanTakeNow = unlocked && !active && activeCount < cfg.MaxConcurrentLoans && !w.Hotel.IsBankrupt,
+                    RequiredProgressionTier = t.RequiredProgressionTier,
+                    MinReputation = t.MinReputation,
+                    MinProfitableMonths = t.MinProfitableMonths,
+                    CriteriaSummary = $"Requires {t.RequiredProgressionTier}, Rep >= {t.MinReputation:0}, Profitable months >= {t.MinProfitableMonths}",
+                    CurrencyCode = currency
+                });
+            }
+
+            return new LoansReadModel
+            {
+                CurrencyCode = currency,
+                MaxConcurrentLoans = cfg.MaxConcurrentLoans,
+                ActiveLoanCount = activeCount,
+                TotalRemainingDebt = totalRemaining,
+                Loans = loans,
+                Offers = offers
+            };
+        }
+
+        public MarketDashboardReadModel GetMarketView()
+        {
+            if (_engine == null)
+            {
+                return new MarketDashboardReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            string currency = w.Hotel.CurrencyCode;
+
+            MarketingTier activeTier = w.Marketing.ActiveTier;
+            MarketingTierConfig activeCfg = cfg.GetMarketingTierConfig(activeTier);
+
+            var offers = new List<MarketingTierOfferDto>(cfg.MarketingTiers.Count);
+            for (int i = 0; i < cfg.MarketingTiers.Count; i++)
+            {
+                MarketingTierConfig t = cfg.MarketingTiers[i];
+                bool unlocked = t.Tier == MarketingTier.None ||
+                                ((int)w.Hotel.CurrentTier >= (int)t.RequiredProgressionTier &&
+                                 w.Reputation.Score >= t.MinReputation);
+
+                offers.Add(new MarketingTierOfferDto
+                {
+                    Tier = t.Tier,
+                    DailyCost = t.DailyCost,
+                    DemandMultiplier = t.DemandMultiplier,
+                    IsUnlocked = unlocked,
+                    IsActive = t.Tier == activeTier,
+                    RequiredProgressionTier = t.RequiredProgressionTier,
+                    MinReputation = t.MinReputation,
+                    CurrencyCode = currency
+                });
+            }
+
+            var segmentCounts = new Dictionary<GuestSegment, int>();
+            int totalGuests = w.Guests.Count;
+            for (int i = 0; i < totalGuests; i++)
+            {
+                GuestSegment seg = w.Guests[i].Segment;
+                segmentCounts[seg] = segmentCounts.TryGetValue(seg, out int c) ? c + 1 : 1;
+            }
+
+            var shares = new List<SegmentShareDto>(cfg.GuestSegments.Count);
+            for (int i = 0; i < cfg.GuestSegments.Count; i++)
+            {
+                GuestSegment seg = cfg.GuestSegments[i].Segment;
+                int count = segmentCounts.TryGetValue(seg, out int c) ? c : 0;
+                shares.Add(new SegmentShareDto
+                {
+                    Segment = seg,
+                    GuestCount = count,
+                    SharePercent = totalGuests > 0 ? ((float)count / totalGuests) * 100f : 0f
+                });
+            }
+
+            return new MarketDashboardReadModel
+            {
+                CurrencyCode = currency,
+                ActiveMarketingTier = activeTier,
+                ActiveMarketingDailyCost = activeCfg.DailyCost,
+                ActiveMarketingDemandMultiplier = activeCfg.DemandMultiplier,
+                TurnedAwayToday = w.Hotel.TurnedAwayTodayCount,
+                TotalTurnedAway = w.Hotel.TotalTurnedAwayCount,
+                RoomTypePricing = GetRoomTypesView(),
+                MarketingOffers = offers,
+                SegmentShares = shares
+            };
+        }
+
+        public ReviewsReadModel GetReviewsView(int limit = 50)
+        {
+            if (_engine == null)
+            {
+                return new ReviewsReadModel();
+            }
+
+            ReputationState rep = _engine.World.Reputation;
+            int clamped = limit < 1 ? 50 : limit;
+            int take = Math.Min(clamped, rep.Reviews.Count);
+            var list = new List<GuestReviewDto>(take);
+
+            for (int i = rep.Reviews.Count - 1; i >= rep.Reviews.Count - take; i--)
+            {
+                GuestReview r = rep.Reviews[i];
+                list.Add(new GuestReviewDto
+                {
+                    Id = r.Id,
+                    ReservationId = r.ReservationId,
+                    DayNumber = r.Day.DayNumber,
+                    Segment = r.Segment,
+                    OverallScore = r.OverallScore,
+                    Cleanliness = r.Breakdown.Cleanliness,
+                    RoomQuality = r.Breakdown.RoomQuality,
+                    CheckInService = r.Breakdown.CheckInService,
+                    ValueForMoney = r.Breakdown.ValueForMoney,
+                    Facilities = r.Breakdown.Facilities,
+                    Headline = r.Headline,
+                    BodyRendered = r.BodyRendered
+                });
+            }
+
+            return new ReviewsReadModel
+            {
+                StarRating = rep.StarRating,
+                ReputationScore = rep.Score,
+                TotalReviews = rep.Reviews.Count,
+                Reviews = list
+            };
+        }
+
+        public ReservationsReadModel GetReservationsView(int limit = 100)
+        {
+            if (_engine == null)
+            {
+                return new ReservationsReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            string currency = w.Hotel.CurrencyCode;
+            int confirmed = 0;
+            int inHouse = 0;
+
+            for (int i = 0; i < w.ActiveReservations.Count; i++)
+            {
+                ReservationStatus st = w.ActiveReservations[i].Status;
+                if (st == ReservationStatus.Confirmed) confirmed++;
+                else if (st == ReservationStatus.InHouse) inHouse++;
+            }
+
+            int clamped = limit < 1 ? 100 : limit;
+            int take = Math.Min(clamped, w.Reservations.Count);
+            var list = new List<ReservationViewDto>(take);
+
+            for (int i = w.Reservations.Count - 1; i >= w.Reservations.Count - take; i--)
+            {
+                Reservation r = w.Reservations[i];
+                Guest? guest = w.GetGuest(r.GuestId);
+                Unit? unit = r.AssignedUnitId.HasValue ? w.GetUnit(r.AssignedUnitId.Value) : null;
+
+                list.Add(new ReservationViewDto
+                {
+                    Id = r.Id,
+                    GuestId = r.GuestId,
+                    GuestName = guest?.DisplayName ?? string.Empty,
+                    Segment = guest?.Segment ?? GuestSegment.Tourist,
+                    RoomTypeId = r.RoomTypeId,
+                    AssignedUnitId = r.AssignedUnitId,
+                    AssignedUnitNumber = unit?.UnitNumber ?? string.Empty,
+                    CheckInDayNumber = r.CheckInDate.DayNumber,
+                    CheckOutDayNumber = r.CheckOutDate.DayNumber,
+                    Nights = r.Nights,
+                    PartySize = r.PartySize,
+                    LockedNightlyRate = r.LockedNightlyRate.Amount,
+                    TotalExpectedRevenue = r.TotalExpectedRevenue.Amount,
+                    CurrencyCode = currency,
+                    Status = r.Status
+                });
+            }
+
+            return new ReservationsReadModel
+            {
+                ActiveCount = w.ActiveReservations.Count,
+                ConfirmedCount = confirmed,
+                InHouseCount = inHouse,
+                TotalHistoricalCount = w.Reservations.Count,
+                Reservations = list
+            };
+        }
+
+        public ProgressionReadModel GetProgressionView()
+        {
+            if (_engine == null)
+            {
+                return new ProgressionReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            ProgressionTierStatusDto? nextTier = null;
+            var allTiers = new List<ProgressionTierStatusDto>(cfg.ProgressionTiers.Count);
+
+            for (int i = 0; i < cfg.ProgressionTiers.Count; i++)
+            {
+                ProgressionTierConfig tc = cfg.ProgressionTiers[i];
+                bool unlocked = (int)tc.Tier <= (int)w.Hotel.CurrentTier;
+                var dto = new ProgressionTierStatusDto
+                {
+                    Tier = tc.Tier,
+                    IsUnlocked = unlocked,
+                    MinBookableRooms = tc.MinBookableRooms,
+                    MinReputation = tc.MinReputation,
+                    MinProfitableMonths = tc.MinProfitableMonths,
+                    MinCash = tc.MinCash
+                };
+
+                allTiers.Add(dto);
+                if (!unlocked && nextTier == null)
+                {
+                    nextTier = dto;
+                }
+            }
+
+            return new ProgressionReadModel
+            {
+                CurrentTier = w.Hotel.CurrentTier,
+                CurrentBookableRooms = w.CountBookableUnits(),
+                CurrentReputation = w.Reputation.Score,
+                CurrentProfitableMonths = w.Hotel.ProfitableMonthsCount,
+                CurrentCash = w.Ledger.CurrentBalance.Amount,
+                CurrencyCode = w.Hotel.CurrencyCode,
+                NextTier = nextTier,
+                AllTiers = allTiers
+            };
+        }
+
+        public IReadOnlyList<AgentProxyDto> GetAgentsView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<AgentProxyDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            double alpha = _engine.MoveInterpolationAlpha;
+            var list = new List<AgentProxyDto>(w.SortedEmployees.Count);
+
+            for (int i = 0; i < w.SortedEmployees.Count; i++)
+            {
+                Employee e = w.SortedEmployees[i];
+                if (e.State == EmployeeState.Resigned)
+                {
+                    continue;
+                }
+
+                OperationalTask? task = e.CurrentTaskId.HasValue ? w.GetTask(e.CurrentTaskId.Value) : null;
+                PlacedRoom? targetRoom = task?.TargetPlacedRoomId.HasValue == true
+                    ? w.FloorGrid.GetRoomById(task.TargetPlacedRoomId.Value)
+                    : null;
+
+                list.Add(new AgentProxyDto
+                {
+                    EmployeeId = e.Id,
+                    DisplayName = e.DisplayName,
+                    Role = e.Role,
+                    State = e.State,
+                    CurrentTileX = e.CurrentTile.X,
+                    CurrentTileY = e.CurrentTile.Y,
+                    MoveProgress = e.MoveProgress,
+                    InterpolationAlpha = alpha,
+                    CurrentTaskId = e.CurrentTaskId,
+                    CurrentTaskType = task?.Type,
+                    TargetPlacedRoomId = task?.TargetPlacedRoomId,
+                    TargetTileX = targetRoom?.WorkAnchorTile.X,
+                    TargetTileY = targetRoom?.WorkAnchorTile.Y
+                });
+            }
+
+            return list;
+        }
+
+        public IReadOnlyList<EventLogEntryDto> GetEventLog(int limit = 100)
+        {
+            int clamped = limit < 1 ? 100 : limit;
+            int take = Math.Min(clamped, _eventLog.Count);
+            var list = new List<EventLogEntryDto>(take);
+            for (int i = _eventLog.Count - 1; i >= _eventLog.Count - take; i--)
+            {
+                list.Add(_eventLog[i]);
+            }
+
+            return list;
+        }
+
+        public GameOverSummaryDto? GetBankruptcySummary()
+        {
+            if (_engine == null || !_engine.World.Hotel.IsBankrupt)
+            {
+                return null;
+            }
+
+            SimulationWorld w = _engine.World;
+            BankruptcyReason reason = w.Hotel.BankruptcyCause ?? BankruptcyReason.OverdraftLimitExceeded;
+            string reasonText = reason == BankruptcyReason.OverdraftLimitExceeded
+                ? "Cash balance fell below the allowed overdraft limit."
+                : "Overdraft grace period expired with no eligible loans remaining.";
+
+            return new GameOverSummaryDto
+            {
+                Reason = reason,
+                ReasonText = reasonText,
+                FinalCash = w.Ledger.CurrentBalance.Amount,
+                CurrencyCode = w.Hotel.CurrencyCode,
+                DaysSurvived = _engine.Clock.DayNumber,
+                PeakBookableRooms = w.Hotel.PeakBookableRooms,
+                PeakReputation = w.Hotel.PeakReputation,
+                PeakRevPar = w.Hotel.PeakRevPar,
+                TotalReviews = w.Reputation.Reviews.Count
+            };
+        }
+
+        public GameSnapshotReadModel GetFullSnapshot(int financeRangeDays = 30, int reviewLimit = 50, int eventLimit = 100)
+        {
+            return new GameSnapshotReadModel
+            {
+                Kpi = GetKpiSummary(),
+                Grid = GetGridView(),
+                RoomTypes = GetRoomTypesView(),
+                Units = GetUnitsView(),
+                Staff = GetStaffView(),
+                Finance = GetFinanceView(financeRangeDays),
+                Loans = GetLoansView(),
+                Market = GetMarketView(),
+                Reviews = GetReviewsView(reviewLimit),
+                Progression = GetProgressionView(),
+                Agents = GetAgentsView(),
+                EventLog = GetEventLog(eventLimit),
+                GameOver = GetBankruptcySummary()
+            };
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            Autosave.Dispose();
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Internal Helpers
+        // ─────────────────────────────────────────────────────────────────────
+
+        private CommandResult<BalanceConfig> EnsureConfigLoaded()
+        {
+            if (_activeConfig != null)
+            {
+                return CommandResult<BalanceConfig>.Ok(_activeConfig);
+            }
+
+            ConfigLoadResult loaded = _configLoader.Load();
+            if (!loaded.IsSuccess || loaded.Config == null)
+            {
+                return CommandResult<BalanceConfig>.Fail("CONFIG_LOAD_FAILED", loaded.ErrorMessage ?? "Failed to load balance config.");
+            }
+
+            _activeConfig = loaded.Config;
+            return CommandResult<BalanceConfig>.Ok(_activeConfig);
+        }
+
+        private bool TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? error)
+        {
+            engine = _engine;
+            if (engine == null)
+            {
+                error = CommandResult.Fail("NO_ACTIVE_GAME", "No active game session. Start or load a game first.");
+                return false;
+            }
+
+            if (engine.World.Hotel.IsBankrupt)
+            {
+                error = CommandResult.Fail("GAME_OVER", "Hotel is bankrupt. Load a save or restart the property.");
+                return false;
+            }
+
+            error = null;
+            return true;
+        }
+
+        private int DrainAndPublishEvents(SimulationEngine engine)
+            => PublishEvents(engine.DrainEvents());
+
+        private int PublishEvents(IReadOnlyList<IDomainEvent> events)
+        {
+            if (events.Count == 0)
+            {
+                return 0;
+            }
+
+            for (int i = 0; i < events.Count; i++)
+            {
+                IDomainEvent evt = events[i];
+                AppendLog(evt.OccurredAtGameMinute, evt.GetType().Name, DomainEventPublisher.FormatEventMessage(evt));
+            }
+
+            DomainEventPublisher.PublishAll(_eventBus, events);
+            return events.Count;
+        }
+
+        private void AppendLog(long totalGameMinutes, string eventType, string message)
+        {
+            if (_eventLog.Count >= MaxEventLogEntries)
+            {
+                _eventLog.RemoveAt(0);
+            }
+
+            _eventLog.Add(new EventLogEntryDto
+            {
+                SequenceId = _nextLogSeq++,
+                TotalGameMinutes = totalGameMinutes,
+                DayNumber = (int)(totalGameMinutes / GameDate.MinutesPerDay) + 1,
+                EventType = eventType,
+                Message = message
+            });
+        }
+
+        private static TickResultDto MapTickResult(SimulationEngine engine, TickBatchResult batch, int published)
+        {
+            return new TickResultDto
+            {
+                TicksExecuted = batch.TicksExecuted,
+                TotalGameMinutes = batch.TotalGameMinutes,
+                DayNumber = engine.Clock.DayNumber,
+                StoppedDueToBankruptcy = batch.StoppedDueToBankruptcy,
+                EventsPublished = published
+            };
+        }
+
+        private static PlacedRoomDto MapPlacedRoomDto(SimulationWorld w, BalanceConfig cfg, PlacedRoom r)
+        {
+            Unit? unit = r.LinkedUnitId.HasValue ? w.GetUnit(r.LinkedUnitId.Value) : null;
+            RoomType? rt = r.RoomTypeId.HasValue ? w.GetRoomType(r.RoomTypeId.Value) : null;
+
+            var doors = new List<DoorDto>(r.Doors.Count);
+            for (int d = 0; d < r.Doors.Count; d++)
+            {
+                DoorPlacement dp = r.Doors[d];
+                doors.Add(new DoorDto
+                {
+                    RoomEdgeX = dp.RoomEdgeTile.X,
+                    RoomEdgeY = dp.RoomEdgeTile.Y,
+                    AdjacentX = dp.AdjacentTile.X,
+                    AdjacentY = dp.AdjacentTile.Y
+                });
+            }
+
+            string label = r.Category == RoomCategory.GuestRoom
+                ? (unit != null ? unit.UnitNumber : (rt?.Code ?? "Room"))
+                : r.Category.ToString();
+
+            bool hasWarning = !r.IsConnectedToReception ||
+                              (unit != null && (unit.Maintenance == MaintenanceState.OutOfOrder || unit.Maintenance == MaintenanceState.OutOfService || unit.Condition == UnitCondition.Dirty));
+
+            return new PlacedRoomDto
+            {
+                Id = r.Id,
+                Category = r.Category,
+                RoomTypeId = r.RoomTypeId,
+                RoomTypeCode = rt?.Code ?? string.Empty,
+                RoomTypeName = rt?.Name ?? string.Empty,
+                LinkedUnitId = r.LinkedUnitId,
+                Label = label,
+                X = r.Bounds.X,
+                Y = r.Bounds.Y,
+                Width = r.Bounds.Width,
+                Height = r.Bounds.Height,
+                WorkAnchorX = r.WorkAnchorTile.X,
+                WorkAnchorY = r.WorkAnchorTile.Y,
+                Doors = doors,
+                BuildCostPaid = r.BuildCostPaid.Amount,
+                DemolishRefund = (r.BuildCostPaid * cfg.DemolishRefundRatio).Amount,
+                IsConnectedToEntrance = r.IsConnectedToEntrance,
+                IsConnectedToReception = r.IsConnectedToReception,
+                Condition = unit?.Condition,
+                Maintenance = unit?.Maintenance,
+                WearLevel = unit?.WearLevel ?? 0f,
+                IsOccupied = unit?.IsOccupied ?? false,
+                IsBookable = unit?.IsBookable ?? false,
+                HasWarning = hasWarning
+            };
+        }
+
+        private static PropertySnapshot ReconstructSnapshotFromEngine(SimulationEngine engine)
+        {
+            Hotel h = engine.World.Hotel;
+            var roomTypes = new List<RoomTypeSnapshot>(engine.World.SortedRoomTypes.Count);
+            var extRtById = new Dictionary<RoomTypeId, string>();
+
+            for (int i = 0; i < engine.World.SortedRoomTypes.Count; i++)
+            {
+                RoomType rt = engine.World.SortedRoomTypes[i];
+                string extId = rt.ExternalRef?.ExternalId ?? rt.Code;
+                extRtById[rt.Id] = extId;
+                roomTypes.Add(new RoomTypeSnapshot
+                {
+                    ExternalId = extId,
+                    Code = rt.Code,
+                    Name = rt.Name,
+                    Description = rt.Description,
+                    MaxPersons = rt.MaxOccupancy,
+                    Rank = rt.Rank,
+                    MemberCount = rt.ImportedUnitCount,
+                    SuggestedArchetype = rt.Archetype,
+                    BasePriceAmount = rt.BaseNightlyPrice.Amount,
+                    BasePriceSourceNote = "Reconstructed from active session",
+                    AttributeTags = new List<string>(rt.AttributeTags)
+                });
+            }
+
+            var units = new List<UnitSnapshot>(engine.World.SortedUnits.Count);
+            for (int i = 0; i < engine.World.SortedUnits.Count; i++)
+            {
+                Unit u = engine.World.SortedUnits[i];
+                if (u.ExternalRef == null)
+                {
+                    continue; // Exclude player-expanded units when reconstructing imported baseline.
+                }
+
+                units.Add(new UnitSnapshot
+                {
+                    ExternalId = u.ExternalRef.ExternalId,
+                    UnitNumber = u.UnitNumber,
+                    ExternalRoomTypeId = extRtById.TryGetValue(u.RoomTypeId, out string? rtExt) ? rtExt : null,
+                    MaxPersons = u.MaxOccupancy,
+                    AttributeTags = new List<string>(u.AttributeTags),
+                    InitialCondition = UnitCondition.Clean,
+                    InitialMaintenance = MaintenanceState.None
+                });
+            }
+
+            return new PropertySnapshot
+            {
+                SnapshotSchemaVersion = PropertySnapshot.CurrentSnapshotSchemaVersion,
+                ProviderName = h.ExternalRef?.ProviderName ?? "LocalDemo",
+                ExternalPropertyId = h.ExternalRef?.ExternalId ?? h.Id.ToString(),
+                ExternalCode = h.ExternalRef?.ExternalCode ?? string.Empty,
+                ImportedAtUtc = h.ImportedAtUtc,
+                Name = h.Name,
+                Description = h.Description,
+                IsTestProperty = h.IsTestProperty,
+                Location = AddressSnapshot.FromDomain(h.Location),
+                TimeZone = h.TimeZone,
+                CurrencyCode = h.CurrencyCode,
+                CheckInMinuteOfDay = h.CheckInTime.MinuteOfDay,
+                CheckOutMinuteOfDay = h.CheckOutTime.MinuteOfDay,
+                RoomTypes = roomTypes,
+                Units = units
+            };
+        }
+    }
+}

@@ -1,0 +1,1025 @@
+using System;
+using System.Collections.Generic;
+using Hotelium.Application.Abstractions;
+using Hotelium.Domain.Building;
+using Hotelium.Domain.Common;
+using Hotelium.Domain.Economy;
+using Hotelium.Domain.Guests;
+using Hotelium.Domain.Market;
+using Hotelium.Domain.Operations;
+using Hotelium.Domain.Properties;
+using Hotelium.Domain.Reservations;
+using Hotelium.Domain.Rooms;
+using Hotelium.Simulation.State;
+
+namespace Hotelium.Application.Services
+{
+    /// <summary>
+    /// Lossless 1:1 mapper between SimulationWorldSnapshot and persistence GameSavePayload.
+    /// Keeps Hotelium.Simulation decoupled from Hotelium.Application.
+    /// </summary>
+    public static class SavePayloadMapper
+    {
+        public static GameSavePayload ToSavePayload(SimulationWorldSnapshot snapshot)
+        {
+            if (snapshot is null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+
+            Hotel h = snapshot.Hotel;
+            string currency = h.CurrencyCode;
+
+            var payload = new GameSavePayload
+            {
+                Hotel = new HotelSaveData
+                {
+                    Id = h.Id.Value,
+                    ExternalRef = ToExternalRefDto(h.ExternalRef),
+                    Name = h.Name,
+                    Description = h.Description,
+                    Location = AddressSnapshot.FromDomain(h.Location),
+                    TimeZone = h.TimeZone,
+                    CurrencyCode = currency,
+                    CheckInMinuteOfDay = h.CheckInTime.MinuteOfDay,
+                    CheckOutMinuteOfDay = h.CheckOutTime.MinuteOfDay,
+                    IsTestProperty = h.IsTestProperty,
+                    ImportedAtUtc = h.ImportedAtUtc,
+                    CurrentTier = h.CurrentTier,
+                    ProfitableMonthsCount = h.ProfitableMonthsCount,
+                    ConsecutiveOverdraftDays = h.ConsecutiveOverdraftDays,
+                    IsBankrupt = h.IsBankrupt,
+                    BankruptcyCause = h.BankruptcyCause,
+                    TurnedAwayTodayCount = h.TurnedAwayTodayCount,
+                    TotalTurnedAwayCount = h.TotalTurnedAwayCount,
+                    LastCandidateRefreshDay = h.LastCandidateRefreshDay,
+                    StartMode = h.StartMode,
+                    PeakBookableRooms = h.PeakBookableRooms,
+                    PeakReputation = h.PeakReputation,
+                    PeakRevPar = h.PeakRevPar
+                },
+                FloorGrid = MapFloorGrid(snapshot.FloorGrid),
+                RoomTypes = MapRoomTypes(snapshot.RoomTypes),
+                Units = MapUnits(snapshot.Units),
+                Guests = MapGuests(snapshot.Guests),
+                Reservations = MapReservations(snapshot.Reservations),
+                Stays = MapStays(snapshot.Stays),
+                Employees = MapEmployees(snapshot.Employees),
+                CandidatePool = MapCandidates(snapshot.CandidatePool),
+                Tasks = MapTasks(snapshot.Tasks),
+                Ledger = MapLedger(snapshot.Ledger),
+                Loans = MapLoans(snapshot.Loans),
+                Marketing = new MarketingSaveData { ActiveTier = snapshot.Marketing.ActiveTier },
+                Reputation = MapReputation(snapshot.Reputation),
+                MarketEvents = MapMarketEvents(snapshot.MarketEvents),
+                Simulation = MapSimulation(snapshot.Simulation)
+            };
+
+            return payload;
+        }
+
+        public static SimulationWorldSnapshot ToSimulationSnapshot(GameSavePayload payload)
+        {
+            if (payload is null)
+            {
+                throw new ArgumentNullException(nameof(payload));
+            }
+
+            HotelSaveData hd = payload.Hotel ?? throw new ArgumentException("Missing Hotel save data.", nameof(payload));
+            string currency = Money.NormalizeCurrencyCode(hd.CurrencyCode);
+
+            var hotel = Hotel.Rehydrate(
+                HotelId.From(hd.Id),
+                FromExternalRefDto(hd.ExternalRef),
+                hd.Name,
+                hd.Description,
+                (hd.Location ?? new AddressSnapshot()).ToDomain(),
+                hd.TimeZone,
+                currency,
+                new GameTime(ClampMinuteOfDay(hd.CheckInMinuteOfDay)),
+                new GameTime(ClampMinuteOfDay(hd.CheckOutMinuteOfDay)),
+                hd.IsTestProperty,
+                hd.ImportedAtUtc,
+                hd.CurrentTier,
+                hd.ProfitableMonthsCount,
+                hd.ConsecutiveOverdraftDays,
+                hd.IsBankrupt,
+                hd.BankruptcyCause,
+                hd.TurnedAwayTodayCount,
+                hd.TotalTurnedAwayCount,
+                hd.LastCandidateRefreshDay,
+                hd.StartMode,
+                hd.PeakBookableRooms,
+                hd.PeakReputation,
+                hd.PeakRevPar);
+
+            FloorGrid grid = RehydrateFloorGrid(payload.FloorGrid, currency);
+            List<RoomType> roomTypes = RehydrateRoomTypes(payload.RoomTypes, currency);
+            List<Unit> units = RehydrateUnits(payload.Units);
+            List<Guest> guests = RehydrateGuests(payload.Guests, currency);
+            List<Reservation> reservations = RehydrateReservations(payload.Reservations, currency);
+            List<Stay> stays = RehydrateStays(payload.Stays);
+            List<Employee> employees = RehydrateEmployees(payload.Employees, currency);
+            List<EmployeeCandidate> candidates = RehydrateCandidates(payload.CandidatePool, currency);
+            List<OperationalTask> tasks = RehydrateTasks(payload.Tasks);
+            Ledger ledger = RehydrateLedger(payload.Ledger, currency);
+            List<Loan> loans = RehydrateLoans(payload.Loans, currency);
+            var marketing = new MarketingState(payload.Marketing?.ActiveTier ?? MarketingTier.None);
+            ReputationState reputation = RehydrateReputation(payload.Reputation);
+            List<MarketEvent> marketEvents = RehydrateMarketEvents(payload.MarketEvents);
+            SimulationSaveSnapshot simulation = RehydrateSimulation(payload.Simulation);
+
+            return new SimulationWorldSnapshot(
+                hotel,
+                grid,
+                roomTypes,
+                units,
+                guests,
+                reservations,
+                stays,
+                employees,
+                candidates,
+                tasks,
+                ledger,
+                loans,
+                marketing,
+                reputation,
+                marketEvents,
+                simulation);
+        }
+
+        private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
+        {
+            if (ext == null) return null;
+            return new ExternalRefSaveData
+            {
+                ProviderName = ext.ProviderName,
+                ExternalId = ext.ExternalId,
+                ExternalCode = ext.ExternalCode
+            };
+        }
+
+        private static UnitExternalRef? FromExternalRefDto(ExternalRefSaveData? dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.ProviderName) || string.IsNullOrWhiteSpace(dto.ExternalId))
+            {
+                return null;
+            }
+
+            return new UnitExternalRef(dto.ProviderName, dto.ExternalId, dto.ExternalCode);
+        }
+
+        private static FloorGridSaveData MapFloorGrid(FloorGrid grid)
+        {
+            var rooms = new List<PlacedRoomSaveData>(grid.Rooms.Count);
+            for (int i = 0; i < grid.Rooms.Count; i++)
+            {
+                PlacedRoom r = grid.Rooms[i];
+                var doors = new List<DoorPlacementSaveData>(r.Doors.Count);
+                for (int d = 0; d < r.Doors.Count; d++)
+                {
+                    DoorPlacement door = r.Doors[d];
+                    doors.Add(new DoorPlacementSaveData
+                    {
+                        RoomEdgeTile = new GridCoordSaveData { X = door.RoomEdgeTile.X, Y = door.RoomEdgeTile.Y },
+                        AdjacentTile = new GridCoordSaveData { X = door.AdjacentTile.X, Y = door.AdjacentTile.Y }
+                    });
+                }
+
+                rooms.Add(new PlacedRoomSaveData
+                {
+                    Id = r.Id.Value,
+                    Category = r.Category,
+                    RoomTypeId = r.RoomTypeId?.Value,
+                    LinkedUnitId = r.LinkedUnitId?.Value,
+                    Bounds = new RoomRectSaveData
+                    {
+                        X = r.Bounds.X,
+                        Y = r.Bounds.Y,
+                        Width = r.Bounds.Width,
+                        Height = r.Bounds.Height
+                    },
+                    Doors = doors,
+                    BuildCostPaidAmount = r.BuildCostPaid.Amount,
+                    IsConnectedToEntrance = r.IsConnectedToEntrance,
+                    IsConnectedToReception = r.IsConnectedToReception,
+                    WorkAnchorTile = new GridCoordSaveData { X = r.WorkAnchorTile.X, Y = r.WorkAnchorTile.Y }
+                });
+            }
+
+            return new FloorGridSaveData
+            {
+                Width = grid.Width,
+                Height = grid.Height,
+                ExpansionCount = grid.ExpansionCount,
+                EntranceTile = new GridCoordSaveData { X = grid.EntranceTile.X, Y = grid.EntranceTile.Y },
+                TopologyVersion = grid.TopologyVersion,
+                Rooms = rooms
+            };
+        }
+
+        private static FloorGrid RehydrateFloorGrid(FloorGridSaveData dto, string currency)
+        {
+            var rooms = new List<PlacedRoom>(dto.Rooms.Count);
+            for (int i = 0; i < dto.Rooms.Count; i++)
+            {
+                PlacedRoomSaveData r = dto.Rooms[i];
+                var doors = new List<DoorPlacement>(r.Doors.Count);
+                for (int d = 0; d < r.Doors.Count; d++)
+                {
+                    DoorPlacementSaveData dp = r.Doors[d];
+                    doors.Add(new DoorPlacement(
+                        new GridCoord(dp.RoomEdgeTile.X, dp.RoomEdgeTile.Y),
+                        new GridCoord(dp.AdjacentTile.X, dp.AdjacentTile.Y)));
+                }
+
+                rooms.Add(PlacedRoom.Rehydrate(
+                    PlacedRoomId.From(r.Id),
+                    r.Category,
+                    r.RoomTypeId.HasValue ? RoomTypeId.From(r.RoomTypeId.Value) : (RoomTypeId?)null,
+                    r.LinkedUnitId.HasValue ? UnitId.From(r.LinkedUnitId.Value) : (UnitId?)null,
+                    new RoomRect(r.Bounds.X, r.Bounds.Y, r.Bounds.Width, r.Bounds.Height),
+                    doors,
+                    Money.Of(r.BuildCostPaidAmount, currency),
+                    r.IsConnectedToEntrance,
+                    r.IsConnectedToReception,
+                    new GridCoord(r.WorkAnchorTile.X, r.WorkAnchorTile.Y)));
+            }
+
+            return FloorGrid.Rehydrate(
+                dto.Width,
+                dto.Height,
+                dto.ExpansionCount,
+                new GridCoord(dto.EntranceTile.X, dto.EntranceTile.Y),
+                dto.TopologyVersion,
+                rooms);
+        }
+
+        private static List<RoomTypeSaveData> MapRoomTypes(List<RoomType> roomTypes)
+        {
+            var list = new List<RoomTypeSaveData>(roomTypes.Count);
+            for (int i = 0; i < roomTypes.Count; i++)
+            {
+                RoomType rt = roomTypes[i];
+                list.Add(new RoomTypeSaveData
+                {
+                    Id = rt.Id.Value,
+                    ExternalRef = ToExternalRefDto(rt.ExternalRef),
+                    Code = rt.Code,
+                    Name = rt.Name,
+                    Description = rt.Description,
+                    Archetype = rt.Archetype,
+                    MaxOccupancy = rt.MaxOccupancy,
+                    Rank = rt.Rank,
+                    MinWidth = rt.MinSize.Width,
+                    MinHeight = rt.MinSize.Height,
+                    CostPerTileAmount = rt.CostPerTile.Amount,
+                    FixtureKitCostAmount = rt.FixtureKitCost.Amount,
+                    BaseNightlyPriceAmount = rt.BaseNightlyPrice.Amount,
+                    PlayerNightlyRateAmount = rt.PlayerNightlyRate.Amount,
+                    BaseQuality = rt.BaseQuality,
+                    UnlockTier = rt.UnlockTier,
+                    IsUnlocked = rt.IsUnlocked,
+                    ImportedUnitCount = rt.ImportedUnitCount,
+                    AttributeTags = new List<string>(rt.AttributeTags)
+                });
+            }
+
+            return list;
+        }
+
+        private static List<RoomType> RehydrateRoomTypes(List<RoomTypeSaveData> dtos, string currency)
+        {
+            var list = new List<RoomType>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                RoomTypeSaveData rt = dtos[i];
+                list.Add(RoomType.Rehydrate(
+                    RoomTypeId.From(rt.Id),
+                    FromExternalRefDto(rt.ExternalRef),
+                    rt.Code,
+                    rt.Name,
+                    rt.Description,
+                    rt.Archetype,
+                    rt.MaxOccupancy,
+                    rt.Rank,
+                    new RoomSizeSpec(rt.MinWidth, rt.MinHeight),
+                    Money.Of(rt.CostPerTileAmount, currency),
+                    Money.Of(rt.FixtureKitCostAmount, currency),
+                    Money.Of(rt.BaseNightlyPriceAmount, currency),
+                    Money.Of(rt.PlayerNightlyRateAmount, currency),
+                    rt.BaseQuality,
+                    rt.UnlockTier,
+                    rt.IsUnlocked,
+                    rt.ImportedUnitCount,
+                    rt.AttributeTags));
+            }
+
+            return list;
+        }
+
+        private static List<UnitSaveData> MapUnits(List<Unit> units)
+        {
+            var list = new List<UnitSaveData>(units.Count);
+            for (int i = 0; i < units.Count; i++)
+            {
+                Unit u = units[i];
+                list.Add(new UnitSaveData
+                {
+                    Id = u.Id.Value,
+                    ExternalRef = ToExternalRefDto(u.ExternalRef),
+                    UnitNumber = u.UnitNumber,
+                    RoomTypeId = u.RoomTypeId.Value,
+                    PlacedRoomId = u.PlacedRoomId?.Value,
+                    MaxOccupancy = u.MaxOccupancy,
+                    AttributeTags = new List<string>(u.AttributeTags),
+                    Condition = u.Condition,
+                    Maintenance = u.Maintenance,
+                    WearLevel = u.WearLevel,
+                    IsOccupied = u.IsOccupied,
+                    CurrentReservationId = u.CurrentReservationId?.Value,
+                    IsConnected = u.IsConnected
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Unit> RehydrateUnits(List<UnitSaveData> dtos)
+        {
+            var list = new List<Unit>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                UnitSaveData u = dtos[i];
+                list.Add(Unit.Rehydrate(
+                    UnitId.From(u.Id),
+                    FromExternalRefDto(u.ExternalRef),
+                    u.UnitNumber,
+                    RoomTypeId.From(u.RoomTypeId),
+                    u.PlacedRoomId.HasValue ? PlacedRoomId.From(u.PlacedRoomId.Value) : (PlacedRoomId?)null,
+                    u.MaxOccupancy,
+                    u.AttributeTags,
+                    u.Condition,
+                    u.Maintenance,
+                    u.WearLevel,
+                    u.IsOccupied,
+                    u.CurrentReservationId.HasValue ? ReservationId.From(u.CurrentReservationId.Value) : (ReservationId?)null,
+                    u.IsConnected));
+            }
+
+            return list;
+        }
+
+        private static List<GuestSaveData> MapGuests(List<Guest> guests)
+        {
+            var list = new List<GuestSaveData>(guests.Count);
+            for (int i = 0; i < guests.Count; i++)
+            {
+                Guest g = guests[i];
+                list.Add(new GuestSaveData
+                {
+                    Id = g.Id.Value,
+                    DisplayName = g.DisplayName,
+                    Segment = g.Segment,
+                    PartySize = g.PartySize,
+                    DesiredStayNights = g.DesiredStayNights,
+                    FairPriceBudgetAmount = g.FairPriceBudget.Amount,
+                    PriceSensitivity = g.PriceSensitivity,
+                    ServiceExpectation = g.ServiceExpectation,
+                    Preferences = new List<string>(g.Preferences)
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Guest> RehydrateGuests(List<GuestSaveData> dtos, string currency)
+        {
+            var list = new List<Guest>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                GuestSaveData g = dtos[i];
+                list.Add(new Guest(
+                    GuestId.From(g.Id),
+                    g.DisplayName,
+                    g.Segment,
+                    g.PartySize,
+                    g.DesiredStayNights,
+                    Money.Of(g.FairPriceBudgetAmount, currency),
+                    g.PriceSensitivity,
+                    g.ServiceExpectation,
+                    g.Preferences));
+            }
+
+            return list;
+        }
+
+        private static List<ReservationSaveData> MapReservations(List<Reservation> reservations)
+        {
+            var list = new List<ReservationSaveData>(reservations.Count);
+            for (int i = 0; i < reservations.Count; i++)
+            {
+                Reservation r = reservations[i];
+                var items = new List<FolioLineItemSaveData>(r.Folio.Items.Count);
+                for (int f = 0; f < r.Folio.Items.Count; f++)
+                {
+                    FolioLineItem item = r.Folio.Items[f];
+                    items.Add(new FolioLineItemSaveData
+                    {
+                        ItemId = item.ItemId,
+                        Type = item.Type,
+                        PostedAtGameMinute = item.PostedAtGameMinute,
+                        Description = item.Description,
+                        SignedAmount = item.SignedAmount.Amount
+                    });
+                }
+
+                list.Add(new ReservationSaveData
+                {
+                    Id = r.Id.Value,
+                    GuestId = r.GuestId.Value,
+                    RoomTypeId = r.RoomTypeId.Value,
+                    AssignedUnitId = r.AssignedUnitId?.Value,
+                    CheckInDayIndex = r.CheckInDate.DayIndex,
+                    CheckOutDayIndex = r.CheckOutDate.DayIndex,
+                    PartySize = r.PartySize,
+                    LockedNightlyRateAmount = r.LockedNightlyRate.Amount,
+                    Status = r.Status,
+                    BookedAtGameMinute = r.BookedAtGameMinute,
+                    Folio = new FolioSaveData
+                    {
+                        CurrencyCode = r.Folio.CurrencyCode,
+                        Items = items,
+                        TotalPaidAmount = r.Folio.TotalPaid.Amount,
+                        Status = r.Folio.Status
+                    }
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Reservation> RehydrateReservations(List<ReservationSaveData> dtos, string currency)
+        {
+            var list = new List<Reservation>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                ReservationSaveData r = dtos[i];
+                string folioCurrency = string.IsNullOrWhiteSpace(r.Folio?.CurrencyCode)
+                    ? currency
+                    : Money.NormalizeCurrencyCode(r.Folio!.CurrencyCode);
+
+                var folioItems = new List<FolioLineItem>(r.Folio?.Items?.Count ?? 0);
+                if (r.Folio?.Items != null)
+                {
+                    for (int f = 0; f < r.Folio.Items.Count; f++)
+                    {
+                        FolioLineItemSaveData item = r.Folio.Items[f];
+                        folioItems.Add(new FolioLineItem(
+                            item.ItemId,
+                            item.Type,
+                            item.PostedAtGameMinute,
+                            item.Description,
+                            Money.Of(item.SignedAmount, folioCurrency)));
+                    }
+                }
+
+                LocalFolio folio = LocalFolio.Rehydrate(
+                    folioCurrency,
+                    folioItems,
+                    Money.Of(r.Folio?.TotalPaidAmount ?? 0m, folioCurrency),
+                    r.Folio?.Status ?? FolioStatus.Open);
+
+                list.Add(Reservation.Rehydrate(
+                    ReservationId.From(r.Id),
+                    GuestId.From(r.GuestId),
+                    RoomTypeId.From(r.RoomTypeId),
+                    r.AssignedUnitId.HasValue ? UnitId.From(r.AssignedUnitId.Value) : (UnitId?)null,
+                    new GameDate(r.CheckInDayIndex),
+                    new GameDate(r.CheckOutDayIndex),
+                    r.PartySize,
+                    Money.Of(r.LockedNightlyRateAmount, currency),
+                    r.Status,
+                    r.BookedAtGameMinute,
+                    folio));
+            }
+
+            return list;
+        }
+
+        private static List<StaySaveData> MapStays(List<Stay> stays)
+        {
+            var list = new List<StaySaveData>(stays.Count);
+            for (int i = 0; i < stays.Count; i++)
+            {
+                Stay s = stays[i];
+                list.Add(new StaySaveData
+                {
+                    Id = s.Id.Value,
+                    ReservationId = s.ReservationId.Value,
+                    UnitId = s.UnitId.Value,
+                    ActualCheckInMinute = s.ActualCheckInMinute,
+                    ActualCheckOutMinute = s.ActualCheckOutMinute,
+                    CheckInWaitMinutes = s.CheckInWaitMinutes,
+                    ExperiencedUnreadyRoomDelay = s.ExperiencedUnreadyRoomDelay,
+                    ConditionAtCheckIn = s.ConditionAtCheckIn,
+                    FinalSatisfactionScore = s.FinalSatisfactionScore,
+                    Breakdown = s.Breakdown.HasValue
+                        ? ToBreakdownDto(s.Breakdown.Value)
+                        : null
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Stay> RehydrateStays(List<StaySaveData> dtos)
+        {
+            var list = new List<Stay>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                StaySaveData s = dtos[i];
+                list.Add(Stay.Rehydrate(
+                    StayId.From(s.Id),
+                    ReservationId.From(s.ReservationId),
+                    UnitId.From(s.UnitId),
+                    s.ActualCheckInMinute,
+                    s.ActualCheckOutMinute,
+                    s.CheckInWaitMinutes,
+                    s.ExperiencedUnreadyRoomDelay,
+                    s.ConditionAtCheckIn,
+                    s.FinalSatisfactionScore,
+                    s.Breakdown != null ? FromBreakdownDto(s.Breakdown) : (SatisfactionBreakdown?)null));
+            }
+
+            return list;
+        }
+
+        private static List<EmployeeSaveData> MapEmployees(List<Employee> employees)
+        {
+            var list = new List<EmployeeSaveData>(employees.Count);
+            for (int i = 0; i < employees.Count; i++)
+            {
+                Employee e = employees[i];
+                list.Add(new EmployeeSaveData
+                {
+                    Id = e.Id.Value,
+                    DisplayName = e.DisplayName,
+                    Role = e.Role,
+                    Skill = e.Skill,
+                    Morale = e.Morale,
+                    Fatigue = e.Fatigue,
+                    MonthlySalaryAmount = e.MonthlySalary.Amount,
+                    ConsecutiveLowMoraleDays = e.ConsecutiveLowMoraleDays,
+                    LowMoraleWarningIssued = e.LowMoraleWarningIssued,
+                    ShiftStartMinuteOfDay = e.ShiftStartMinuteOfDay,
+                    ShiftDurationMinutes = e.ShiftDurationMinutes,
+                    State = e.State,
+                    CurrentTile = new GridCoordSaveData { X = e.CurrentTile.X, Y = e.CurrentTile.Y },
+                    MoveProgress = e.MoveProgress,
+                    CurrentTaskId = e.CurrentTaskId?.Value
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Employee> RehydrateEmployees(List<EmployeeSaveData> dtos, string currency)
+        {
+            var list = new List<Employee>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                EmployeeSaveData e = dtos[i];
+                list.Add(Employee.Rehydrate(
+                    EmployeeId.From(e.Id),
+                    e.DisplayName,
+                    e.Role,
+                    e.Skill,
+                    e.Morale,
+                    e.Fatigue,
+                    Money.Of(e.MonthlySalaryAmount, currency),
+                    e.ConsecutiveLowMoraleDays,
+                    e.LowMoraleWarningIssued,
+                    e.ShiftStartMinuteOfDay,
+                    e.ShiftDurationMinutes,
+                    e.State,
+                    new GridCoord(e.CurrentTile.X, e.CurrentTile.Y),
+                    e.MoveProgress,
+                    e.CurrentTaskId.HasValue ? TaskId.From(e.CurrentTaskId.Value) : (TaskId?)null));
+            }
+
+            return list;
+        }
+
+        private static List<EmployeeCandidateSaveData> MapCandidates(List<EmployeeCandidate> candidates)
+        {
+            var list = new List<EmployeeCandidateSaveData>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                EmployeeCandidate c = candidates[i];
+                list.Add(new EmployeeCandidateSaveData
+                {
+                    CandidateId = c.CandidateId,
+                    DisplayName = c.DisplayName,
+                    Role = c.Role,
+                    Skill = c.Skill,
+                    MonthlySalaryAmount = c.MonthlySalary.Amount
+                });
+            }
+
+            return list;
+        }
+
+        private static List<EmployeeCandidate> RehydrateCandidates(List<EmployeeCandidateSaveData> dtos, string currency)
+        {
+            var list = new List<EmployeeCandidate>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                EmployeeCandidateSaveData c = dtos[i];
+                list.Add(new EmployeeCandidate(
+                    c.CandidateId,
+                    c.DisplayName,
+                    c.Role,
+                    c.Skill,
+                    Money.Of(c.MonthlySalaryAmount, currency)));
+            }
+
+            return list;
+        }
+
+        private static List<OperationalTaskSaveData> MapTasks(List<OperationalTask> tasks)
+        {
+            var list = new List<OperationalTaskSaveData>(tasks.Count);
+            for (int i = 0; i < tasks.Count; i++)
+            {
+                OperationalTask t = tasks[i];
+                list.Add(new OperationalTaskSaveData
+                {
+                    Id = t.Id.Value,
+                    Type = t.Type,
+                    RequiredRole = t.RequiredRole,
+                    Priority = t.Priority,
+                    TargetPlacedRoomId = t.TargetPlacedRoomId?.Value,
+                    TargetUnitId = t.TargetUnitId?.Value,
+                    TargetReservationId = t.TargetReservationId?.Value,
+                    AssignedEmployeeId = t.AssignedEmployeeId?.Value,
+                    BaseDurationMinutes = t.BaseDurationMinutes,
+                    RemainingWorkMinutes = t.RemainingWorkMinutes,
+                    Status = t.Status,
+                    CreatedAtGameMinute = t.CreatedAtGameMinute,
+                    CompletedAtGameMinute = t.CompletedAtGameMinute
+                });
+            }
+
+            return list;
+        }
+
+        private static List<OperationalTask> RehydrateTasks(List<OperationalTaskSaveData> dtos)
+        {
+            var list = new List<OperationalTask>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                OperationalTaskSaveData t = dtos[i];
+                list.Add(OperationalTask.Rehydrate(
+                    TaskId.From(t.Id),
+                    t.Type,
+                    t.RequiredRole,
+                    t.Priority,
+                    t.TargetPlacedRoomId.HasValue ? PlacedRoomId.From(t.TargetPlacedRoomId.Value) : (PlacedRoomId?)null,
+                    t.TargetUnitId.HasValue ? UnitId.From(t.TargetUnitId.Value) : (UnitId?)null,
+                    t.TargetReservationId.HasValue ? ReservationId.From(t.TargetReservationId.Value) : (ReservationId?)null,
+                    t.AssignedEmployeeId.HasValue ? EmployeeId.From(t.AssignedEmployeeId.Value) : (EmployeeId?)null,
+                    t.BaseDurationMinutes,
+                    t.RemainingWorkMinutes,
+                    t.Status,
+                    t.CreatedAtGameMinute,
+                    t.CompletedAtGameMinute));
+            }
+
+            return list;
+        }
+
+        private static LedgerSaveData MapLedger(Ledger ledger)
+        {
+            var txs = new List<FinancialTransactionSaveData>(ledger.Transactions.Count);
+            for (int i = 0; i < ledger.Transactions.Count; i++)
+            {
+                FinancialTransaction tx = ledger.Transactions[i];
+                txs.Add(new FinancialTransactionSaveData
+                {
+                    Id = tx.Id.Value,
+                    GameMinute = tx.GameMinute,
+                    BusinessDayIndex = tx.BusinessDay.DayIndex,
+                    Category = tx.Category,
+                    SignedAmount = tx.SignedAmount.Amount,
+                    Description = tx.Description,
+                    ReferenceId = tx.ReferenceId
+                });
+            }
+
+            var snaps = new List<DailyFinancialSnapshotSaveData>(ledger.DailySnapshots.Count);
+            for (int i = 0; i < ledger.DailySnapshots.Count; i++)
+            {
+                DailyFinancialSnapshot sn = ledger.DailySnapshots[i];
+                snaps.Add(new DailyFinancialSnapshotSaveData
+                {
+                    DayIndex = sn.Day.DayIndex,
+                    HouseCount = sn.HouseCount,
+                    OutOfOrderCount = sn.OutOfOrderCount,
+                    AvailableRooms = sn.AvailableRooms,
+                    SoldRooms = sn.SoldRooms,
+                    RoomRevenueAmount = sn.RoomRevenue.Amount,
+                    OperatingExpensesAmount = sn.OperatingExpenses.Amount,
+                    OperatingProfitAmount = sn.OperatingProfit.Amount,
+                    CapExNetAmount = sn.CapExNet.Amount,
+                    DebtServiceAmount = sn.DebtService.Amount,
+                    NetCashFlowAmount = sn.NetCashFlow.Amount,
+                    OccupancyPercent = sn.OccupancyPercent,
+                    AdrAmount = sn.Adr.Amount,
+                    RevParAmount = sn.RevPar.Amount,
+                    EndingCashAmount = sn.EndingCash.Amount,
+                    CashRunwayDays = sn.CashRunwayDays
+                });
+            }
+
+            return new LedgerSaveData
+            {
+                CurrencyCode = ledger.CurrencyCode,
+                Transactions = txs,
+                DailySnapshots = snaps
+            };
+        }
+
+        private static Ledger RehydrateLedger(LedgerSaveData dto, string fallbackCurrency)
+        {
+            string currency = string.IsNullOrWhiteSpace(dto.CurrencyCode)
+                ? fallbackCurrency
+                : Money.NormalizeCurrencyCode(dto.CurrencyCode);
+
+            var txs = new List<FinancialTransaction>(dto.Transactions.Count);
+            for (int i = 0; i < dto.Transactions.Count; i++)
+            {
+                FinancialTransactionSaveData t = dto.Transactions[i];
+                txs.Add(new FinancialTransaction(
+                    TransactionId.From(t.Id),
+                    t.GameMinute,
+                    new GameDate(t.BusinessDayIndex),
+                    t.Category,
+                    Money.Of(t.SignedAmount, currency),
+                    t.Description,
+                    t.ReferenceId));
+            }
+
+            var snaps = new List<DailyFinancialSnapshot>(dto.DailySnapshots.Count);
+            for (int i = 0; i < dto.DailySnapshots.Count; i++)
+            {
+                DailyFinancialSnapshotSaveData s = dto.DailySnapshots[i];
+                snaps.Add(new DailyFinancialSnapshot(
+                    new GameDate(s.DayIndex),
+                    s.HouseCount,
+                    s.OutOfOrderCount,
+                    s.AvailableRooms,
+                    s.SoldRooms,
+                    Money.Of(s.RoomRevenueAmount, currency),
+                    Money.Of(s.OperatingExpensesAmount, currency),
+                    Money.Of(s.OperatingProfitAmount, currency),
+                    Money.Of(s.CapExNetAmount, currency),
+                    Money.Of(s.DebtServiceAmount, currency),
+                    Money.Of(s.NetCashFlowAmount, currency),
+                    s.OccupancyPercent,
+                    Money.Of(s.AdrAmount, currency),
+                    Money.Of(s.RevParAmount, currency),
+                    Money.Of(s.EndingCashAmount, currency),
+                    s.CashRunwayDays));
+            }
+
+            return Ledger.Rehydrate(currency, txs, snaps);
+        }
+
+        private static List<LoanSaveData> MapLoans(List<Loan> loans)
+        {
+            var list = new List<LoanSaveData>(loans.Count);
+            for (int i = 0; i < loans.Count; i++)
+            {
+                Loan l = loans[i];
+                list.Add(new LoanSaveData
+                {
+                    Id = l.Id.Value,
+                    Tier = l.Tier,
+                    OriginalPrincipalAmount = l.OriginalPrincipal.Amount,
+                    RemainingPrincipalAmount = l.RemainingPrincipal.Amount,
+                    MonthlyInterestRate = l.MonthlyInterestRate,
+                    TermMonths = l.TermMonths,
+                    RemainingMonths = l.RemainingMonths,
+                    OriginatedOnDayIndex = l.OriginatedOnDay.DayIndex,
+                    ScheduledMonthlyPrincipalAmount = l.ScheduledMonthlyPrincipal.Amount
+                });
+            }
+
+            return list;
+        }
+
+        private static List<Loan> RehydrateLoans(List<LoanSaveData> dtos, string currency)
+        {
+            var list = new List<Loan>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                LoanSaveData l = dtos[i];
+                list.Add(Loan.Rehydrate(
+                    LoanId.From(l.Id),
+                    l.Tier,
+                    Money.Of(l.OriginalPrincipalAmount, currency),
+                    Money.Of(l.RemainingPrincipalAmount, currency),
+                    l.MonthlyInterestRate,
+                    l.TermMonths,
+                    l.RemainingMonths,
+                    new GameDate(l.OriginatedOnDayIndex),
+                    Money.Of(l.ScheduledMonthlyPrincipalAmount, currency)));
+            }
+
+            return list;
+        }
+
+        private static ReputationSaveData MapReputation(ReputationState reputation)
+        {
+            var reviews = new List<GuestReviewSaveData>(reputation.Reviews.Count);
+            for (int i = 0; i < reputation.Reviews.Count; i++)
+            {
+                GuestReview r = reputation.Reviews[i];
+                reviews.Add(new GuestReviewSaveData
+                {
+                    Id = r.Id.Value,
+                    ReservationId = r.ReservationId.Value,
+                    DayIndex = r.Day.DayIndex,
+                    Segment = r.Segment,
+                    OverallScore = r.OverallScore,
+                    Breakdown = ToBreakdownDto(r.Breakdown),
+                    Headline = r.Headline,
+                    BodyTemplateKey = r.BodyTemplateKey,
+                    BodyRendered = r.BodyRendered
+                });
+            }
+
+            return new ReputationSaveData
+            {
+                Score = reputation.Score,
+                Reviews = reviews
+            };
+        }
+
+        private static ReputationState RehydrateReputation(ReputationSaveData dto)
+        {
+            var reviews = new List<GuestReview>(dto.Reviews.Count);
+            for (int i = 0; i < dto.Reviews.Count; i++)
+            {
+                GuestReviewSaveData r = dto.Reviews[i];
+                reviews.Add(new GuestReview(
+                    ReviewId.From(r.Id),
+                    ReservationId.From(r.ReservationId),
+                    new GameDate(r.DayIndex),
+                    r.Segment,
+                    r.OverallScore,
+                    FromBreakdownDto(r.Breakdown ?? new SatisfactionBreakdownSaveData()),
+                    r.Headline,
+                    r.BodyTemplateKey,
+                    r.BodyRendered));
+            }
+
+            return ReputationState.Rehydrate(dto.Score, reviews);
+        }
+
+        private static List<MarketEventSaveData> MapMarketEvents(List<MarketEvent> events)
+        {
+            var list = new List<MarketEventSaveData>(events.Count);
+            for (int i = 0; i < events.Count; i++)
+            {
+                MarketEvent ev = events[i];
+                list.Add(new MarketEventSaveData
+                {
+                    Id = ev.Id.Value,
+                    Name = ev.Name,
+                    StartDayIndex = ev.StartDate.DayIndex,
+                    EndDayIndex = ev.EndDate.DayIndex,
+                    DemandMultiplier = ev.DemandMultiplier,
+                    AffectedSegments = new List<GuestSegment>(ev.AffectedSegments)
+                });
+            }
+
+            return list;
+        }
+
+        private static List<MarketEvent> RehydrateMarketEvents(List<MarketEventSaveData> dtos)
+        {
+            var list = new List<MarketEvent>(dtos.Count);
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                MarketEventSaveData ev = dtos[i];
+                list.Add(new MarketEvent(
+                    EventId.From(ev.Id),
+                    ev.Name,
+                    new GameDate(ev.StartDayIndex),
+                    new GameDate(ev.EndDayIndex),
+                    ev.DemandMultiplier,
+                    ev.AffectedSegments));
+            }
+
+            return list;
+        }
+
+        private static SimulationSaveData MapSimulation(SimulationSaveSnapshot sim)
+        {
+            var rng = new Dictionary<string, RngStreamSaveData>(sim.RngStreams.Count, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, RngStreamSnapshot> kvp in sim.RngStreams)
+            {
+                rng[kvp.Key] = new RngStreamSaveData
+                {
+                    State = kvp.Value.State,
+                    Increment = kvp.Value.Increment
+                };
+            }
+
+            var events = new List<ScheduledEventSaveData>(sim.ScheduledEvents.Count);
+            for (int i = 0; i < sim.ScheduledEvents.Count; i++)
+            {
+                ScheduledEventSnapshot ev = sim.ScheduledEvents[i];
+                events.Add(new ScheduledEventSaveData
+                {
+                    ExecuteAtGameMinute = ev.ExecuteAtGameMinute,
+                    SequenceId = ev.SequenceId,
+                    EventType = ev.EventType,
+                    ReferenceId = ev.ReferenceId,
+                    IntPayload = ev.IntPayload,
+                    StringPayload = ev.StringPayload
+                });
+            }
+
+            return new SimulationSaveData
+            {
+                TotalGameMinutes = sim.TotalGameMinutes,
+                Speed = sim.Speed,
+                NextEventSequenceId = sim.NextEventSequenceId,
+                RngStreams = rng,
+                ScheduledEvents = events
+            };
+        }
+
+        private static SimulationSaveSnapshot RehydrateSimulation(SimulationSaveData dto)
+        {
+            var rng = new Dictionary<string, RngStreamSnapshot>(dto.RngStreams.Count, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, RngStreamSaveData> kvp in dto.RngStreams)
+            {
+                rng[kvp.Key] = new RngStreamSnapshot
+                {
+                    State = kvp.Value.State,
+                    Increment = kvp.Value.Increment
+                };
+            }
+
+            var events = new List<ScheduledEventSnapshot>(dto.ScheduledEvents.Count);
+            for (int i = 0; i < dto.ScheduledEvents.Count; i++)
+            {
+                ScheduledEventSaveData ev = dto.ScheduledEvents[i];
+                events.Add(new ScheduledEventSnapshot
+                {
+                    ExecuteAtGameMinute = ev.ExecuteAtGameMinute,
+                    SequenceId = ev.SequenceId,
+                    EventType = ev.EventType,
+                    ReferenceId = ev.ReferenceId,
+                    IntPayload = ev.IntPayload,
+                    StringPayload = ev.StringPayload
+                });
+            }
+
+            return new SimulationSaveSnapshot
+            {
+                TotalGameMinutes = dto.TotalGameMinutes,
+                Speed = dto.Speed,
+                NextEventSequenceId = dto.NextEventSequenceId,
+                RngStreams = rng,
+                ScheduledEvents = events
+            };
+        }
+
+        private static SatisfactionBreakdownSaveData ToBreakdownDto(SatisfactionBreakdown b)
+        {
+            return new SatisfactionBreakdownSaveData
+            {
+                Cleanliness = b.Cleanliness,
+                RoomQuality = b.RoomQuality,
+                CheckInService = b.CheckInService,
+                ValueForMoney = b.ValueForMoney,
+                Facilities = b.Facilities
+            };
+        }
+
+        private static SatisfactionBreakdown FromBreakdownDto(SatisfactionBreakdownSaveData d)
+            => new SatisfactionBreakdown(d.Cleanliness, d.RoomQuality, d.CheckInService, d.ValueForMoney, d.Facilities);
+
+        private static int ClampMinuteOfDay(int minute)
+        {
+            if (minute < 0) return 0;
+            if (minute > GameTime.MaxMinuteOfDay) return GameTime.MaxMinuteOfDay;
+            return minute;
+        }
+    }
+}

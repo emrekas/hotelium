@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using Hotelium.Domain.Building;
+using Hotelium.Domain.Common;
+using Hotelium.Simulation.Clock;
+
+namespace Hotelium.Application.Queries
+{
+    public sealed class KpiSummaryDto
+    {
+        public string HotelName { get; set; } = string.Empty;
+        public string ExternalCode { get; set; } = string.Empty;
+        public string City { get; set; } = string.Empty;
+        public string CountryCode { get; set; } = string.Empty;
+        public string CurrencyCode { get; set; } = "EUR";
+        public string CurrencySymbol { get; set; } = "\u20AC";
+        public int DayNumber { get; set; } = 1;
+        public int DayIndex { get; set; }
+        public int MinuteOfDay { get; set; }
+        public string FormattedTime { get; set; } = "07:00";
+        public long TotalGameMinutes { get; set; }
+        public SimulationSpeed SimulationSpeed { get; set; } = SimulationSpeed.Normal1x;
+        public decimal CashBalance { get; set; }
+        public float ReputationScore { get; set; }
+        public float StarRating { get; set; }
+        public int BookableRoomCount { get; set; }
+        public int TotalPlacedRooms { get; set; }
+        public int TotalImportedUnits { get; set; }
+        public int StaffCount { get; set; }
+        public float OccupancyPercent { get; set; }
+        public decimal Adr { get; set; }
+        public decimal RevPar { get; set; }
+        public decimal TodayOperatingProfit { get; set; }
+        public float CashRunwayDays { get; set; }
+        public bool IsOverdraft { get; set; }
+        public int ConsecutiveOverdraftDays { get; set; }
+        public int OverdraftDaysRemaining { get; set; }
+        public ProgressionTier CurrentTier { get; set; } = ProgressionTier.Tier1Startup;
+        public int ProfitableMonthsCount { get; set; }
+        public bool IsBankrupt { get; set; }
+        public BankruptcyReason? BankruptcyCause { get; set; }
+        public bool HasHousekeepingRoom { get; set; }
+        public bool HasStaffRoom { get; set; }
+        public bool HasReception { get; set; }
+        public int TurnedAwayToday { get; set; }
+        public int TotalTurnedAway { get; set; }
+    }
+
+    public sealed class DoorDto
+    {
+        public int RoomEdgeX { get; set; }
+        public int RoomEdgeY { get; set; }
+        public int AdjacentX { get; set; }
+        public int AdjacentY { get; set; }
+    }
+
+    public sealed class PlacedRoomDto
+    {
+        public PlacedRoomId Id { get; set; }
+        public RoomCategory Category { get; set; }
+        public RoomTypeId? RoomTypeId { get; set; }
+        public string RoomTypeCode { get; set; } = string.Empty;
+        public string RoomTypeName { get; set; } = string.Empty;
+        public UnitId? LinkedUnitId { get; set; }
+        public string Label { get; set; } = string.Empty;
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public int WorkAnchorX { get; set; }
+        public int WorkAnchorY { get; set; }
+        public IReadOnlyList<DoorDto> Doors { get; set; } = Array.Empty<DoorDto>();
+        public decimal BuildCostPaid { get; set; }
+        public decimal DemolishRefund { get; set; }
+        public bool IsConnectedToEntrance { get; set; }
+        public bool IsConnectedToReception { get; set; }
+        public UnitCondition? Condition { get; set; }
+        public MaintenanceState? Maintenance { get; set; }
+        public float WearLevel { get; set; }
+        public bool IsOccupied { get; set; }
+        public bool IsBookable { get; set; }
+        public bool HasWarning { get; set; }
+    }
+
+    public sealed class FloorGridReadModel
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public int ExpansionCount { get; set; }
+        public int EntranceX { get; set; }
+        public int EntranceY { get; set; }
+        public int TopologyVersion { get; set; }
+        public bool CanExpand { get; set; }
+        public decimal ExpandCost { get; set; }
+        public int ExpandAddWidth { get; set; }
+        public int ExpandAddHeight { get; set; }
+        public IReadOnlyList<PlacedRoomDto> Rooms { get; set; } = Array.Empty<PlacedRoomDto>();
+    }
+
+    public sealed class RoomDetailDto
+    {
+        public PlacedRoomDto Room { get; set; } = new PlacedRoomDto();
+        public decimal? NightlyRate { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public int? MaxOccupancy { get; set; }
+        public ReservationId? CurrentReservationId { get; set; }
+        public string? CurrentGuestName { get; set; }
+        public IReadOnlyList<string> AttributeTags { get; set; } = Array.Empty<string>();
+    }
+
+    public sealed class RoomTypeViewDto
+    {
+        public RoomTypeId Id { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public RoomArchetype Archetype { get; set; }
+        public int MaxOccupancy { get; set; }
+        public int MinWidth { get; set; }
+        public int MinHeight { get; set; }
+        public decimal CostPerTile { get; set; }
+        public decimal FixtureKitCost { get; set; }
+        public decimal MinBuildCost { get; set; }
+        public decimal BaseNightlyPrice { get; set; }
+        public decimal PlayerNightlyRate { get; set; }
+        public decimal MinAllowedRate { get; set; }
+        public decimal MaxAllowedRate { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public float BaseQuality { get; set; }
+        public ProgressionTier UnlockTier { get; set; }
+        public bool IsUnlocked { get; set; }
+        public int ImportedUnitCount { get; set; }
+        public int TotalUnits { get; set; }
+        public int PlacedUnitCount { get; set; }
+        public int UnplacedUnitCount { get; set; }
+        public int BookableUnitCount { get; set; }
+        public int OccupiedUnitCount { get; set; }
+        public float OccupancyPercent { get; set; }
+        public IReadOnlyList<string> AttributeTags { get; set; } = Array.Empty<string>();
+    }
+
+    public sealed class UnitViewDto
+    {
+        public UnitId Id { get; set; }
+        public string UnitNumber { get; set; } = string.Empty;
+        public RoomTypeId RoomTypeId { get; set; }
+        public string RoomTypeCode { get; set; } = string.Empty;
+        public string RoomTypeName { get; set; } = string.Empty;
+        public PlacedRoomId? PlacedRoomId { get; set; }
+        public int MaxOccupancy { get; set; }
+        public UnitCondition Condition { get; set; }
+        public MaintenanceState Maintenance { get; set; }
+        public float WearLevel { get; set; }
+        public bool IsOccupied { get; set; }
+        public bool IsConnected { get; set; }
+        public bool IsBookable { get; set; }
+        public bool IsReadyForCheckIn { get; set; }
+        public ReservationId? CurrentReservationId { get; set; }
+        public IReadOnlyList<string> AttributeTags { get; set; } = Array.Empty<string>();
+    }
+
+    public sealed class EmployeeViewDto
+    {
+        public EmployeeId Id { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public EmployeeRole Role { get; set; }
+        public int Skill { get; set; }
+        public float Morale { get; set; }
+        public float Fatigue { get; set; }
+        public decimal MonthlySalary { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public int ConsecutiveLowMoraleDays { get; set; }
+        public bool LowMoraleWarningIssued { get; set; }
+        public int ShiftStartMinuteOfDay { get; set; }
+        public int ShiftDurationMinutes { get; set; }
+        public EmployeeState State { get; set; }
+        public int CurrentTileX { get; set; }
+        public int CurrentTileY { get; set; }
+        public float MoveProgress { get; set; }
+        public TaskId? CurrentTaskId { get; set; }
+        public OperationalTaskType? CurrentTaskType { get; set; }
+        public PlacedRoomId? TargetPlacedRoomId { get; set; }
+    }
+
+    public sealed class EmployeeCandidateDto
+    {
+        public Guid CandidateId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public EmployeeRole Role { get; set; }
+        public int Skill { get; set; }
+        public decimal MonthlySalary { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class OperationalTaskViewDto
+    {
+        public TaskId Id { get; set; }
+        public OperationalTaskType Type { get; set; }
+        public EmployeeRole RequiredRole { get; set; }
+        public int Priority { get; set; }
+        public PlacedRoomId? TargetPlacedRoomId { get; set; }
+        public UnitId? TargetUnitId { get; set; }
+        public EmployeeId? AssignedEmployeeId { get; set; }
+        public float BaseDurationMinutes { get; set; }
+        public float RemainingWorkMinutes { get; set; }
+        public OperationalTaskStatus Status { get; set; }
+        public long CreatedAtGameMinute { get; set; }
+    }
+
+    public sealed class StaffRosterReadModel
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public decimal TotalMonthlyPayroll { get; set; }
+        public decimal CandidateRefreshFee { get; set; }
+        public IReadOnlyList<EmployeeViewDto> Employees { get; set; } = Array.Empty<EmployeeViewDto>();
+        public IReadOnlyList<EmployeeCandidateDto> Candidates { get; set; } = Array.Empty<EmployeeCandidateDto>();
+        public IReadOnlyList<OperationalTaskViewDto> OpenTasks { get; set; } = Array.Empty<OperationalTaskViewDto>();
+    }
+
+    public sealed class TransactionViewDto
+    {
+        public TransactionId Id { get; set; }
+        public long GameMinute { get; set; }
+        public int DayNumber { get; set; }
+        public TransactionCategory Category { get; set; }
+        public decimal SignedAmount { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public string Description { get; set; } = string.Empty;
+        public Guid? ReferenceId { get; set; }
+    }
+
+    public sealed class DailyFinancialSnapshotDto
+    {
+        public int DayIndex { get; set; }
+        public int DayNumber { get; set; }
+        public int HouseCount { get; set; }
+        public int OutOfOrderCount { get; set; }
+        public int AvailableRooms { get; set; }
+        public int SoldRooms { get; set; }
+        public decimal RoomRevenue { get; set; }
+        public decimal OperatingExpenses { get; set; }
+        public decimal OperatingProfit { get; set; }
+        public decimal CapExNet { get; set; }
+        public decimal DebtService { get; set; }
+        public decimal NetCashFlow { get; set; }
+        public float OccupancyPercent { get; set; }
+        public decimal Adr { get; set; }
+        public decimal RevPar { get; set; }
+        public decimal EndingCash { get; set; }
+        public float CashRunwayDays { get; set; }
+    }
+
+    public sealed class FinanceDashboardReadModel
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public decimal CurrentBalance { get; set; }
+        public bool LedgerIntegrityValid { get; set; }
+        public decimal OverdraftLimit { get; set; }
+        public int RangeDays { get; set; }
+        public decimal TotalRoomRevenue { get; set; }
+        public decimal TotalOperatingExpenses { get; set; }
+        public decimal TotalOperatingProfit { get; set; }
+        public decimal TotalCapExNet { get; set; }
+        public decimal TotalDebtService { get; set; }
+        public decimal TotalNetCashFlow { get; set; }
+        public float AverageOccupancyPercent { get; set; }
+        public decimal AverageAdr { get; set; }
+        public decimal AverageRevPar { get; set; }
+        public float LatestCashRunwayDays { get; set; }
+        public IReadOnlyList<DailyFinancialSnapshotDto> DailySnapshots { get; set; } = Array.Empty<DailyFinancialSnapshotDto>();
+        public IReadOnlyList<TransactionViewDto> RecentTransactions { get; set; } = Array.Empty<TransactionViewDto>();
+    }
+
+    public sealed class LoanViewDto
+    {
+        public LoanId Id { get; set; }
+        public LoanTier Tier { get; set; }
+        public decimal OriginalPrincipal { get; set; }
+        public decimal RemainingPrincipal { get; set; }
+        public decimal MonthlyInterestRate { get; set; }
+        public int TermMonths { get; set; }
+        public int RemainingMonths { get; set; }
+        public int OriginatedOnDayNumber { get; set; }
+        public decimal ScheduledMonthlyPrincipal { get; set; }
+        public decimal NextMonthlyInterest { get; set; }
+        public bool IsPaidOff { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class LoanOfferDto
+    {
+        public LoanTier Tier { get; set; }
+        public decimal Principal { get; set; }
+        public decimal MonthlyInterestRate { get; set; }
+        public int TermMonths { get; set; }
+        public bool IsUnlocked { get; set; }
+        public bool IsAlreadyActive { get; set; }
+        public bool CanTakeNow { get; set; }
+        public ProgressionTier RequiredProgressionTier { get; set; }
+        public float MinReputation { get; set; }
+        public int MinProfitableMonths { get; set; }
+        public string CriteriaSummary { get; set; } = string.Empty;
+        public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class LoansReadModel
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public int MaxConcurrentLoans { get; set; }
+        public int ActiveLoanCount { get; set; }
+        public decimal TotalRemainingDebt { get; set; }
+        public IReadOnlyList<LoanViewDto> Loans { get; set; } = Array.Empty<LoanViewDto>();
+        public IReadOnlyList<LoanOfferDto> Offers { get; set; } = Array.Empty<LoanOfferDto>();
+    }
+
+    public sealed class MarketingTierOfferDto
+    {
+        public MarketingTier Tier { get; set; }
+        public decimal DailyCost { get; set; }
+        public float DemandMultiplier { get; set; }
+        public bool IsUnlocked { get; set; }
+        public bool IsActive { get; set; }
+        public ProgressionTier RequiredProgressionTier { get; set; }
+        public float MinReputation { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class SegmentShareDto
+    {
+        public GuestSegment Segment { get; set; }
+        public int GuestCount { get; set; }
+        public float SharePercent { get; set; }
+    }
+
+    public sealed class MarketDashboardReadModel
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public MarketingTier ActiveMarketingTier { get; set; }
+        public decimal ActiveMarketingDailyCost { get; set; }
+        public float ActiveMarketingDemandMultiplier { get; set; }
+        public int TurnedAwayToday { get; set; }
+        public int TotalTurnedAway { get; set; }
+        public IReadOnlyList<RoomTypeViewDto> RoomTypePricing { get; set; } = Array.Empty<RoomTypeViewDto>();
+        public IReadOnlyList<MarketingTierOfferDto> MarketingOffers { get; set; } = Array.Empty<MarketingTierOfferDto>();
+        public IReadOnlyList<SegmentShareDto> SegmentShares { get; set; } = Array.Empty<SegmentShareDto>();
+    }
+
+    public sealed class GuestReviewDto
+    {
+        public ReviewId Id { get; set; }
+        public ReservationId ReservationId { get; set; }
+        public int DayNumber { get; set; }
+        public GuestSegment Segment { get; set; }
+        public float OverallScore { get; set; }
+        public float Cleanliness { get; set; }
+        public float RoomQuality { get; set; }
+        public float CheckInService { get; set; }
+        public float ValueForMoney { get; set; }
+        public float Facilities { get; set; }
+        public string Headline { get; set; } = string.Empty;
+        public string BodyRendered { get; set; } = string.Empty;
+    }
+
+    public sealed class ReviewsReadModel
+    {
+        public float StarRating { get; set; }
+        public float ReputationScore { get; set; }
+        public int TotalReviews { get; set; }
+        public IReadOnlyList<GuestReviewDto> Reviews { get; set; } = Array.Empty<GuestReviewDto>();
+    }
+
+    public sealed class ReservationViewDto
+    {
+        public ReservationId Id { get; set; }
+        public GuestId GuestId { get; set; }
+        public string GuestName { get; set; } = string.Empty;
+        public GuestSegment Segment { get; set; }
+        public RoomTypeId RoomTypeId { get; set; }
+        public UnitId? AssignedUnitId { get; set; }
+        public string AssignedUnitNumber { get; set; } = string.Empty;
+        public int CheckInDayNumber { get; set; }
+        public int CheckOutDayNumber { get; set; }
+        public int Nights { get; set; }
+        public int PartySize { get; set; }
+        public decimal LockedNightlyRate { get; set; }
+        public decimal TotalExpectedRevenue { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public ReservationStatus Status { get; set; }
+    }
+
+    public sealed class ReservationsReadModel
+    {
+        public int ActiveCount { get; set; }
+        public int ConfirmedCount { get; set; }
+        public int InHouseCount { get; set; }
+        public int TotalHistoricalCount { get; set; }
+        public IReadOnlyList<ReservationViewDto> Reservations { get; set; } = Array.Empty<ReservationViewDto>();
+    }
+
+    public sealed class AgentProxyDto
+    {
+        public EmployeeId EmployeeId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public EmployeeRole Role { get; set; }
+        public EmployeeState State { get; set; }
+        public int CurrentTileX { get; set; }
+        public int CurrentTileY { get; set; }
+        public float MoveProgress { get; set; }
+        public double InterpolationAlpha { get; set; }
+        public TaskId? CurrentTaskId { get; set; }
+        public OperationalTaskType? CurrentTaskType { get; set; }
+        public PlacedRoomId? TargetPlacedRoomId { get; set; }
+        public int? TargetTileX { get; set; }
+        public int? TargetTileY { get; set; }
+    }
+
+    public sealed class ProgressionTierStatusDto
+    {
+        public ProgressionTier Tier { get; set; }
+        public bool IsUnlocked { get; set; }
+        public int MinBookableRooms { get; set; }
+        public float MinReputation { get; set; }
+        public int MinProfitableMonths { get; set; }
+        public decimal MinCash { get; set; }
+    }
+
+    public sealed class ProgressionReadModel
+    {
+        public ProgressionTier CurrentTier { get; set; }
+        public int CurrentBookableRooms { get; set; }
+        public float CurrentReputation { get; set; }
+        public int CurrentProfitableMonths { get; set; }
+        public decimal CurrentCash { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public ProgressionTierStatusDto? NextTier { get; set; }
+        public IReadOnlyList<ProgressionTierStatusDto> AllTiers { get; set; } = Array.Empty<ProgressionTierStatusDto>();
+    }
+
+    public sealed class EventLogEntryDto
+    {
+        public long SequenceId { get; set; }
+        public long TotalGameMinutes { get; set; }
+        public int DayNumber { get; set; }
+        public string EventType { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+    }
+
+    public sealed class GameOverSummaryDto
+    {
+        public BankruptcyReason Reason { get; set; }
+        public string ReasonText { get; set; } = string.Empty;
+        public decimal FinalCash { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+        public int DaysSurvived { get; set; }
+        public int PeakBookableRooms { get; set; }
+        public float PeakReputation { get; set; }
+        public decimal PeakRevPar { get; set; }
+        public int TotalReviews { get; set; }
+    }
+
+    public sealed class AutoPlaceResultDto
+    {
+        public int PlacedRoomsCount { get; set; }
+        public int PlacedGuestRoomsCount { get; set; }
+        public int SkippedGuestRoomsCount { get; set; }
+        public int LockedGuestRoomsSkippedCount { get; set; }
+        public IReadOnlyList<string> Warnings { get; set; } = Array.Empty<string>();
+    }
+
+    public sealed class DemolishRoomResultDto
+    {
+        public PlacedRoomId PlacedRoomId { get; set; }
+        public decimal RefundAmount { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class TickResultDto
+    {
+        public int TicksExecuted { get; set; }
+        public long TotalGameMinutes { get; set; }
+        public int DayNumber { get; set; }
+        public bool StoppedDueToBankruptcy { get; set; }
+        public int EventsPublished { get; set; }
+    }
+
+    public sealed class SaveRecoveryInfoDto
+    {
+        public string SlotId { get; set; } = string.Empty;
+        public string ErrorCode { get; set; } = string.Empty;
+        public string ErrorMessage { get; set; } = string.Empty;
+        public bool BackupAvailable { get; set; }
+        public string? LatestAutosaveSlotId { get; set; }
+    }
+
+    public sealed class GameSnapshotReadModel
+    {
+        public KpiSummaryDto Kpi { get; set; } = new KpiSummaryDto();
+        public FloorGridReadModel Grid { get; set; } = new FloorGridReadModel();
+        public IReadOnlyList<RoomTypeViewDto> RoomTypes { get; set; } = Array.Empty<RoomTypeViewDto>();
+        public IReadOnlyList<UnitViewDto> Units { get; set; } = Array.Empty<UnitViewDto>();
+        public StaffRosterReadModel Staff { get; set; } = new StaffRosterReadModel();
+        public FinanceDashboardReadModel Finance { get; set; } = new FinanceDashboardReadModel();
+        public LoansReadModel Loans { get; set; } = new LoansReadModel();
+        public MarketDashboardReadModel Market { get; set; } = new MarketDashboardReadModel();
+        public ReviewsReadModel Reviews { get; set; } = new ReviewsReadModel();
+        public ProgressionReadModel Progression { get; set; } = new ProgressionReadModel();
+        public IReadOnlyList<AgentProxyDto> Agents { get; set; } = Array.Empty<AgentProxyDto>();
+        public IReadOnlyList<EventLogEntryDto> EventLog { get; set; } = Array.Empty<EventLogEntryDto>();
+        public GameOverSummaryDto? GameOver { get; set; }
+    }
+}
