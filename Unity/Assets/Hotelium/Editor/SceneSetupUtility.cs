@@ -35,7 +35,7 @@ namespace Hotelium.Editor
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.16f, 0.21f, 0.27f, 1f);
+            cam.backgroundColor = RoomPalette.SkyDayColor;
             cam.nearClipPlane = 0.2f;
             cam.farClipPlane = 200f;
             cam.fieldOfView = 38f;
@@ -45,11 +45,11 @@ namespace Hotelium.Editor
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1.0f, 0.96f, 0.89f, 1f);
+            light.color = RoomPalette.SunDayColor;
             light.intensity = 1.15f;
             light.shadows = LightShadows.Soft;
             lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.58f, 1f);
+            RenderSettings.ambientLight = RoomPalette.AmbientDayColor;
 
             // EventSystem (for WP-08 uGUI)
             var esGo = new GameObject("EventSystem");
@@ -61,22 +61,48 @@ namespace Hotelium.Editor
             var bootstrap = appGo.AddComponent<GameBootstrap>();
             var simHost = appGo.AddComponent<SimulationHost>();
             var overlay = appGo.AddComponent<OverlayController>();
+            var dayNight = appGo.AddComponent<DayNightController>();
             var gridRenderer = appGo.AddComponent<GridRenderer>();
             var worldView = appGo.AddComponent<HotelWorldView>();
+            var exteriorBuilder = appGo.AddComponent<ExteriorEnvironmentBuilder>();
             var agentManager = appGo.AddComponent<AgentProxyManager>();
+            var guestManager = appGo.AddComponent<GuestProxyManager>();
+            var taxiView = appGo.AddComponent<TaxiShuttleView>();
+            var feedbackSystem = appGo.AddComponent<WorldFeedbackSystem>();
             var buildTool = appGo.AddComponent<BuildToolController>();
             var uiRoot = appGo.AddComponent<HoteliumUiRoot>();
 
             SetRef(simHost, "_bootstrap", bootstrap);
+
+            SetRef(dayNight, "_simulationHost", simHost);
+            SetRef(dayNight, "_sunLight", light);
+            SetRef(dayNight, "_targetCamera", cam);
 
             SetRef(worldView, "_simulationHost", simHost);
             SetRef(worldView, "_gridRenderer", gridRenderer);
             SetRef(worldView, "_overlayController", overlay);
             SetRef(worldView, "_buildToolController", buildTool);
             SetRef(worldView, "_cameraController", camController);
+            SetRef(worldView, "_dayNightController", dayNight);
+            SetRef(worldView, "_feedbackSystem", feedbackSystem);
+
+            SetRef(exteriorBuilder, "_worldView", worldView);
+            SetRef(exteriorBuilder, "_dayNightController", dayNight);
 
             SetRef(agentManager, "_simulationHost", simHost);
             SetRef(agentManager, "_worldView", worldView);
+
+            SetRef(guestManager, "_simulationHost", simHost);
+            SetRef(guestManager, "_worldView", worldView);
+
+            SetRef(taxiView, "_guestManager", guestManager);
+            SetRef(taxiView, "_worldView", worldView);
+            SetRef(taxiView, "_dayNightController", dayNight);
+
+            SetRef(feedbackSystem, "_simulationHost", simHost);
+            SetRef(feedbackSystem, "_worldView", worldView);
+            SetRef(feedbackSystem, "_agentManager", agentManager);
+            SetRef(feedbackSystem, "_guestManager", guestManager);
 
             SetRef(buildTool, "_simulationHost", simHost);
             SetRef(buildTool, "_worldView", worldView);

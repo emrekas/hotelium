@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Pools and updates <see cref="AgentProxyView"/> capsules from <see cref="IGameApplicationService.GetAgentsView"/>.
+    /// Pools and updates <see cref="AgentProxyView"/> instances from <see cref="IGameApplicationService.GetAgentsView"/>.
     /// </summary>
     public sealed class AgentProxyManager : MonoBehaviour
     {
@@ -57,6 +57,33 @@ namespace Hotelium.Presentation.World
             {
                 kvp.Value.TickVisual(dt, tileSize);
             }
+        }
+
+        public bool TryGetAgentPosition(EmployeeId id, out Vector3 position)
+        {
+            if (_activeAgents.TryGetValue(id, out AgentProxyView view) && view != null)
+            {
+                position = view.transform.position;
+                return true;
+            }
+
+            position = Vector3.zero;
+            return false;
+        }
+
+        public bool TryGetAnyAgentPositionByRole(EmployeeRole role, out Vector3 position)
+        {
+            foreach (KeyValuePair<EmployeeId, AgentProxyView> kvp in _activeAgents)
+            {
+                if (kvp.Value != null && kvp.Value.CurrentData != null && kvp.Value.CurrentData.Role == role)
+                {
+                    position = kvp.Value.transform.position;
+                    return true;
+                }
+            }
+
+            position = Vector3.zero;
+            return false;
         }
 
         public void SyncAgents()

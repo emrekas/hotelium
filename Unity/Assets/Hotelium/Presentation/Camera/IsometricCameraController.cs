@@ -34,6 +34,8 @@ namespace Hotelium.Presentation.Camera
         private bool _isDragging;
         private Vector3 _dragOriginWorld;
         private bool _hasFramedInitialGrid;
+        private bool _isFocusingTile;
+        private Vector3 _focusTargetWorld;
 
         public Vector3 FocusPoint { get { return _focusPoint; } }
         public float YawDegrees { get { return _yawDegrees; } }
@@ -43,6 +45,8 @@ namespace Hotelium.Presentation.Camera
         {
             _camera = GetComponent<UnityEngine.Camera>();
             _camera.orthographic = _useOrthographic;
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = new Color(0.529f, 0.808f, 0.922f, 1f); // #87CEEB sky
             ApplyCameraTransform();
         }
 
@@ -60,8 +64,29 @@ namespace Hotelium.Presentation.Camera
             HandleMouseDragPan(pointerOverUi);
             HandleZoom(pointerOverUi);
 
+            if (_isFocusingTile && !_isDragging)
+            {
+                _focusPoint = Vector3.Lerp(_focusPoint, _focusTargetWorld, Mathf.Clamp01(Time.unscaledDeltaTime * 8f));
+                if ((_focusPoint - _focusTargetWorld).sqrMagnitude < 0.0025f)
+                {
+                    _focusPoint = _focusTargetWorld;
+                    _isFocusingTile = false;
+                }
+            }
+
             ClampFocus();
             ApplyCameraTransform();
+        }
+
+        /// <summary>
+        /// Smoothly pans the camera focus point to the center of the given grid tile.
+        /// </summary>
+        public void FocusTile(int tileX, int tileY, float tileSize = 1f)
+        {
+            _focusTargetWorld = new Vector3((tileX + 0.5f) * tileSize, 0f, (tileY + 0.5f) * tileSize);
+            _focusTargetWorld.x = Mathf.Clamp(_focusTargetWorld.x, _minBounds.x, _maxBounds.x);
+            _focusTargetWorld.z = Mathf.Clamp(_focusTargetWorld.z, _minBounds.y, _maxBounds.y);
+            _isFocusingTile = true;
         }
 
         public void SetBounds(int gridWidth, int gridHeight, float tileSize)
@@ -127,6 +152,7 @@ namespace Hotelium.Presentation.Camera
             Vector3 move = (right * h + forward * v).normalized;
             float speedScale = Mathf.Lerp(0.65f, 1.65f, Mathf.InverseLerp(_minDistance, _maxDistance, _distance));
             _focusPoint += move * (_keyboardPanSpeed * speedScale * Time.unscaledDeltaTime);
+            _isFocusingTile = false;
         }
 
         private void HandleRotation()
@@ -166,6 +192,7 @@ namespace Hotelium.Presentation.Camera
                 Vector3 delta = (_dragOriginWorld - currentHit) * _dragPanScale;
                 _focusPoint.x += delta.x;
                 _focusPoint.z += delta.z;
+                _isFocusingTile = false;
             }
         }
 

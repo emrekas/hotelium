@@ -4,17 +4,25 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Low-poly doorway marker positioned cleanly on the shared edge between a room tile and its adjacent tile.
-    /// Tinted green when connected to Reception, red when disconnected/unreachable.
+    /// Low-poly doorway with wooden frame, lintel, threshold status strip, and a thin hinged door leaf
+    /// that swings slightly open when connected/active for clear architectural readability.
     /// </summary>
     public sealed class DoorView : MonoBehaviour
     {
         private Renderer _statusPanelRenderer;
         private Renderer _frameLeftRenderer;
         private Renderer _frameRightRenderer;
+        private Renderer _lintelRenderer;
+        private Transform _hingePivot;
+        private Renderer _leafRenderer;
         private Transform _geometryRoot;
 
         public void Configure(DoorDto door, float tileSize, bool isConnected)
+        {
+            Configure(door, tileSize, isConnected, isConnected);
+        }
+
+        public void Configure(DoorDto door, float tileSize, bool isConnected, bool swingOpen)
         {
             EnsureGeometry();
 
@@ -31,6 +39,11 @@ namespace Hotelium.Presentation.World
             _statusPanelRenderer.sharedMaterial = RoomPalette.GetOpaque(tint);
             _frameLeftRenderer.sharedMaterial = RoomPalette.GetOpaque(RoomPalette.DoorFrameColor);
             _frameRightRenderer.sharedMaterial = RoomPalette.GetOpaque(RoomPalette.DoorFrameColor);
+            _lintelRenderer.sharedMaterial = RoomPalette.GetOpaque(RoomPalette.DoorFrameColor);
+            _leafRenderer.sharedMaterial = RoomPalette.GetOpaque(RoomPalette.DoorLeafColor);
+
+            float openAngle = swingOpen ? -34f : 0f;
+            _hingePivot.localRotation = Quaternion.Euler(0f, openAngle, 0f);
         }
 
         private void EnsureGeometry()
@@ -47,27 +60,57 @@ namespace Hotelium.Presentation.World
             var threshold = GameObject.CreatePrimitive(PrimitiveType.Cube);
             threshold.name = "DoorThreshold";
             threshold.transform.SetParent(_geometryRoot, false);
-            threshold.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            threshold.transform.localScale = new Vector3(0.68f, 0.06f, 0.22f);
+            threshold.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+            threshold.transform.localScale = new Vector3(0.70f, 0.05f, 0.22f);
             _statusPanelRenderer = threshold.GetComponent<Renderer>();
             Destroy(threshold.GetComponent<Collider>());
 
-            // Low-poly side jambs framing the carved doorway.
+            // Side jambs framing the carved doorway.
             var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
             left.name = "DoorJamb_L";
             left.transform.SetParent(_geometryRoot, false);
-            left.transform.localPosition = new Vector3(-0.34f, 0.34f, 0f);
-            left.transform.localScale = new Vector3(0.08f, 0.68f, 0.16f);
+            left.transform.localPosition = new Vector3(-0.34f, 0.36f, 0f);
+            left.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
             _frameLeftRenderer = left.GetComponent<Renderer>();
             Destroy(left.GetComponent<Collider>());
 
             var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
             right.name = "DoorJamb_R";
             right.transform.SetParent(_geometryRoot, false);
-            right.transform.localPosition = new Vector3(0.34f, 0.34f, 0f);
-            right.transform.localScale = new Vector3(0.08f, 0.68f, 0.16f);
+            right.transform.localPosition = new Vector3(0.34f, 0.36f, 0f);
+            right.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
             _frameRightRenderer = right.GetComponent<Renderer>();
             Destroy(right.GetComponent<Collider>());
+
+            // Top lintel header bar.
+            var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lintel.name = "DoorLintel";
+            lintel.transform.SetParent(_geometryRoot, false);
+            lintel.transform.localPosition = new Vector3(0f, 0.70f, 0f);
+            lintel.transform.localScale = new Vector3(0.76f, 0.08f, 0.17f);
+            _lintelRenderer = lintel.GetComponent<Renderer>();
+            Destroy(lintel.GetComponent<Collider>());
+
+            // Hinged door leaf + tiny brass knob.
+            _hingePivot = new GameObject("DoorHinge").transform;
+            _hingePivot.SetParent(_geometryRoot, false);
+            _hingePivot.localPosition = new Vector3(-0.29f, 0f, 0f);
+
+            var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            leaf.name = "DoorLeaf";
+            leaf.transform.SetParent(_hingePivot, false);
+            leaf.transform.localPosition = new Vector3(0.29f, 0.35f, 0f);
+            leaf.transform.localScale = new Vector3(0.56f, 0.62f, 0.05f);
+            _leafRenderer = leaf.GetComponent<Renderer>();
+            Destroy(leaf.GetComponent<Collider>());
+
+            var knob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            knob.name = "DoorKnob";
+            knob.transform.SetParent(_hingePivot, false);
+            knob.transform.localPosition = new Vector3(0.49f, 0.32f, -0.045f);
+            knob.transform.localScale = new Vector3(0.055f, 0.055f, 0.055f);
+            knob.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
+            Destroy(knob.GetComponent<Collider>());
         }
     }
 }

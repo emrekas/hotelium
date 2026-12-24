@@ -14,7 +14,7 @@ namespace Hotelium.Presentation.World
     /// <summary>
     /// Synchronizes immutable <see cref="FloorGridReadModel"/>, unit views, and selected room details
     /// into pooled <see cref="RoomBlockView"/> and <see cref="DoorView"/> instances.
-    /// Performs zero domain mutation.
+    /// Triggers build pop-in bounce and dust bursts on newly placed rooms.
     /// </summary>
     public sealed class HotelWorldView : MonoBehaviour
     {
@@ -23,6 +23,8 @@ namespace Hotelium.Presentation.World
         [SerializeField] private OverlayController _overlayController;
         [SerializeField] private BuildToolController _buildToolController;
         [SerializeField] private IsometricCameraController _cameraController;
+        [SerializeField] private DayNightController _dayNightController;
+        [SerializeField] private WorldFeedbackSystem _feedbackSystem;
         [SerializeField] private float _tileSize = 1f;
 
         private readonly Dictionary<PlacedRoomId, RoomBlockView> _activeRooms = new Dictionary<PlacedRoomId, RoomBlockView>();
@@ -37,6 +39,7 @@ namespace Hotelium.Presentation.World
         private PlacedRoomId? _selectedRoomId;
         private int _lastGridWidth = -1;
         private int _lastGridHeight = -1;
+        private bool _hasInitialSynced;
 
         public float TileSize { get { return _tileSize; } }
         public FloorGridReadModel CurrentGrid { get; private set; }
@@ -51,6 +54,8 @@ namespace Hotelium.Presentation.World
             if (_overlayController == null) _overlayController = FindAnyObjectByType<OverlayController>();
             if (_buildToolController == null) _buildToolController = FindAnyObjectByType<BuildToolController>();
             if (_cameraController == null) _cameraController = FindAnyObjectByType<IsometricCameraController>();
+            if (_dayNightController == null) _dayNightController = FindAnyObjectByType<DayNightController>();
+            if (_feedbackSystem == null) _feedbackSystem = FindAnyObjectByType<WorldFeedbackSystem>();
 
             _roomsRoot = new GameObject("Rooms").transform;
             _roomsRoot.SetParent(transform, false);
@@ -125,6 +130,35 @@ namespace Hotelium.Presentation.World
             return null;
         }
 
+        public bool TryGetRoomCenter(PlacedRoomId roomId, out Vector3 worldCenter)
+        {
+            if (_activeRooms.TryGetValue(roomId, out RoomBlockView view) && view != null && view.CurrentData != null)
+            {
+                PlacedRoomDto d = view.CurrentData;
+                worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, 0f, (d.Y + d.Height * 0.5f) * _tileSize);
+                return true;
+            }
+
+            worldCenter = Vector3.zero;
+            return false;
+        }
+
+        public bool TryGetUnitRoomCenter(UnitId unitId, out Vector3 worldCenter)
+        {
+            foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
+            {
+                PlacedRoomDto d = kvp.Value != null ? kvp.Value.CurrentData : null;
+                if (d != null && d.LinkedUnitId.HasValue && d.LinkedUnitId.Value == unitId)
+                {
+                    worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, 0f, (d.Y + d.Height * 0.5f) * _tileSize);
+                    return true;
+                }
+            }
+
+            worldCenter = Vector3.zero;
+            return false;
+        }
+
         public Vector3 GridToWorldCorner(int x, int y)
         {
             return new Vector3(x * _tileSize, 0f, y * _tileSize);
@@ -158,7 +192,6 @@ namespace Hotelium.Presentation.World
 
             CurrentGrid = grid;
 
-            // Sync unit read models cache.
             _unitLookup.Clear();
             IReadOnlyList<UnitViewDto> units = game.GetUnitsView();
             if (units != null)
@@ -169,7 +202,6 @@ namespace Hotelium.Presentation.World
                 }
             }
 
-            // Refresh selected room detail read model.
             if (_selectedRoomId.HasValue)
             {
                 SelectedRoomDetails = game.GetRoomDetails(_selectedRoomId.Value);
@@ -183,13 +215,11 @@ namespace Hotelium.Presentation.World
                 SelectedRoomDetails = null;
             }
 
-            // Render courtyard floor grid & entrance marker.
             if (_gridRenderer != null)
             {
                 _gridRenderer.RenderGrid(grid.Width, grid.Height, grid.EntranceX, grid.EntranceY, _tileSize);
             }
 
-            // Keep camera bounds synced on startup and grid expansion.
             if (_cameraController != null && (grid.Width != _lastGridWidth || grid.Height != _lastGridHeight))
             {
                 _cameraController.FrameGrid(grid.Width, grid.Height, _tileSize, onlyIfFirstTime: true);
@@ -198,6 +228,7 @@ namespace Hotelium.Presentation.World
             }
 
             SyncRoomsAndDoors(grid);
+            _hasInitialSynced = true;
 
             Action<FloorGridReadModel> handler = OnGridSynced;
             if (handler != null)
@@ -212,7 +243,6 @@ namespace Hotelium.Presentation.World
             var seenIds = new HashSet<PlacedRoomId>();
             _tileLookup.Clear();
 
-            // Return all active doors to pool before re-binding clean edge markers.
             for (int i = 0; i < _activeDoors.Count; i++)
             {
                 DoorView dv = _activeDoors[i];
@@ -235,10 +265,13 @@ namespace Hotelium.Presentation.World
                     }
                 }
 
+                bool isNew = false;
                 if (!_activeRooms.TryGetValue(dto.Id, out RoomBlockView view))
                 {
                     view = RentRoomView();
+                    view.SetDayNightController(_dayNightController);
                     _activeRooms[dto.Id] = view;
+                    isNew = true;
                 }
 
                 bool selected = _selectedRoomId.HasValue && _selectedRoomId.Value == dto.Id;
@@ -248,18 +281,28 @@ namespace Hotelium.Presentation.World
 
                 view.Bind(dto, _tileSize, selected, overlayColor);
 
+                if (isNew && _hasInitialSynced)
+                {
+                    view.PlayBuildBounce();
+                    if (_feedbackSystem != null)
+                    {
+                        Vector3 center = new Vector3((dto.X + dto.Width * 0.5f) * _tileSize, 0.2f, (dto.Y + dto.Height * 0.5f) * _tileSize);
+                        _feedbackSystem.SpawnDustBurst(center);
+                    }
+                }
+
                 if (dto.Doors != null)
                 {
                     for (int d = 0; d < dto.Doors.Count; d++)
                     {
                         DoorView doorView = RentDoorView();
-                        doorView.Configure(dto.Doors[d], _tileSize, dto.IsConnectedToReception);
+                        bool swingOpen = dto.IsConnectedToReception && (dto.Category == RoomCategory.Reception || dto.IsOccupied);
+                        doorView.Configure(dto.Doors[d], _tileSize, dto.IsConnectedToReception, swingOpen);
                         _activeDoors.Add(doorView);
                     }
                 }
             }
 
-            // Recycle rooms that were demolished or replaced on load.
             var toRemove = new List<PlacedRoomId>();
             foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
             {

@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
+using Hotelium.Application.Queries;
 using Hotelium.Domain.Common;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Hotelium.Presentation.UI
 {
@@ -53,6 +57,12 @@ namespace Hotelium.Presentation.UI
         public static readonly Color Info = new Color(0.22f, 0.74f, 0.97f, 1.0f);
         public static readonly Color InfoBg = new Color(0.05f, 0.18f, 0.28f, 0.96f);
 
+        public static readonly Color Purple = new Color(0.68f, 0.42f, 0.98f, 1.0f);
+        public static readonly Color PurpleBg = new Color(0.16f, 0.08f, 0.28f, 0.96f);
+        public static readonly Color Gold = new Color(0.98f, 0.80f, 0.16f, 1.0f);
+        public static readonly Color GapRed = new Color(0.55f, 0.14f, 0.16f, 0.92f);
+        public static readonly Color StaffedGreen = new Color(0.12f, 0.68f, 0.34f, 0.96f);
+
         // Typography colors
         public static readonly Color TextPrimary = new Color(0.95f, 0.96f, 0.98f, 1.0f);
         public static readonly Color TextSecondary = new Color(0.80f, 0.84f, 0.88f, 1.0f);
@@ -77,7 +87,11 @@ namespace Hotelium.Presentation.UI
         public const float BottomBarHeight = 70f;
         public const float BottomTotalHeight = BottomHintHeight + BottomBarHeight;
         public const float DrawerWidth = 560f;
-        public const float InspectorWidth = 310f;
+        public const float InspectorWidth = 342f;
+        public const float LiveSidebarWidth = 276f;
+        public const float EventTickerWidth = 352f;
+        public const float EventTickerExpandedHeight = 132f;
+        public const float EventTickerCollapsedHeight = 26f;
 
         public static Font GetFont()
         {
@@ -258,7 +272,227 @@ namespace Hotelium.Presentation.UI
 
         public static string FormatStars(float starRating)
         {
-            return "\u2605 " + starRating.ToString("0.0");
+            return starRating.ToString("0.0") + " / 5";
+        }
+
+        public static string FormatRoleShort(EmployeeRole role)
+        {
+            switch (role)
+            {
+                case EmployeeRole.Receptionist: return "REC";
+                case EmployeeRole.Housekeeper: return "HK";
+                case EmployeeRole.MaintenanceTechnician: return "MNT";
+                case EmployeeRole.HotelManager: return "MGR";
+                case EmployeeRole.RestaurantStaff: return "RST";
+                case EmployeeRole.Security: return "SEC";
+                case EmployeeRole.Accountant: return "ACC";
+                default: return "STF";
+            }
+        }
+
+        public static Color GetRoleColor(EmployeeRole role)
+        {
+            switch (role)
+            {
+                case EmployeeRole.Receptionist: return Info;
+                case EmployeeRole.Housekeeper: return Success;
+                case EmployeeRole.MaintenanceTechnician: return Warning;
+                case EmployeeRole.HotelManager: return Purple;
+                default: return TextSecondary;
+            }
+        }
+
+        public static Color GetRoleBgColor(EmployeeRole role)
+        {
+            switch (role)
+            {
+                case EmployeeRole.Receptionist: return InfoBg;
+                case EmployeeRole.Housekeeper: return SuccessBg;
+                case EmployeeRole.MaintenanceTechnician: return WarningBg;
+                case EmployeeRole.HotelManager: return PurpleBg;
+                default: return BgInput;
+            }
+        }
+
+        public static string FormatGuestState(GuestVisualState state)
+        {
+            switch (state)
+            {
+                case GuestVisualState.TaxiArriving: return "Arriving";
+                case GuestVisualState.WalkingToReception: return "To Reception";
+                case GuestVisualState.QueuingAtReception: return "Queuing";
+                case GuestVisualState.CheckingIn: return "Checking In";
+                case GuestVisualState.WalkingToRoom: return "To Room";
+                case GuestVisualState.InRoomResting: return "In Room";
+                case GuestVisualState.InRoomActive: return "In Room";
+                case GuestVisualState.WalkingToCheckOut: return "To Checkout";
+                case GuestVisualState.CheckingOut: return "Checking Out";
+                case GuestVisualState.LeavingToTaxi: return "Leaving";
+                case GuestVisualState.Departed: return "Departed";
+                default: return state.ToString();
+            }
+        }
+
+        public static string FormatTaskType(OperationalTaskType type)
+        {
+            switch (type)
+            {
+                case OperationalTaskType.CheckIn: return "Check-In";
+                case OperationalTaskType.CheckOut: return "Check-Out";
+                case OperationalTaskType.Cleaning: return "Cleaning";
+                case OperationalTaskType.MinorRepair: return "Repair";
+                case OperationalTaskType.OutOfOrderRepair: return "OOO Repair";
+                case OperationalTaskType.Rest: return "Break";
+                case OperationalTaskType.Inspection: return "Inspect";
+                default: return type.ToString();
+            }
+        }
+
+        public static string FormatFurnitureBonusSummary(FurnitureItemDto item)
+        {
+            if (item == null) return string.Empty;
+            var sb = new StringBuilder();
+            AppendBonus(sb, item.CheckInSpeedBonusPct, "% CI");
+            AppendBonus(sb, item.CleanSpeedBonusPct, "% Clean");
+            AppendBonus(sb, item.RepairSpeedBonusPct, "% Rep");
+            AppendBonus(sb, item.ComfortBonus, " Comf");
+            AppendBonus(sb, item.PrestigeBonus, " Prest");
+            AppendBonus(sb, item.RateBonusPct, "% Rate");
+            AppendBonus(sb, item.MoraleRecoveryBonusPct, "% Mor");
+            AppendBonus(sb, item.FatigueRecoveryBonusPct, "% Rest");
+            return sb.Length > 0 ? sb.ToString() : "Decor";
+        }
+
+        private static void AppendBonus(StringBuilder sb, float value, string suffix)
+        {
+            if (Mathf.Abs(value) < 0.01f) return;
+            if (sb.Length > 0) sb.Append("  ");
+            sb.Append(value > 0f ? "+" : string.Empty).Append(value.ToString("0")).Append(suffix);
+        }
+
+        /// <summary>
+        /// Builds a tofu-safe 5-block star meter using crisp colored UI quads instead of rare Unicode glyphs.
+        /// </summary>
+        public static RectTransform CreateStarRatingMeter(string name, Transform parent, int filledStars, int maxStars = 5, float pipSize = 11f, float spacing = 3f)
+        {
+            RectTransform row = UiFactory.CreateRow(name, parent, spacing, TextAnchor.MiddleLeft);
+            for (int i = 0; i < maxStars; i++)
+            {
+                RectTransform pip = UiFactory.CreateRect("Star_" + i, row);
+                UiFactory.AddImage(pip.gameObject, i < filledStars ? Gold : BgTrack, false);
+                UiFactory.SetLayout(pip.gameObject, minWidth: pipSize, minHeight: pipSize, prefWidth: pipSize, prefHeight: pipSize);
+            }
+
+            return row;
+        }
+
+        public static void UpdateStarRatingMeter(RectTransform meter, int filledStars)
+        {
+            if (meter == null) return;
+            for (int i = 0; i < meter.childCount; i++)
+            {
+                Image img = meter.GetChild(i).GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = i < filledStars ? Gold : BgTrack;
+                }
+            }
+        }
+
+        public static ShiftCoverageView BuildShiftCoverageStrip(string name, Transform parent, float labelWidth = 34f, float rowHeight = 10f)
+        {
+            RectTransform root = UiFactory.CreateColumn(name, parent, 3f);
+
+            // Hour tick header (00, 06, 12, 18, 24)
+            RectTransform axisRow = UiFactory.CreateRow("Axis", root, 0f);
+            RectTransform axisPad = UiFactory.CreateRect("Pad", axisRow);
+            UiFactory.SetLayout(axisPad.gameObject, minWidth: labelWidth, prefWidth: labelWidth, prefHeight: 11f);
+            string[] ticks = { "00", "06", "12", "18", "24" };
+            for (int i = 0; i < ticks.Length; i++)
+            {
+                TextAnchor align = i == 0 ? TextAnchor.MiddleLeft : (i == ticks.Length - 1 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
+                Text tick = UiFactory.CreateLabel("T_" + ticks[i], axisRow, ticks[i], 9, TextMuted, align);
+                UiFactory.SetLayout(tick.gameObject, flexWidth: 1f, prefHeight: 11f);
+            }
+
+            var view = new ShiftCoverageView();
+            view.Root = root;
+            view.RecCells = CreateCoverageRow(root, "REC", Info, labelWidth, rowHeight);
+            view.HkCells = CreateCoverageRow(root, "HK", Success, labelWidth, rowHeight);
+            view.MaintCells = CreateCoverageRow(root, "MNT", Warning, labelWidth, rowHeight);
+            return view;
+        }
+
+        private static Image[] CreateCoverageRow(Transform parent, string label, Color labelColor, float labelWidth, float rowHeight)
+        {
+            RectTransform row = UiFactory.CreateRow("Cov_" + label, parent, 1f, TextAnchor.MiddleLeft);
+            Text lbl = UiFactory.CreateLabel("Lbl", row, label, 9, labelColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(lbl.gameObject, minWidth: labelWidth, prefWidth: labelWidth, prefHeight: rowHeight);
+
+            var cells = new Image[24];
+            for (int h = 0; h < 24; h++)
+            {
+                RectTransform cell = UiFactory.CreateRect("H" + h, row);
+                Image img = UiFactory.AddImage(cell.gameObject, GapRed, false);
+                UiFactory.SetLayout(cell.gameObject, minWidth: 2f, prefHeight: rowHeight, flexWidth: 1f);
+                cells[h] = img;
+            }
+
+            return cells;
+        }
+
+        public static bool IsAgentOnShiftAtMinute(AgentProxyDto agent, int minuteOfDay)
+        {
+            if (agent == null || agent.State == EmployeeState.Resigned) return false;
+            if (agent.ShiftDurationMinutes >= 1440) return true;
+            if (agent.ShiftDurationMinutes <= 0) return false;
+            int offset = ((minuteOfDay - agent.ShiftStartMinuteOfDay) % 1440 + 1440) % 1440;
+            return offset < agent.ShiftDurationMinutes;
+        }
+    }
+
+    public sealed class ShiftCoverageView
+    {
+        public RectTransform Root;
+        public Image[] RecCells;
+        public Image[] HkCells;
+        public Image[] MaintCells;
+
+        public void Update(IReadOnlyList<AgentProxyDto> agents, int currentMinuteOfDay = -1)
+        {
+            int currentHour = currentMinuteOfDay >= 0 ? (((currentMinuteOfDay % 1440) + 1440) % 1440) / 60 : -1;
+            UpdateRow(RecCells, agents, EmployeeRole.Receptionist, currentHour);
+            UpdateRow(HkCells, agents, EmployeeRole.Housekeeper, currentHour);
+            UpdateRow(MaintCells, agents, EmployeeRole.MaintenanceTechnician, currentHour);
+        }
+
+        private static void UpdateRow(Image[] cells, IReadOnlyList<AgentProxyDto> agents, EmployeeRole role, int currentHour)
+        {
+            if (cells == null) return;
+            for (int h = 0; h < 24; h++)
+            {
+                int sampleMinute = h * 60 + 30;
+                bool covered = false;
+                if (agents != null)
+                {
+                    for (int i = 0; i < agents.Count; i++)
+                    {
+                        if (agents[i].Role == role && UiTheme.IsAgentOnShiftAtMinute(agents[i], sampleMinute))
+                        {
+                            covered = true;
+                            break;
+                        }
+                    }
+                }
+
+                Color c = covered ? UiTheme.StaffedGreen : UiTheme.GapRed;
+                if (h == currentHour)
+                {
+                    c = covered ? Color.Lerp(c, Color.white, 0.35f) : Color.Lerp(c, UiTheme.Warning, 0.45f);
+                }
+
+                cells[h].color = c;
+            }
         }
     }
 }

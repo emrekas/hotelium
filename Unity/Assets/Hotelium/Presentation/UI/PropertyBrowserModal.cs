@@ -90,7 +90,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(modeLbl.gameObject, minWidth: 130f, prefWidth: 136f, prefHeight: 26f);
 
             _btnStartEmpty = UiFactory.CreateButton("ModeEmpty", modeCard, "Empty Grid + Starter Stub", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetStartMode(PropertyStartMode.EmptyGridWithStarterStub), 11, 210f, 26f);
-            _btnStartAuto = UiFactory.CreateButton("ModeAuto", modeCard, "Auto-Place Imported Rooms", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetStartMode(PropertyStartMode.AutoPlaceImportedRooms), 11, 210f, 26f, UiTheme.BorderAccent);
+            _btnStartAuto = UiFactory.CreateButton("ModeAuto", modeCard, "Auto-Place + Starter Team", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetStartMode(PropertyStartMode.AutoPlaceImportedRooms), 11, 226f, 26f, UiTheme.BorderAccent);
 
             // Source tabs
             RectTransform tabRow = UiFactory.CreateRow("Tabs", col, 6f);

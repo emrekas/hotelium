@@ -70,9 +70,14 @@ namespace Hotelium.Presentation.Bootstrap
             root.AddComponent<GameBootstrap>();
             root.AddComponent<SimulationHost>();
             root.AddComponent<OverlayController>();
+            root.AddComponent<DayNightController>();
             root.AddComponent<GridRenderer>();
             root.AddComponent<HotelWorldView>();
+            root.AddComponent<ExteriorEnvironmentBuilder>();
             root.AddComponent<AgentProxyManager>();
+            root.AddComponent<GuestProxyManager>();
+            root.AddComponent<TaxiShuttleView>();
+            root.AddComponent<WorldFeedbackSystem>();
             root.AddComponent<BuildToolController>();
             root.AddComponent<HoteliumUiRoot>();
 
@@ -94,7 +99,25 @@ namespace Hotelium.Presentation.Bootstrap
                 DontDestroyOnLoad(gameObject);
             }
 
+            EnsureWaveBComponents();
             InitializeServices();
+        }
+
+        private void EnsureWaveBComponents()
+        {
+            // Guarantees Wave B presentation components exist even when loading an older Main.unity.
+            if (FindAnyObjectByType<DayNightController>() == null) gameObject.AddComponent<DayNightController>();
+            if (FindAnyObjectByType<ExteriorEnvironmentBuilder>() == null) gameObject.AddComponent<ExteriorEnvironmentBuilder>();
+            if (FindAnyObjectByType<GuestProxyManager>() == null) gameObject.AddComponent<GuestProxyManager>();
+            if (FindAnyObjectByType<TaxiShuttleView>() == null) gameObject.AddComponent<TaxiShuttleView>();
+            if (FindAnyObjectByType<WorldFeedbackSystem>() == null) gameObject.AddComponent<WorldFeedbackSystem>();
+
+            UnityEngine.Camera mainCam = UnityEngine.Camera.main;
+            if (mainCam != null)
+            {
+                mainCam.clearFlags = CameraClearFlags.SolidColor;
+                mainCam.backgroundColor = RoomPalette.SkyDayColor;
+            }
         }
 
         private void Start()
@@ -305,7 +328,7 @@ namespace Hotelium.Presentation.Bootstrap
                 camGo.tag = "MainCamera";
                 mainCam = camGo.AddComponent<UnityEngine.Camera>();
                 mainCam.clearFlags = CameraClearFlags.SolidColor;
-                mainCam.backgroundColor = new Color(0.16f, 0.21f, 0.27f, 1f);
+                mainCam.backgroundColor = RoomPalette.SkyDayColor;
                 mainCam.nearClipPlane = 0.2f;
                 mainCam.farClipPlane = 200f;
                 mainCam.fieldOfView = 38f;
@@ -321,13 +344,13 @@ namespace Hotelium.Presentation.Bootstrap
                 var lightGo = new GameObject("Directional Light");
                 var light = lightGo.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = new Color(1.0f, 0.96f, 0.89f, 1f);
+                light.color = RoomPalette.SunDayColor;
                 light.intensity = 1.15f;
                 light.shadows = LightShadows.Soft;
                 lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
             }
 
-            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.58f, 1f);
+            RenderSettings.ambientLight = RoomPalette.AmbientDayColor;
         }
 
         private static void EnsureEventSystem()

@@ -28,7 +28,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.Stretch(col);
 
             RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(12, 12, 8, 8), 8f, horizontal: true);
-            _ratingLabel = UiFactory.CreateLabel("Rating", summaryCard, "\u2605 3.0", 20, UiTheme.Warning, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _ratingLabel = UiFactory.CreateLabel("Rating", summaryCard, "3.0 / 5", 20, UiTheme.Warning, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_ratingLabel.gameObject, minWidth: 90f, prefWidth: 96f, prefHeight: 28f);
             _metaLabel = UiFactory.CreateLabel("Meta", summaryCard, "Reputation: 50 / 100  \u00B7  0 reviews", UiTheme.FontSmall, UiTheme.TextSecondary);
             UiFactory.SetLayout(_metaLabel.gameObject, flexWidth: 1f, prefHeight: 24f);

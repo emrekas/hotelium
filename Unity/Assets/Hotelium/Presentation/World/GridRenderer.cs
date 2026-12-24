@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Procedural low-poly floor grid plane with alternating checkerboard tiles,
-    /// crisp border frame, and hotel entrance marker.
+    /// Procedural low-poly floor grid plane with alternating warm courtyard tiles,
+    /// subtle border trim, and hotel entrance threshold marker harmonized with the exterior environment.
     /// </summary>
     public sealed class GridRenderer : MonoBehaviour
     {
@@ -75,21 +75,21 @@ namespace Hotelium.Presentation.World
                 Destroy(collider);
             }
 
-            // Solid foundation plinth beneath the courtyard floor for clean diorama look.
+            // Low architectural foundation slab grounding the building into the lawn.
             var plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
             plinth.name = "FoundationPlinth";
             plinth.transform.SetParent(_gridRoot.transform, false);
-            plinth.transform.localPosition = new Vector3(worldW * 0.5f, -0.25f, worldH * 0.5f);
-            plinth.transform.localScale = new Vector3(worldW + 0.5f, 0.48f, worldH + 0.5f);
+            plinth.transform.localPosition = new Vector3(worldW * 0.5f, -0.055f, worldH * 0.5f);
+            plinth.transform.localScale = new Vector3(worldW + 0.36f, 0.095f, worldH + 0.36f);
             plinth.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
             Destroy(plinth.GetComponent<Collider>());
         }
 
         private void BuildBorderFrame(float worldW, float worldH, float tileSize)
         {
-            float thickness = Mathf.Max(0.14f, tileSize * 0.14f);
-            float height = 0.18f;
-            float y = 0.04f;
+            float thickness = Mathf.Max(0.12f, tileSize * 0.12f);
+            float height = 0.10f;
+            float y = 0.025f;
             Material mat = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
 
             CreateBar("Border_South", new Vector3(worldW * 0.5f, y, -thickness * 0.5f), new Vector3(worldW + thickness * 2f, height, thickness), mat);
@@ -105,61 +105,37 @@ namespace Hotelium.Presentation.World
 
             Vector3 tileCenter = new Vector3((ex + 0.5f) * tileSize, 0.025f, (ey + 0.5f) * tileSize);
 
-            // Pad placed slightly outside the grid edge when Entrance is on a boundary.
             Vector3 outward = Vector3.back;
             if (ey == 0) outward = Vector3.back;
             else if (ey == height - 1) outward = Vector3.forward;
             else if (ex == 0) outward = Vector3.left;
             else if (ex == width - 1) outward = Vector3.right;
 
-            Vector3 welcomePadPos = tileCenter + outward * (tileSize * 0.85f);
-            var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            pad.name = "EntrancePad";
-            pad.transform.SetParent(markerRoot.transform, false);
-            pad.transform.localPosition = new Vector3(welcomePadPos.x, 0.02f, welcomePadPos.z);
-            pad.transform.localScale = new Vector3(tileSize * 1.1f, 0.05f, tileSize * 0.65f);
-            pad.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.EntranceColor);
-            Destroy(pad.GetComponent<Collider>());
-
-            // Welcome mat directly on entrance tile edge.
+            // Crisp golden-bordered welcome mat right on entrance threshold
             var tileStrip = GameObject.CreatePrimitive(PrimitiveType.Cube);
             tileStrip.name = "EntranceThreshold";
             tileStrip.transform.SetParent(markerRoot.transform, false);
             tileStrip.transform.localPosition = tileCenter + outward * (tileSize * 0.42f);
             tileStrip.transform.localScale = outward.z != 0f
-                ? new Vector3(tileSize * 0.8f, 0.06f, tileSize * 0.2f)
-                : new Vector3(tileSize * 0.2f, 0.06f, tileSize * 0.8f);
+                ? new Vector3(tileSize * 0.92f, 0.055f, tileSize * 0.24f)
+                : new Vector3(tileSize * 0.24f, 0.055f, tileSize * 0.92f);
             tileStrip.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.EntranceColor);
             Destroy(tileStrip.GetComponent<Collider>());
 
-            // Two low-poly canopy bollards framing the entrance.
-            Vector3 side = Vector3.Cross(Vector3.up, outward).normalized;
-            Material pillarMat = RoomPalette.GetOpaque(RoomPalette.WallTrimColor);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                Vector3 pos = welcomePadPos + side * (tileSize * 0.48f * i) + new Vector3(0f, 0.35f, 0f);
-                var pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pillar.name = i < 0 ? "EntrancePillar_L" : "EntrancePillar_R";
-                pillar.transform.SetParent(markerRoot.transform, false);
-                pillar.transform.localPosition = pos;
-                pillar.transform.localScale = new Vector3(0.12f, 0.7f, 0.12f);
-                pillar.GetComponent<Renderer>().sharedMaterial = pillarMat;
-                Destroy(pillar.GetComponent<Collider>());
-            }
-
-            // World-space "ENTRANCE" sign.
+            // Clean world-space "HOTEL" sign resting neatly above the walkway edge.
             var labelGo = new GameObject("EntranceLabel");
             labelGo.transform.SetParent(markerRoot.transform, false);
-            labelGo.transform.localPosition = welcomePadPos + outward * 0.45f + new Vector3(0f, 0.25f, 0f);
+            labelGo.transform.localPosition = tileCenter + outward * (tileSize * 1.98f) + new Vector3(0f, 0.05f, 0f);
             labelGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var textMesh = labelGo.AddComponent<TextMesh>();
             textMesh.text = "ENTRANCE";
             textMesh.font = RoomPalette.GetBuiltinFont();
             textMesh.fontSize = 36;
-            textMesh.characterSize = 0.07f;
+            textMesh.characterSize = 0.062f;
+            textMesh.fontStyle = FontStyle.Bold;
             textMesh.alignment = TextAlignment.Center;
             textMesh.anchor = TextAnchor.MiddleCenter;
-            textMesh.color = RoomPalette.EntranceColor;
+            textMesh.color = RoomPalette.Hex("#3A3532");
         }
 
         private void CreateBar(string name, Vector3 pos, Vector3 scale, Material mat)

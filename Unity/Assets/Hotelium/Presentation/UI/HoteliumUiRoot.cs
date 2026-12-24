@@ -36,9 +36,9 @@ namespace Hotelium.Presentation.UI
     }
 
     /// <summary>
-    /// Master runtime-built uGUI canvas controller for Hotelium (Big Ambitions dark-slate style).
+    /// Master runtime-built uGUI canvas controller for Hotelium (Mad Games Tycoon 2 / Big Ambitions style).
     /// Zero prefabs required; strictly reads DTOs from <see cref="IGameApplicationService"/> and
-    /// refreshes on <see cref="SimulationHost.OnStateDirty"/> in LateUpdate.
+    /// refreshes on <see cref="SimulationHost.OnStateDirty"/>.
     /// </summary>
     [DefaultExecutionOrder(20)]
     public sealed class HoteliumUiRoot : MonoBehaviour
@@ -54,7 +54,13 @@ namespace Hotelium.Presentation.UI
 
         private TopKpiBarView _topBar;
         private BottomBuildBarView _bottomBar;
+        private EventTickerView _eventTicker;
+        private EventBannerView _eventBanner;
+        private LiveSidebarView _liveSidebar;
+
         private RoomInspectorPanel _roomInspector;
+        private EmployeeInspectorPanel _employeeInspector;
+        private GuestInspectorPanel _guestInspector;
 
         private GameObject _drawerGo;
         private Text _drawerTitle;
@@ -78,6 +84,9 @@ namespace Hotelium.Presentation.UI
         private IGameApplicationService _boundGame;
         private SaveRecoveryInfoDto _autoOpenedRecoveryRef;
         private bool _uiBuilt;
+
+        private EmployeeId? _selectedEmployeeId;
+        private ReservationId? _selectedGuestId;
 
         private sealed class ToastEntry
         {
@@ -110,6 +119,8 @@ namespace Hotelium.Presentation.UI
             if (_buildTool != null)
             {
                 _buildTool.OnRoomSelected += HandleRoomSelected;
+                _buildTool.OnEmployeeSelected += HandleEmployeeSelected;
+                _buildTool.OnGuestSelected += HandleGuestSelected;
                 _buildTool.OnModeChanged += HandleBuildModeChanged;
                 _buildTool.OnCommandFeedback += HandleBuildCommandFeedback;
                 _buildTool.OnGhostUpdated += HandleGhostUpdated;
@@ -135,6 +146,8 @@ namespace Hotelium.Presentation.UI
             if (_buildTool != null)
             {
                 _buildTool.OnRoomSelected -= HandleRoomSelected;
+                _buildTool.OnEmployeeSelected -= HandleEmployeeSelected;
+                _buildTool.OnGuestSelected -= HandleGuestSelected;
                 _buildTool.OnModeChanged -= HandleBuildModeChanged;
                 _buildTool.OnCommandFeedback -= HandleBuildCommandFeedback;
                 _buildTool.OnGhostUpdated -= HandleGhostUpdated;
@@ -211,18 +224,39 @@ namespace Hotelium.Presentation.UI
             _bottomBar = gameObject.AddComponent<BottomBuildBarView>();
             _bottomBar.Initialize(this, _canvasRoot);
 
+            // Live Ticker (bottom-left above build dock)
+            _eventTicker = gameObject.AddComponent<EventTickerView>();
+            _eventTicker.Initialize(this, _canvasRoot);
+            _eventTicker.OnHeightChanged += _ => UpdateOverlayPositions();
+
+            // Live right-side sidebar rail
+            _liveSidebar = gameObject.AddComponent<LiveSidebarView>();
+            _liveSidebar.Initialize(this, _canvasRoot);
+            _liveSidebar.OnLayoutChanged += UpdateOverlayPositions;
+
+            // Contextual bottom-left inspectors (positioned directly above EventTicker)
             _roomInspector = gameObject.AddComponent<RoomInspectorPanel>();
             _roomInspector.Initialize(this, _canvasRoot);
 
+            _employeeInspector = gameObject.AddComponent<EmployeeInspectorPanel>();
+            _employeeInspector.Initialize(this, _canvasRoot);
+
+            _guestInspector = gameObject.AddComponent<GuestInspectorPanel>();
+            _guestInspector.Initialize(this, _canvasRoot);
+
+            // Management slide-in drawer (right side, hides LiveSidebar while open)
             BuildManagementDrawer(_canvasRoot);
 
-            // Toast stack anchored top-right below top bar (left of drawer if drawer open)
+            // Top-center Event / Milestone Banner
+            _eventBanner = gameObject.AddComponent<EventBannerView>();
+            _eventBanner.Initialize(_canvasRoot);
+
+            // Toast stack anchored top-right below top bar (left of LiveSidebar/Drawer)
             _toastContainer = UiFactory.CreateRect("ToastContainer", _canvasRoot);
             _toastContainer.anchorMin = new Vector2(1f, 1f);
             _toastContainer.anchorMax = new Vector2(1f, 1f);
             _toastContainer.pivot = new Vector2(1f, 1f);
             _toastContainer.sizeDelta = new Vector2(360f, 320f);
-            _toastContainer.anchoredPosition = new Vector2(-14f, -(UiTheme.TopBarTotalHeight + UiTheme.OverdraftBannerHeight + 10f));
             var toastVlg = _toastContainer.gameObject.AddComponent<VerticalLayoutGroup>();
             toastVlg.spacing = 6f;
             toastVlg.childAlignment = TextAnchor.UpperRight;
@@ -240,6 +274,8 @@ namespace Hotelium.Presentation.UI
 
             _gameOverModal = gameObject.AddComponent<GameOverModal>();
             _gameOverModal.Initialize(this, _canvasRoot);
+
+            UpdateOverlayPositions();
         }
 
         private void BuildManagementDrawer(RectTransform parent)
@@ -316,14 +352,15 @@ namespace Hotelium.Presentation.UI
 
             _activeTab = tab;
             _drawerGo.SetActive(true);
-            UpdateToastOffset();
+            if (_liveSidebar != null) _liveSidebar.SetSuppressedByDrawer(true);
+            UpdateOverlayPositions();
 
-            _financePanelPaneActive(ManagementTab.Finance);
-            _marketPanelPaneActive(ManagementTab.Market);
-            _loansPanelPaneActive(ManagementTab.Loans);
-            _staffPanelPaneActive(ManagementTab.Staff);
-            _reviewsPanelPaneActive(ManagementTab.Reviews);
-            _progressionPanelPaneActive(ManagementTab.Progression);
+            SetPaneActive(_financePanel, _activeTab == ManagementTab.Finance);
+            SetPaneActive(_marketPanel, _activeTab == ManagementTab.Market);
+            SetPaneActive(_loansPanel, _activeTab == ManagementTab.Loans);
+            SetPaneActive(_staffPanel, _activeTab == ManagementTab.Staff);
+            SetPaneActive(_reviewsPanel, _activeTab == ManagementTab.Reviews);
+            SetPaneActive(_progressionPanel, _activeTab == ManagementTab.Progression);
 
             switch (tab)
             {
@@ -364,8 +401,56 @@ namespace Hotelium.Presentation.UI
                 _drawerGo.SetActive(false);
             }
 
-            UpdateToastOffset();
+            if (_liveSidebar != null) _liveSidebar.SetSuppressedByDrawer(false);
+            UpdateOverlayPositions();
             _topBar.Refresh(Game, _activeTab, CurrentOverlayMode());
+        }
+
+        public void OpenEmployeeInspector(EmployeeId employeeId)
+        {
+            _selectedEmployeeId = employeeId;
+            _selectedGuestId = null;
+            if (_guestInspector != null) _guestInspector.Refresh(Game, null);
+            if (_roomInspector != null) _roomInspector.Refresh(Game, null);
+            if (_employeeInspector != null) _employeeInspector.Refresh(Game, employeeId);
+        }
+
+        public void OpenGuestInspector(ReservationId reservationId)
+        {
+            _selectedGuestId = reservationId;
+            _selectedEmployeeId = null;
+            if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
+            if (_roomInspector != null) _roomInspector.Refresh(Game, null);
+            if (_guestInspector != null) _guestInspector.Refresh(Game, reservationId);
+        }
+
+        public void ClearEmployeeSelection()
+        {
+            _selectedEmployeeId = null;
+            if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
+        }
+
+        public void ClearGuestSelection()
+        {
+            _selectedGuestId = null;
+            if (_guestInspector != null) _guestInspector.Refresh(Game, null);
+        }
+
+        public void CloseContextualInspectors()
+        {
+            _selectedEmployeeId = null;
+            _selectedGuestId = null;
+            if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
+            if (_guestInspector != null) _guestInspector.Refresh(Game, null);
+            if (_roomInspector != null) _roomInspector.Refresh(Game, null);
+        }
+
+        public void FocusTile(int tileX, int tileY)
+        {
+            if (_cameraController != null)
+            {
+                _cameraController.FocusTile(tileX, tileY, 1f);
+            }
         }
 
         public void OpenPropertyBrowser()
@@ -405,7 +490,29 @@ namespace Hotelium.Presentation.UI
 
             _topBar.Refresh(game, _activeTab, CurrentOverlayMode());
             _bottomBar.Refresh(game, _buildTool);
-            _roomInspector.Refresh(game, _buildTool != null ? _buildTool.SelectedRoomId : null);
+            _eventTicker.Refresh(game);
+            _eventBanner.PollState(game);
+            _liveSidebar.Refresh(game);
+
+            // Refresh only whichever contextual inspector is active (mutually exclusive)
+            if (_selectedEmployeeId.HasValue)
+            {
+                _employeeInspector.Refresh(game, _selectedEmployeeId);
+                _guestInspector.Refresh(game, null);
+                _roomInspector.Refresh(game, null);
+            }
+            else if (_selectedGuestId.HasValue)
+            {
+                _guestInspector.Refresh(game, _selectedGuestId);
+                _employeeInspector.Refresh(game, null);
+                _roomInspector.Refresh(game, null);
+            }
+            else
+            {
+                _employeeInspector.Refresh(game, null);
+                _guestInspector.Refresh(game, null);
+                _roomInspector.Refresh(game, _buildTool != null ? _buildTool.SelectedRoomId : null);
+            }
 
             if (_activeTab != ManagementTab.None && _drawerGo.activeSelf)
             {
@@ -419,6 +526,8 @@ namespace Hotelium.Presentation.UI
                     case ManagementTab.Progression: _progressionPanel.Refresh(game); break;
                 }
             }
+
+            UpdateOverlayPositions();
 
             bool otherModalOpen = (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
                                   (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen);
@@ -448,7 +557,6 @@ namespace Hotelium.Presentation.UI
         {
             if (string.IsNullOrWhiteSpace(message) || _toastContainer == null) return;
 
-            // Keep toast stack compact (max 5 visible).
             while (_toasts.Count >= 5)
             {
                 ToastEntry oldest = _toasts[0];
@@ -497,11 +605,43 @@ namespace Hotelium.Presentation.UI
             }
         }
 
-        private void UpdateToastOffset()
+        private void UpdateOverlayPositions()
         {
-            if (_toastContainer == null) return;
-            float rightOffset = (_drawerGo != null && _drawerGo.activeSelf) ? -(UiTheme.DrawerWidth + 14f) : -14f;
-            _toastContainer.anchoredPosition = new Vector2(rightOffset, -(UiTheme.TopBarTotalHeight + UiTheme.OverdraftBannerHeight + 10f));
+            bool overdraftVisible = _topBar != null && _topBar.IsOverdraftBannerVisible;
+            if (_eventBanner != null) _eventBanner.SetOverdraftVisible(overdraftVisible);
+            if (_liveSidebar != null) _liveSidebar.SetOverdraftVisible(overdraftVisible);
+
+            // Position bottom-left contextual inspectors directly above EventTickerView
+            float tickerH = _eventTicker != null ? _eventTicker.CurrentHeight : UiTheme.EventTickerExpandedHeight;
+            float inspectorBottom = UiTheme.BottomTotalHeight + 8f + tickerH + 8f;
+            if (_roomInspector != null) _roomInspector.SetBottomOffset(inspectorBottom);
+            if (_employeeInspector != null) _employeeInspector.SetBottomOffset(inspectorBottom);
+            if (_guestInspector != null) _guestInspector.SetBottomOffset(inspectorBottom);
+
+            // Keep ToastContainer clear of ManagementDrawer / LiveSidebar / collapsed toggle chip
+            if (_toastContainer != null)
+            {
+                bool drawerOpen = _drawerGo != null && _drawerGo.activeSelf;
+                float extraTop = overdraftVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f;
+                float rightOffset;
+                float topY = -(UiTheme.TopBarTotalHeight + extraTop + 10f);
+
+                if (drawerOpen)
+                {
+                    rightOffset = -(UiTheme.DrawerWidth + 14f);
+                }
+                else if (_liveSidebar != null && _liveSidebar.IsExpanded)
+                {
+                    rightOffset = -(UiTheme.LiveSidebarWidth + 16f);
+                }
+                else
+                {
+                    rightOffset = -14f;
+                    topY -= 32f;
+                }
+
+                _toastContainer.anchoredPosition = new Vector2(rightOffset, topY);
+            }
         }
 
         private void HandleEscapePressed()
@@ -521,18 +661,69 @@ namespace Hotelium.Presentation.UI
             if (_activeTab != ManagementTab.None)
             {
                 CloseDrawer();
+                return;
+            }
+
+            if (_selectedEmployeeId.HasValue)
+            {
+                ClearEmployeeSelection();
+                return;
+            }
+
+            if (_selectedGuestId.HasValue)
+            {
+                ClearGuestSelection();
+                return;
+            }
+
+            if (_roomInspector != null && _roomInspector.IsOpen && _buildTool != null)
+            {
+                _buildTool.ClearSelection();
             }
         }
 
         private void HandleGameInitialized(IGameApplicationService game)
         {
+            CloseContextualInspectors();
             TryBindGameEvents();
             RefreshAll();
         }
 
         private void HandleRoomSelected(PlacedRoomId? id)
         {
+            if (id.HasValue)
+            {
+                _selectedEmployeeId = null;
+                _selectedGuestId = null;
+                if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
+                if (_guestInspector != null) _guestInspector.Refresh(Game, null);
+            }
+
             _roomInspector.Refresh(Game, id);
+        }
+
+        private void HandleEmployeeSelected(EmployeeId? id)
+        {
+            if (id.HasValue)
+            {
+                OpenEmployeeInspector(id.Value);
+            }
+            else
+            {
+                ClearEmployeeSelection();
+            }
+        }
+
+        private void HandleGuestSelected(ReservationId? id)
+        {
+            if (id.HasValue)
+            {
+                OpenGuestInspector(id.Value);
+            }
+            else
+            {
+                ClearGuestSelection();
+            }
         }
 
         private void HandleBuildModeChanged(BuildToolMode mode)
@@ -568,13 +759,6 @@ namespace Hotelium.Presentation.UI
             return _overlayController != null ? _overlayController.CurrentMode : OverlayMode.None;
         }
 
-        private void _financePanelPaneActive(ManagementTab target) { SetPaneActive(_financePanel, _activeTab == target); }
-        private void _marketPanelPaneActive(ManagementTab target) { SetPaneActive(_marketPanel, _activeTab == target); }
-        private void _loansPanelPaneActive(ManagementTab target) { SetPaneActive(_loansPanel, _activeTab == target); }
-        private void _staffPanelPaneActive(ManagementTab target) { SetPaneActive(_staffPanel, _activeTab == target); }
-        private void _reviewsPanelPaneActive(ManagementTab target) { SetPaneActive(_reviewsPanel, _activeTab == target); }
-        private void _progressionPanelPaneActive(ManagementTab target) { SetPaneActive(_progressionPanel, _activeTab == target); }
-
         private void SetPaneActive(Component panel, bool active)
         {
             if (panel == null || _drawerTabPanes == null) return;
@@ -590,6 +774,11 @@ namespace Hotelium.Presentation.UI
 
             UnbindGameEvents();
             _boundGame = game;
+
+            if (_eventBanner != null)
+            {
+                _eventBanner.BindGame(game);
+            }
 
             IGameEventBus bus = game.Events;
             _eventSubscriptions.Add(bus.Subscribe<TierUnlockedEvent>(e =>

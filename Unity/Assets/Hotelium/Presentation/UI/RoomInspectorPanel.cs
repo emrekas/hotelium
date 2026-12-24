@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using Hotelium.Application.Commands;
 using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
@@ -8,12 +10,14 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Contextual card shown when a placed room is selected via <see cref="Build.BuildToolController"/>.
-    /// Displays connectivity, unit cleanliness/maintenance/occupancy, Emergency Repair, and Demolish controls.
+    /// Contextual card shown when a placed room is selected.
+    /// Displays Room Quality score &amp; tofu-safe 5-block star meter, Cleanliness/Maintenance/Wear bars,
+    /// Connectivity, Occupant, Equipment/Decor Shop (Buy / Sell 50%), Emergency Repair, Focus, and Demolish.
     /// </summary>
     public sealed class RoomInspectorPanel : MonoBehaviour
     {
         private HoteliumUiRoot _root;
+        private RectTransform _panelRt;
         private GameObject _panelGo;
 
         private Text _titleLabel;
@@ -22,37 +26,49 @@ namespace Hotelium.Presentation.UI
         private RectTransform _connBadge;
         private Text _costLabel;
 
+        private RectTransform _starMeter;
+        private Text _qualityScoreText;
+
         private GameObject _unitSection;
         private Text _roomTypeLabel;
-        private Text _conditionLabel;
-        private Text _maintenanceLabel;
-        private RectTransform _wearBar;
+        private Text _cleanText;
+        private RectTransform _cleanBar;
+        private Text _maintText;
+        private RectTransform _maintBar;
         private Text _wearText;
+        private RectTransform _wearBar;
         private Text _occupancyLabel;
-        private Text _tagsLabel;
+
+        private GameObject _shopSection;
+        private RectTransform _shopListContent;
+        private string _lastShopSig = string.Empty;
 
         private Button _btnEmergencyRepair;
         private Button _btnDemolish;
 
         private PlacedRoomId? _currentRoomId;
         private UnitId? _currentUnitId;
+        private int _anchorTileX;
+        private int _anchorTileY;
+
+        public bool IsOpen { get { return _panelGo != null && _panelGo.activeSelf; } }
 
         public void Initialize(HoteliumUiRoot root, RectTransform parent)
         {
             _root = root;
 
-            RectTransform panel = UiFactory.CreatePanel("RoomInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f);
-            panel.anchorMin = new Vector2(0f, 0f);
-            panel.anchorMax = new Vector2(0f, 0f);
-            panel.pivot = new Vector2(0f, 0f);
-            panel.sizeDelta = new Vector2(UiTheme.InspectorWidth, 310f);
-            panel.anchoredPosition = new Vector2(12f, UiTheme.BottomTotalHeight + 12f);
-            _panelGo = panel.gameObject;
+            _panelRt = UiFactory.CreatePanel("RoomInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f);
+            _panelRt.anchorMin = new Vector2(0f, 0f);
+            _panelRt.anchorMax = new Vector2(0f, 0f);
+            _panelRt.pivot = new Vector2(0f, 0f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 480f);
+            _panelRt.anchoredPosition = new Vector2(12f, UiTheme.BottomTotalHeight + UiTheme.EventTickerExpandedHeight + 16f);
+            _panelGo = _panelRt.gameObject;
 
-            RectTransform fill = UiFactory.GetPanelFill(panel);
+            RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             var vlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(10, 10, 8, 10);
-            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(10, 10, 8, 8);
+            vlg.spacing = 5f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -60,78 +76,101 @@ namespace Hotelium.Presentation.UI
             vlg.childForceExpandHeight = false;
 
             // Header
-            RectTransform headerRow = UiFactory.CreateRow("Header", fill, 6f);
+            RectTransform headerRow = UiFactory.CreateRow("Header", fill, 5f);
             _titleLabel = UiFactory.CreateLabel("Title", headerRow, "Room", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 24f);
-            _categoryBadge = UiFactory.CreateBadge("CatBadge", headerRow, "Guest", UiTheme.AccentSoft, UiTheme.Info, 10, 20f);
-            UiFactory.CreateButton("Close", headerRow, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCloseClicked, 11, 26f, 24f);
+            UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 22f);
+            _categoryBadge = UiFactory.CreateBadge("CatBadge", headerRow, "Guest", UiTheme.AccentSoft, UiTheme.Info, 9, 18f);
+            UiFactory.CreateButton("Focus", headerRow, "Focus", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnFocusClicked, 10, 46f, 22f);
+            UiFactory.CreateButton("Close", headerRow, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCloseClicked, 11, 24f, 22f);
 
             UiFactory.CreateDivider(fill);
 
-            // Common info
-            RectTransform metaRow = UiFactory.CreateRow("Meta", fill, 6f);
-            _boundsLabel = UiFactory.CreateLabel("Bounds", metaRow, "0x0", UiTheme.FontSmall, UiTheme.TextSecondary);
-            UiFactory.SetLayout(_boundsLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
-            _connBadge = UiFactory.CreateBadge("ConnBadge", metaRow, "Connected", UiTheme.SuccessBg, UiTheme.Success, 10, 20f);
+            // Quality stars + Connectivity
+            RectTransform qualityRow = UiFactory.CreateRow("QualityRow", fill, 6f);
+            _starMeter = UiTheme.CreateStarRatingMeter("StarMeter", qualityRow, 3, 5, 11f, 3f);
+            _qualityScoreText = UiFactory.CreateLabel("QualScore", qualityRow, "Q 50 (3/5)", UiTheme.FontCaption, UiTheme.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_qualityScoreText.gameObject, flexWidth: 1f, prefHeight: 18f);
+            _connBadge = UiFactory.CreateBadge("ConnBadge", qualityRow, "Connected", UiTheme.SuccessBg, UiTheme.Success, 9, 18f);
 
-            _costLabel = UiFactory.CreateLabel("Costs", fill, string.Empty, UiTheme.FontCaption, UiTheme.TextMuted);
-            UiFactory.SetLayout(_costLabel.gameObject, prefHeight: 16f);
+            RectTransform metaRow = UiFactory.CreateRow("Meta", fill, 6f);
+            _boundsLabel = UiFactory.CreateLabel("Bounds", metaRow, "0x0", UiTheme.FontCaption, UiTheme.TextSecondary);
+            UiFactory.SetLayout(_boundsLabel.gameObject, flexWidth: 1f, prefHeight: 15f);
+            _costLabel = UiFactory.CreateLabel("Costs", metaRow, string.Empty, UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleRight);
+            UiFactory.SetLayout(_costLabel.gameObject, minWidth: 145f, prefWidth: 165f, prefHeight: 15f);
 
             // Guest room unit section
-            RectTransform unitCol = UiFactory.CreateColumn("UnitSection", fill, 4f);
+            RectTransform unitCol = UiFactory.CreateColumn("UnitSection", fill, 3f);
             _unitSection = unitCol.gameObject;
 
             UiFactory.CreateDivider(unitCol);
 
             _roomTypeLabel = UiFactory.CreateLabel("RoomType", unitCol, string.Empty, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_roomTypeLabel.gameObject, prefHeight: 18f);
+            UiFactory.SetLayout(_roomTypeLabel.gameObject, prefHeight: 17f);
 
-            _conditionLabel = UiFactory.CreateLabel("Condition", unitCol, string.Empty, UiTheme.FontSmall, UiTheme.TextSecondary);
-            UiFactory.SetLayout(_conditionLabel.gameObject, prefHeight: 18f);
+            _cleanText = CreateMetricBarRow(unitCol, "Clean", UiTheme.Success, out _cleanBar);
+            _maintText = CreateMetricBarRow(unitCol, "Maint", UiTheme.Success, out _maintBar);
+            _wearText = CreateMetricBarRow(unitCol, "Wear", UiTheme.Success, out _wearBar);
 
-            _maintenanceLabel = UiFactory.CreateLabel("Maintenance", unitCol, string.Empty, UiTheme.FontSmall, UiTheme.TextSecondary);
-            UiFactory.SetLayout(_maintenanceLabel.gameObject, prefHeight: 18f);
+            _occupancyLabel = UiFactory.CreateLabel("Occupancy", unitCol, string.Empty, UiTheme.FontCaption, UiTheme.TextSecondary);
+            UiFactory.SetLayout(_occupancyLabel.gameObject, prefHeight: 15f);
 
-            RectTransform wearRow = UiFactory.CreateRow("WearRow", unitCol, 6f);
-            _wearText = UiFactory.CreateLabel("WearText", wearRow, "Wear 0%", UiTheme.FontCaption, UiTheme.TextMuted);
-            UiFactory.SetLayout(_wearText.gameObject, minWidth: 68f, prefHeight: 16f);
-            _wearBar = UiFactory.CreateProgressBar("WearBar", wearRow, 0f, UiTheme.Success, 8f);
+            // Equipment / Decor Shop section
+            RectTransform shopCol = UiFactory.CreateColumn("ShopSection", fill, 4f);
+            UiFactory.SetLayout(shopCol.gameObject, flexHeight: 1f, minHeight: 80f);
+            _shopSection = shopCol.gameObject;
 
-            _occupancyLabel = UiFactory.CreateLabel("Occupancy", unitCol, string.Empty, UiTheme.FontSmall, UiTheme.TextSecondary);
-            UiFactory.SetLayout(_occupancyLabel.gameObject, prefHeight: 18f);
+            UiFactory.CreateDivider(shopCol);
+            Text shopHdr = UiFactory.CreateLabel("ShopHdr", shopCol, "EQUIPMENT & DECOR SHOP", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(shopHdr.gameObject, prefHeight: 15f);
 
-            _tagsLabel = UiFactory.CreateLabel("Tags", unitCol, string.Empty, UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.UpperLeft, FontStyle.Normal, wrap: true);
-            UiFactory.SetLayout(_tagsLabel.gameObject, prefHeight: 28f);
+            RectTransform shopScroll = UiFactory.CreateScrollView("ShopScroll", shopCol, out _shopListContent, out _, 4f, new RectOffset(0, 2, 0, 2), true);
+            UiFactory.SetLayout(shopScroll.gameObject, flexHeight: 1f, minHeight: 60f);
 
-            RectTransform spacer = UiFactory.CreateRect("Spacer", fill);
-            UiFactory.SetLayout(spacer.gameObject, flexHeight: 1f);
-
-            // Action buttons
+            // Bottom Action buttons
+            RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 6f);
             _btnEmergencyRepair = UiFactory.CreateButton(
                 "EmergencyRepair",
-                fill,
+                actionRow,
                 "Emergency Repair",
                 UiTheme.WarningBtn,
                 UiTheme.TextPrimary,
                 OnEmergencyRepairClicked,
-                12,
-                0f,
-                30f,
+                11,
+                122f,
+                28f,
                 UiTheme.Warning);
 
             _btnDemolish = UiFactory.CreateButton(
                 "Demolish",
-                fill,
+                actionRow,
                 "Demolish Room",
                 UiTheme.DangerBtn,
                 UiTheme.TextPrimary,
                 OnDemolishClicked,
-                12,
+                11,
                 0f,
-                30f,
+                28f,
                 UiTheme.Danger);
+            UiFactory.SetLayout(_btnDemolish.gameObject, flexWidth: 1f);
 
             _panelGo.SetActive(false);
+        }
+
+        private static Text CreateMetricBarRow(Transform parent, string label, Color color, out RectTransform bar)
+        {
+            RectTransform row = UiFactory.CreateRow("Row_" + label, parent, 6f);
+            Text lbl = UiFactory.CreateLabel("Txt", row, label, UiTheme.FontCaption, UiTheme.TextMuted);
+            UiFactory.SetLayout(lbl.gameObject, minWidth: 96f, prefWidth: 100f, prefHeight: 14f);
+            bar = UiFactory.CreateProgressBar("Bar", row, 1f, color, 7f);
+            return lbl;
+        }
+
+        public void SetBottomOffset(float bottomY)
+        {
+            if (_panelRt != null)
+            {
+                _panelRt.anchoredPosition = new Vector2(12f, bottomY);
+            }
         }
 
         public void Refresh(IGameApplicationService game, PlacedRoomId? selectedId)
@@ -140,6 +179,7 @@ namespace Hotelium.Presentation.UI
             {
                 _currentRoomId = null;
                 _currentUnitId = null;
+                _lastShopSig = string.Empty;
                 _panelGo.SetActive(false);
                 return;
             }
@@ -149,6 +189,7 @@ namespace Hotelium.Presentation.UI
             {
                 _currentRoomId = null;
                 _currentUnitId = null;
+                _lastShopSig = string.Empty;
                 _panelGo.SetActive(false);
                 return;
             }
@@ -156,23 +197,30 @@ namespace Hotelium.Presentation.UI
             PlacedRoomDto r = detail.Room;
             _currentRoomId = r.Id;
             _currentUnitId = r.LinkedUnitId;
+            _anchorTileX = r.WorkAnchorX;
+            _anchorTileY = r.WorkAnchorY;
             _panelGo.SetActive(true);
 
             string sym = UiTheme.GetCurrencySymbol(detail.CurrencyCode);
             _titleLabel.text = string.IsNullOrEmpty(r.Label) ? UiTheme.FormatRoomCategory(r.Category) : r.Label;
             UiFactory.SetBadgeText(_categoryBadge, UiTheme.FormatRoomCategory(r.Category), UiTheme.AccentSoft, UiTheme.Info);
 
-            _boundsLabel.text = r.Width + "\u00D7" + r.Height + " (" + (r.Width * r.Height) + " tiles) @ " + r.X + "," + r.Y;
+            // Quality rating (tofu-safe 5-pip meter)
+            int stars = Mathf.Clamp(r.RoomQualityStars, 1, 5);
+            UiTheme.UpdateStarRatingMeter(_starMeter, stars);
+            _qualityScoreText.text = "Q " + r.RoomQualityScore.ToString("0") + " (" + stars + "/5)";
+
+            _boundsLabel.text = r.Width + "\u00D7" + r.Height + " @ " + r.X + "," + r.Y;
             if (r.Category == RoomCategory.Corridor)
             {
                 UiFactory.SetBadgeText(_connBadge, r.IsConnectedToEntrance ? "Linked" : "Isolated", r.IsConnectedToEntrance ? UiTheme.SuccessBg : UiTheme.DangerBg, r.IsConnectedToEntrance ? UiTheme.Success : UiTheme.Danger);
             }
             else
             {
-                UiFactory.SetBadgeText(_connBadge, r.IsConnectedToReception ? "Connected" : "Disconnected!", r.IsConnectedToReception ? UiTheme.SuccessBg : UiTheme.DangerBg, r.IsConnectedToReception ? UiTheme.Success : UiTheme.Danger);
+                UiFactory.SetBadgeText(_connBadge, r.IsConnectedToReception ? "Connected" : "Disconnected", r.IsConnectedToReception ? UiTheme.SuccessBg : UiTheme.DangerBg, r.IsConnectedToReception ? UiTheme.Success : UiTheme.Danger);
             }
 
-            _costLabel.text = "Build: " + UiTheme.FormatMoney(r.BuildCostPaid, sym) + "  \u00B7  Refund: " + UiTheme.FormatMoney(r.DemolishRefund, sym);
+            _costLabel.text = "Build " + UiTheme.FormatMoney(r.BuildCostPaid, sym) + " | Ref " + UiTheme.FormatMoney(r.DemolishRefund, sym);
 
             bool isGuest = r.Category == RoomCategory.GuestRoom;
             _unitSection.SetActive(isGuest);
@@ -184,35 +232,48 @@ namespace Hotelium.Presentation.UI
                 _roomTypeLabel.text = r.RoomTypeName + rateText + (detail.MaxOccupancy.HasValue ? (" \u00B7 Max " + detail.MaxOccupancy.Value) : string.Empty);
 
                 UnitCondition cond = r.Condition ?? UnitCondition.Clean;
-                _conditionLabel.text = "Condition: " + cond;
-                _conditionLabel.color = cond == UnitCondition.Clean
-                    ? UiTheme.Success
-                    : (cond == UnitCondition.Dirty ? UiTheme.Warning : UiTheme.Info);
+                float cleanVal = cond == UnitCondition.Clean ? 1f : (cond == UnitCondition.CleanToBeInspected ? 0.65f : 0.22f);
+                Color cleanCol = cond == UnitCondition.Clean ? UiTheme.Success : (cond == UnitCondition.Dirty ? UiTheme.Warning : UiTheme.Info);
+                _cleanText.text = "Clean: " + cond;
+                _cleanText.color = cleanCol;
+                UiFactory.SetProgressBarValue(_cleanBar, cleanVal, cleanCol);
 
                 MaintenanceState maint = r.Maintenance ?? MaintenanceState.None;
-                _maintenanceLabel.text = "Maintenance: " + maint + (r.IsBookable ? " (Bookable)" : " (Not Bookable)");
-                _maintenanceLabel.color = maint == MaintenanceState.None ? UiTheme.TextSecondary : UiTheme.Danger;
+                float maintVal = maint == MaintenanceState.None ? 1f : (maint == MaintenanceState.OutOfService ? 0.55f : 0.12f);
+                Color maintCol = maint == MaintenanceState.None ? UiTheme.Success : (maint == MaintenanceState.OutOfService ? UiTheme.Warning : UiTheme.Danger);
+                _maintText.text = maint == MaintenanceState.None ? "Maint: Good" : ("Maint: " + maint);
+                _maintText.color = maintCol;
+                UiFactory.SetProgressBarValue(_maintBar, maintVal, maintCol);
                 needsRepair = maint != MaintenanceState.None && r.LinkedUnitId.HasValue;
 
                 float wearNorm = Mathf.Clamp01(r.WearLevel / 100f);
-                _wearText.text = "Wear " + r.WearLevel.ToString("0") + "%";
+                _wearText.text = "Wear: " + r.WearLevel.ToString("0") + "%";
                 Color wearColor = wearNorm < 0.45f ? UiTheme.Success : (wearNorm < 0.75f ? UiTheme.Warning : UiTheme.Danger);
+                _wearText.color = wearNorm >= 0.75f ? UiTheme.Danger : UiTheme.TextSecondary;
                 UiFactory.SetProgressBarValue(_wearBar, wearNorm, wearColor);
 
                 if (r.IsOccupied)
                 {
-                    _occupancyLabel.text = "Occupied: " + (string.IsNullOrEmpty(detail.CurrentGuestName) ? "In-House Guest" : detail.CurrentGuestName);
+                    _occupancyLabel.text = "Occupant: " + (string.IsNullOrEmpty(detail.CurrentGuestName) ? "In-House Guest" : detail.CurrentGuestName) + (r.IsBookable ? "" : " (Not Bookable)");
                     _occupancyLabel.color = UiTheme.Info;
                 }
                 else
                 {
-                    _occupancyLabel.text = "Vacant";
-                    _occupancyLabel.color = UiTheme.TextMuted;
+                    _occupancyLabel.text = "Vacant" + (r.IsBookable ? " (Bookable)" : " (Not Bookable)");
+                    _occupancyLabel.color = r.IsBookable ? UiTheme.Success : UiTheme.Warning;
                 }
+            }
 
-                _tagsLabel.text = detail.AttributeTags != null && detail.AttributeTags.Count > 0
-                    ? "Tags: " + string.Join(", ", detail.AttributeTags)
-                    : "Tags: None";
+            // Equipment / Decor Shop
+            IReadOnlyList<FurnitureItemDto> catalog = game.GetFurnitureCatalog(r.Category);
+            bool hasShop = catalog != null && catalog.Count > 0;
+            _shopSection.SetActive(hasShop);
+            float targetHeight = hasShop ? (isGuest ? 492f : 390f) : (isGuest ? 268f : 158f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, targetHeight);
+
+            if (hasShop)
+            {
+                RefreshFurnitureShopIfChanged(r, catalog, sym);
             }
 
             _btnEmergencyRepair.gameObject.SetActive(isGuest && needsRepair);
@@ -220,8 +281,117 @@ namespace Hotelium.Presentation.UI
 
             _btnDemolish.interactable = !r.IsOccupied;
             UiFactory.SetButtonText(_btnDemolish, r.IsOccupied
-                ? "Cannot Demolish (Occupied)"
+                ? "Occupied"
                 : "Demolish (+" + UiTheme.FormatMoney(r.DemolishRefund, sym) + ")");
+        }
+
+        private void RefreshFurnitureShopIfChanged(PlacedRoomDto room, IReadOnlyList<FurnitureItemDto> catalog, string sym)
+        {
+            var counts = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+            if (room.InstalledFurnitureKeys != null)
+            {
+                for (int i = 0; i < room.InstalledFurnitureKeys.Count; i++)
+                {
+                    string k = room.InstalledFurnitureKeys[i];
+                    if (string.IsNullOrEmpty(k)) continue;
+                    counts.TryGetValue(k, out int cur);
+                    counts[k] = cur + 1;
+                }
+            }
+
+            var sb = new StringBuilder();
+            sb.Append(room.Id).Append('|').Append(catalog.Count).Append('|');
+            if (room.InstalledFurnitureKeys != null)
+            {
+                for (int i = 0; i < room.InstalledFurnitureKeys.Count; i++)
+                {
+                    sb.Append(room.InstalledFurnitureKeys[i]).Append(',');
+                }
+            }
+
+            string sig = sb.ToString();
+            if (sig == _lastShopSig) return;
+            _lastShopSig = sig;
+
+            UiFactory.ClearChildren(_shopListContent);
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                FurnitureItemDto item = catalog[i];
+                counts.TryGetValue(item.Key, out int installed);
+                int max = Mathf.Max(1, item.MaxPerRoom);
+                decimal sellRefund = decimal.Round(item.CostEur * 0.50m, 0);
+
+                RectTransform card = UiFactory.CreateCard("Furn_" + i, _shopListContent, UiTheme.BgCard, installed > 0 ? UiTheme.BorderAccent : UiTheme.BorderSubtle, new RectOffset(7, 7, 5, 5), 3f);
+
+                RectTransform top = UiFactory.CreateRow("Top", card, 4f);
+                Text name = UiFactory.CreateLabel("Name", top, item.DisplayName, 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 15f);
+                UiFactory.CreateBadge("Count", top, installed + "/" + max, installed >= max ? UiTheme.SuccessBg : UiTheme.BgInput, installed >= max ? UiTheme.Success : UiTheme.TextSecondary, 9, 15f);
+
+                Text bonuses = UiFactory.CreateLabel("Bonuses", card, UiTheme.FormatFurnitureBonusSummary(item), 10, UiTheme.Info);
+                UiFactory.SetLayout(bonuses.gameObject, prefHeight: 13f);
+
+                RectTransform btnRow = UiFactory.CreateRow("Btns", card, 5f);
+                string key = item.Key;
+                string itemName = item.DisplayName;
+                Button buyBtn = UiFactory.CreateButton(
+                    "Buy",
+                    btnRow,
+                    "Buy " + UiTheme.FormatMoney(item.CostEur, sym),
+                    installed < max ? UiTheme.SuccessBtn : UiTheme.BtnDisabled,
+                    installed < max ? UiTheme.TextPrimary : UiTheme.TextDisabled,
+                    () => OnBuyFurnitureClicked(key, itemName),
+                    10,
+                    0f,
+                    22f,
+                    installed < max ? UiTheme.Success : UiTheme.BorderSubtle);
+                UiFactory.SetLayout(buyBtn.gameObject, flexWidth: 1f);
+                buyBtn.interactable = installed < max;
+
+                Button sellBtn = UiFactory.CreateButton(
+                    "Sell",
+                    btnRow,
+                    "Sell +" + UiTheme.FormatMoney(sellRefund, sym),
+                    installed > 0 ? UiTheme.DangerBg : UiTheme.BtnDisabled,
+                    installed > 0 ? UiTheme.Danger : UiTheme.TextDisabled,
+                    () => OnSellFurnitureClicked(key, itemName),
+                    10,
+                    88f,
+                    22f,
+                    installed > 0 ? UiTheme.Danger : UiTheme.BorderSubtle);
+                sellBtn.interactable = installed > 0;
+            }
+        }
+
+        private void OnBuyFurnitureClicked(string itemKey, string displayName)
+        {
+            if (!_currentRoomId.HasValue || _root.Game == null) return;
+            CommandResult res = _root.Game.PlaceFurniture(_currentRoomId.Value, itemKey);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast("Installed " + displayName + "!", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnSellFurnitureClicked(string itemKey, string displayName)
+        {
+            if (!_currentRoomId.HasValue || _root.Game == null) return;
+            CommandResult<decimal> res = _root.Game.RemoveFurniture(_currentRoomId.Value, itemKey);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                string sym = UiTheme.GetCurrencySymbol(_root.Game.GetKpiSummary().CurrencyCode);
+                _root.ShowToast("Sold " + displayName + " (+" + UiTheme.FormatMoney(res.Value, sym) + ").", ToastSeverity.Info);
+                _root.NotifyStateChanged();
+            }
         }
 
         private void OnEmergencyRepairClicked()
@@ -254,6 +424,11 @@ namespace Hotelium.Presentation.UI
                 if (_root.BuildTool != null) _root.BuildTool.ClearSelection();
                 _root.NotifyStateChanged();
             }
+        }
+
+        private void OnFocusClicked()
+        {
+            _root.FocusTile(_anchorTileX, _anchorTileY);
         }
 
         private void OnCloseClicked()

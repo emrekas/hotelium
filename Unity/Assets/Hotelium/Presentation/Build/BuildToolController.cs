@@ -57,12 +57,16 @@ namespace Hotelium.Presentation.Build
         public RoomCategory ActiveCategory { get { return _activeCategory; } }
         public RoomTypeId? ActiveRoomTypeId { get { return _activeRoomTypeId; } }
         public PlacedRoomId? SelectedRoomId { get; private set; }
+        public EmployeeId? SelectedEmployeeId { get; private set; }
+        public ReservationId? SelectedGuestId { get; private set; }
         public bool IsRotated { get { return _rotated; } }
         public bool GhostIsValid { get { return _ghostIsValid; } }
         public decimal EstimatedCost { get { return _estimatedCost; } }
         public string GhostStatusMessage { get { return _ghostStatusMessage; } }
 
         public event Action<PlacedRoomId?> OnRoomSelected;
+        public event Action<EmployeeId?> OnEmployeeSelected;
+        public event Action<ReservationId?> OnGuestSelected;
         public event Action<BuildToolMode> OnModeChanged;
         public event Action<CommandResult> OnCommandFeedback;
         public event Action<RoomRect?, decimal, bool, string> OnGhostUpdated;
@@ -204,6 +208,18 @@ namespace Hotelium.Presentation.Build
                 SelectedRoomId = null;
                 NotifyRoomSelected(null);
             }
+
+            if (SelectedEmployeeId.HasValue)
+            {
+                SelectedEmployeeId = null;
+                NotifyEmployeeSelected(null);
+            }
+
+            if (SelectedGuestId.HasValue)
+            {
+                SelectedGuestId = null;
+                NotifyGuestSelected(null);
+            }
         }
 
         private void HandleEscape()
@@ -212,7 +228,7 @@ namespace Hotelium.Presentation.Build
             {
                 CancelBuildTool();
             }
-            else if (SelectedRoomId.HasValue)
+            else if (SelectedRoomId.HasValue || SelectedEmployeeId.HasValue || SelectedGuestId.HasValue)
             {
                 ClearSelection();
             }
@@ -240,6 +256,48 @@ namespace Hotelium.Presentation.Build
                 return;
             }
 
+            // Raycast employees and guests FIRST (small collider radius) before rooms.
+            Ray ray = _raycastCamera.ScreenPointToRay(Input.mousePosition);
+            RaycastHit[] hits = Physics.SphereCastAll(ray, 0.16f, 200f);
+            float bestDist = float.MaxValue;
+            EmployeeId? pickedEmployee = null;
+            ReservationId? pickedGuest = null;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform t = hits[i].transform;
+                if (t == null) continue;
+
+                var empTarget = t.GetComponentInParent<EmployeePickerTarget>();
+                if (empTarget != null && !empTarget.EmployeeId.IsEmpty && hits[i].distance < bestDist)
+                {
+                    bestDist = hits[i].distance;
+                    pickedEmployee = empTarget.EmployeeId;
+                    pickedGuest = null;
+                    continue;
+                }
+
+                var guestTarget = t.GetComponentInParent<GuestPickerTarget>();
+                if (guestTarget != null && !guestTarget.ReservationId.IsEmpty && hits[i].distance < bestDist)
+                {
+                    bestDist = hits[i].distance;
+                    pickedGuest = guestTarget.ReservationId;
+                    pickedEmployee = null;
+                }
+            }
+
+            if (pickedEmployee.HasValue)
+            {
+                SelectEmployee(pickedEmployee.Value);
+                return;
+            }
+
+            if (pickedGuest.HasValue)
+            {
+                SelectGuest(pickedGuest.Value);
+                return;
+            }
+
             if (!_hasHoverTile || _worldView == null)
             {
                 ClearSelection();
@@ -247,9 +305,62 @@ namespace Hotelium.Presentation.Build
             }
 
             PlacedRoomDto hitRoom = _worldView.GetRoomDtoAt(_hoverTile);
-            PlacedRoomId? nextSelection = hitRoom != null ? hitRoom.Id : (PlacedRoomId?)null;
-            SelectedRoomId = nextSelection;
-            NotifyRoomSelected(nextSelection);
+            PlacedRoomId? nextRoom = hitRoom != null ? hitRoom.Id : (PlacedRoomId?)null;
+            SelectRoom(nextRoom);
+        }
+
+        private void SelectEmployee(EmployeeId id)
+        {
+            if (SelectedRoomId.HasValue)
+            {
+                SelectedRoomId = null;
+                NotifyRoomSelected(null);
+            }
+
+            if (SelectedGuestId.HasValue)
+            {
+                SelectedGuestId = null;
+                NotifyGuestSelected(null);
+            }
+
+            SelectedEmployeeId = id;
+            NotifyEmployeeSelected(id);
+        }
+
+        private void SelectGuest(ReservationId id)
+        {
+            if (SelectedRoomId.HasValue)
+            {
+                SelectedRoomId = null;
+                NotifyRoomSelected(null);
+            }
+
+            if (SelectedEmployeeId.HasValue)
+            {
+                SelectedEmployeeId = null;
+                NotifyEmployeeSelected(null);
+            }
+
+            SelectedGuestId = id;
+            NotifyGuestSelected(id);
+        }
+
+        private void SelectRoom(PlacedRoomId? roomId)
+        {
+            if (SelectedEmployeeId.HasValue)
+            {
+                SelectedEmployeeId = null;
+                NotifyEmployeeSelected(null);
+            }
+
+            if (SelectedGuestId.HasValue)
+            {
+                SelectedGuestId = null;
+                NotifyGuestSelected(null);
+            }
+
+            SelectedRoomId = roomId;
+            NotifyRoomSelected(roomId);
         }
 
         private void UpdatePlaceRoomMode(bool pointerOverUi)
@@ -709,6 +820,24 @@ namespace Hotelium.Presentation.Build
         private void NotifyRoomSelected(PlacedRoomId? id)
         {
             Action<PlacedRoomId?> handler = OnRoomSelected;
+            if (handler != null)
+            {
+                handler(id);
+            }
+        }
+
+        private void NotifyEmployeeSelected(EmployeeId? id)
+        {
+            Action<EmployeeId?> handler = OnEmployeeSelected;
+            if (handler != null)
+            {
+                handler(id);
+            }
+        }
+
+        private void NotifyGuestSelected(ReservationId? id)
+        {
+            Action<ReservationId?> handler = OnGuestSelected;
             if (handler != null)
             {
                 handler(id);

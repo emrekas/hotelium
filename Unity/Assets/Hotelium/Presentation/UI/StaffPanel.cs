@@ -10,13 +10,15 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Staff & Recruitment tab: active staff list with morale warnings/fatigue/shift/fire,
+    /// Staff &amp; Recruitment tab: 24h Shift Coverage Bar, active staff list with Inspect,
+    /// quick shift presets (07-15 / 14-22 / 16-00), Break, Raise +10%, Fire,
     /// quick direct-hire controls (Receptionist defaults to 14:00-22:00 shift), and candidate pool.
     /// </summary>
     public sealed class StaffPanel : MonoBehaviour
     {
         private HoteliumUiRoot _root;
         private Text _summaryLabel;
+        private ShiftCoverageView _coverageView;
         private RectTransform _scrollContent;
 
         // Direct hire state (kept outside dynamic rebuild so controls never lose user input)
@@ -48,10 +50,11 @@ namespace Hotelium.Presentation.UI
             RectTransform col = UiFactory.CreateColumn("StaffRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
             UiFactory.Stretch(col);
 
-            // Summary strip
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 4f);
+            // Summary strip + 24h Shift Coverage Bar
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 8), 5f);
             _summaryLabel = UiFactory.CreateLabel("SummaryLabel", summaryCard, "Staff: 0  \u00B7  Monthly Payroll: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_summaryLabel.gameObject, prefHeight: 20f);
+            _coverageView = UiTheme.BuildShiftCoverageStrip("ShiftCoverage", summaryCard, 34f, 10f);
 
             RectTransform scroll = UiFactory.CreateScrollView("StaffScroll", col, out _scrollContent, out _, 8f);
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
@@ -79,11 +82,11 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(shiftHint.gameObject, prefHeight: 15f);
 
             RectTransform shiftRow = UiFactory.CreateRow("ShiftRow", directCard, 4f);
-            _btnShiftMorning = UiFactory.CreateButton("ShiftMorn", shiftRow, "06:00\u201314:00", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SelectShift(360), 10, 0f, 24f);
+            _btnShiftMorning = UiFactory.CreateButton("ShiftMorn", shiftRow, "07:00\u201315:00", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SelectShift(420), 10, 0f, 24f);
             UiFactory.SetLayout(_btnShiftMorning.gameObject, flexWidth: 1f);
             _btnShiftEvening = UiFactory.CreateButton("ShiftEve", shiftRow, "14:00\u201322:00 (Def)", UiTheme.AccentActive, UiTheme.TextPrimary, () => SelectShift(840), 10, 0f, 24f, UiTheme.BorderAccent);
             UiFactory.SetLayout(_btnShiftEvening.gameObject, flexWidth: 1f);
-            _btnShiftNight = UiFactory.CreateButton("ShiftNight", shiftRow, "22:00\u201306:00", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SelectShift(1320), 10, 0f, 24f);
+            _btnShiftNight = UiFactory.CreateButton("ShiftNight", shiftRow, "16:00\u201300:00", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SelectShift(960), 10, 0f, 24f);
             UiFactory.SetLayout(_btnShiftNight.gameObject, flexWidth: 1f);
 
             RectTransform nameSkillRow = UiFactory.CreateRow("NameSkillRow", directCard, 8f);
@@ -118,7 +121,14 @@ namespace Hotelium.Presentation.UI
             if (game == null || !game.HasActiveGame) return;
 
             StaffRosterReadModel roster = game.GetStaffView();
+            IReadOnlyList<AgentProxyDto> agents = game.GetAgentsView();
+            KpiSummaryDto kpi = game.GetKpiSummary();
             string sym = UiTheme.GetCurrencySymbol(roster.CurrencyCode);
+
+            if (_coverageView != null)
+            {
+                _coverageView.Update(agents, kpi.MinuteOfDay);
+            }
 
             int empCount = roster.Employees != null ? roster.Employees.Count : 0;
             int openTasks = roster.OpenTasks != null ? roster.OpenTasks.Count : 0;
@@ -147,6 +157,8 @@ namespace Hotelium.Presentation.UI
                         .Append((int)e.State).Append(':')
                         .Append(Mathf.RoundToInt(e.Morale)).Append(':')
                         .Append(Mathf.RoundToInt(e.Fatigue)).Append(':')
+                        .Append(e.ShiftStartMinuteOfDay).Append(':')
+                        .Append(e.MonthlySalary.ToString("0")).Append(':')
                         .Append(e.LowMoraleWarningIssued ? '1' : '0').Append(':')
                         .Append(e.CurrentTaskType.HasValue ? (int)e.CurrentTaskType.Value : -1)
                         .Append(';');
@@ -179,28 +191,29 @@ namespace Hotelium.Presentation.UI
             for (int i = 0; i < employees.Count; i++)
             {
                 EmployeeViewDto emp = employees[i];
-                bool moraleWarn = emp.LowMoraleWarningIssued || emp.Morale < 40f;
+                bool moraleWarn = emp.LowMoraleWarningIssued || emp.Morale < 30f;
                 RectTransform card = UiFactory.CreateCard("Emp_" + i, _employeesContainer, UiTheme.BgCard, moraleWarn ? UiTheme.Warning : UiTheme.BorderSubtle, new RectOffset(10, 10, 7, 7), 4f);
 
-                RectTransform top = UiFactory.CreateRow("Top", card, 6f);
+                RectTransform top = UiFactory.CreateRow("Top", card, 5f);
                 Text name = UiFactory.CreateLabel("Name", top, emp.DisplayName, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 18f);
 
-                UiFactory.CreateBadge("Role", top, UiTheme.FormatRole(emp.Role), UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
+                UiFactory.CreateBadge("Role", top, UiTheme.FormatRoleShort(emp.Role), UiTheme.GetRoleBgColor(emp.Role), UiTheme.GetRoleColor(emp.Role), 9, 17f);
                 if (emp.LowMoraleWarningIssued)
                 {
-                    UiFactory.CreateBadge("Warn", top, "LOW MORALE D" + emp.ConsecutiveLowMoraleDays, UiTheme.DangerBg, UiTheme.Danger, 9, 17f);
+                    UiFactory.CreateBadge("Warn", top, "LOW D" + emp.ConsecutiveLowMoraleDays, UiTheme.DangerBg, UiTheme.Danger, 9, 17f);
                 }
-                else if (emp.Morale < 40f)
+                else if (emp.Morale < 30f)
                 {
-                    UiFactory.CreateBadge("Warn", top, "MORALE LOW", UiTheme.WarningBg, UiTheme.Warning, 9, 17f);
+                    UiFactory.CreateBadge("Warn", top, "LOW MORALE", UiTheme.WarningBg, UiTheme.Warning, 9, 17f);
                 }
 
                 EmployeeId empId = emp.Id;
                 string empName = emp.DisplayName;
-                UiFactory.CreateButton("Fire", top, "Fire", UiTheme.DangerBg, UiTheme.Danger, () => OnFireClicked(empId, empName), 10, 48f, 20f, UiTheme.Danger);
+                UiFactory.CreateButton("Inspect", top, "Inspect", UiTheme.AccentSoft, UiTheme.TextPrimary, () => _root.OpenEmployeeInspector(empId), 9, 54f, 20f, UiTheme.BorderAccent);
+                UiFactory.CreateButton("Fire", top, "Fire", UiTheme.DangerBg, UiTheme.Danger, () => OnFireClicked(empId, empName), 9, 40f, 20f, UiTheme.Danger);
 
-                string taskText = emp.CurrentTaskType.HasValue ? emp.CurrentTaskType.Value.ToString() : emp.State.ToString();
+                string taskText = emp.CurrentTaskType.HasValue ? UiTheme.FormatTaskType(emp.CurrentTaskType.Value) : emp.State.ToString();
                 Text meta = UiFactory.CreateLabel(
                     "Meta",
                     card,
@@ -213,14 +226,41 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetLayout(meta.gameObject, prefHeight: 16f);
 
                 RectTransform barsRow = UiFactory.CreateRow("Bars", card, 10f);
-                Text mLbl = UiFactory.CreateLabel("MLbl", barsRow, "Morale " + emp.Morale.ToString("0"), UiTheme.FontCaption, moraleWarn ? UiTheme.Warning : UiTheme.TextMuted);
+                Text mLbl = UiFactory.CreateLabel("MLbl", barsRow, "Morale " + emp.Morale.ToString("0"), UiTheme.FontCaption, moraleWarn ? UiTheme.Danger : UiTheme.TextMuted);
                 UiFactory.SetLayout(mLbl.gameObject, minWidth: 66f, prefWidth: 68f);
-                UiFactory.CreateProgressBar("MoraleBar", barsRow, emp.Morale / 100f, emp.Morale < 20f ? UiTheme.Danger : (emp.Morale < 40f ? UiTheme.Warning : UiTheme.Success), 6f);
+                UiFactory.CreateProgressBar("MoraleBar", barsRow, emp.Morale / 100f, emp.Morale < 30f ? UiTheme.Danger : (emp.Morale < 55f ? UiTheme.Warning : UiTheme.Success), 6f);
 
-                Text fLbl = UiFactory.CreateLabel("FLbl", barsRow, "Fatigue " + emp.Fatigue.ToString("0"), UiTheme.FontCaption, emp.Fatigue > 80f ? UiTheme.Danger : UiTheme.TextMuted);
+                Text fLbl = UiFactory.CreateLabel("FLbl", barsRow, "Fatigue " + emp.Fatigue.ToString("0"), UiTheme.FontCaption, emp.Fatigue > 70f ? UiTheme.Warning : UiTheme.TextMuted);
                 UiFactory.SetLayout(fLbl.gameObject, minWidth: 66f, prefWidth: 68f);
-                UiFactory.CreateProgressBar("FatigueBar", barsRow, emp.Fatigue / 100f, emp.Fatigue > 80f ? UiTheme.Danger : (emp.Fatigue > 55f ? UiTheme.Warning : UiTheme.Info), 6f);
+                UiFactory.CreateProgressBar("FatigueBar", barsRow, emp.Fatigue / 100f, emp.Fatigue > 85f ? UiTheme.Danger : (emp.Fatigue > 70f ? UiTheme.Warning : UiTheme.Info), 6f);
+
+                // Quick MGT2 action row: shift presets + Break + Raise +10%
+                RectTransform quickRow = UiFactory.CreateRow("QuickActions", card, 4f);
+                AddShiftPresetBtn(quickRow, "07-15", emp.ShiftStartMinuteOfDay == 420, () => OnSetShiftClicked(empId, 420));
+                AddShiftPresetBtn(quickRow, "14-22", emp.ShiftStartMinuteOfDay == 840, () => OnSetShiftClicked(empId, 840));
+                AddShiftPresetBtn(quickRow, "16-00", emp.ShiftStartMinuteOfDay == 960, () => OnSetShiftClicked(empId, 960));
+
+                RectTransform qSp = UiFactory.CreateRect("Spacer", quickRow);
+                UiFactory.SetLayout(qSp.gameObject, flexWidth: 1f);
+
+                UiFactory.CreateButton("Break", quickRow, "Break", UiTheme.BtnNeutral, UiTheme.Info, () => OnSendToBreakClicked(empId, empName), 9, 52f, 20f);
+                UiFactory.CreateButton("Raise", quickRow, "+10%", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnRaiseClicked(empId, empName), 9, 52f, 20f, UiTheme.Success);
             }
+        }
+
+        private static void AddShiftPresetBtn(Transform parent, string label, bool active, UnityEngine.Events.UnityAction onClick)
+        {
+            UiFactory.CreateButton(
+                "S_" + label,
+                parent,
+                label,
+                active ? UiTheme.AccentActive : UiTheme.BtnNeutral,
+                active ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                onClick,
+                9,
+                46f,
+                20f,
+                active ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
         }
 
         private void RebuildCandidates(IReadOnlyList<EmployeeCandidateDto> candidates, string sym)
@@ -256,8 +296,7 @@ namespace Hotelium.Presentation.UI
         private void SelectDirectRole(EmployeeRole role)
         {
             _directRole = role;
-            // Receptionist defaults to 14:00-22:00 check-in coverage; others default to morning 06:00-14:00.
-            _directShiftStartMinute = role == EmployeeRole.Receptionist ? 840 : 360;
+            _directShiftStartMinute = role == EmployeeRole.Receptionist ? 840 : 420;
             UpdateDirectHireHighlights();
         }
 
@@ -273,9 +312,9 @@ namespace Hotelium.Presentation.UI
             HighlightChoice(_btnRoleHk, _directRole == EmployeeRole.Housekeeper);
             HighlightChoice(_btnRoleMaint, _directRole == EmployeeRole.MaintenanceTechnician);
 
-            HighlightChoice(_btnShiftMorning, _directShiftStartMinute == 360);
+            HighlightChoice(_btnShiftMorning, _directShiftStartMinute == 420);
             HighlightChoice(_btnShiftEvening, _directShiftStartMinute == 840);
-            HighlightChoice(_btnShiftNight, _directShiftStartMinute == 1320);
+            HighlightChoice(_btnShiftNight, _directShiftStartMinute == 960);
         }
 
         private static void HighlightChoice(Button btn, bool active)
@@ -324,6 +363,54 @@ namespace Hotelium.Presentation.UI
             else
             {
                 _root.ShowToast("Hired " + candidateName + ".", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnSetShiftClicked(EmployeeId id, int startMinute)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.SetEmployeeShift(id, startMinute, 480);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast("Shift set to " + UiTheme.FormatShiftRange(startMinute, 480) + ".", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnSendToBreakClicked(EmployeeId id, string name)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.SendEmployeeToBreak(id);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast("Sent " + name + " to break.", ToastSeverity.Info);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnRaiseClicked(EmployeeId id, string name)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.GiveEmployeeRaise(id, 0.10m);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast(name + " received a +10% raise!", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
         }
