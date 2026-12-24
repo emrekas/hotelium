@@ -4,6 +4,7 @@ using Hotelium.Application.Common;
 using Hotelium.Domain.Common;
 using Hotelium.Domain.Events;
 using Hotelium.Presentation.Bootstrap;
+using Hotelium.Presentation.Build;
 using UnityEngine;
 
 namespace Hotelium.Presentation.World
@@ -78,10 +79,12 @@ namespace Hotelium.Presentation.World
         [SerializeField] private HotelWorldView _worldView;
         [SerializeField] private AgentProxyManager _agentManager;
         [SerializeField] private GuestProxyManager _guestManager;
+        [SerializeField] private BuildToolController _buildToolController;
 
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private readonly List<FloatingItem> _activeTexts = new List<FloatingItem>();
         private readonly List<ParticleQuad> _activeParticles = new List<ParticleQuad>();
+        private readonly Dictionary<Guid, Vector3> _incidentPositions = new Dictionary<Guid, Vector3>();
         private IGameApplicationService _boundGame;
         private Transform _fxRoot;
         private UnityEngine.Camera _cachedCam;
@@ -93,6 +96,7 @@ namespace Hotelium.Presentation.World
             if (_worldView == null) _worldView = FindAnyObjectByType<HotelWorldView>();
             if (_agentManager == null) _agentManager = FindAnyObjectByType<AgentProxyManager>();
             if (_guestManager == null) _guestManager = FindAnyObjectByType<GuestProxyManager>();
+            if (_buildToolController == null) _buildToolController = FindAnyObjectByType<BuildToolController>();
 
             _fxRoot = new GameObject("WorldFeedback").transform;
             _fxRoot.SetParent(transform, false);
@@ -223,6 +227,11 @@ namespace Hotelium.Presentation.World
             SpawnQuadBurst(center, RoomPalette.Hex("#58D68D"), 10, 2.2f, 0.16f, 0.72f, 0.8f);
         }
 
+        public void SpawnSparkleBurst(Vector3 center, Color color)
+        {
+            SpawnQuadBurst(center, color, 12, 2.4f, 0.17f, 0.78f, 0.8f);
+        }
+
         public void SpawnRepairSparkBurst(Vector3 center)
         {
             SpawnQuadBurst(center, RoomPalette.Hex("#FF9F1A"), 10, 2.8f, 0.15f, 0.58f, 4.0f);
@@ -291,6 +300,11 @@ namespace Hotelium.Presentation.World
             _subscriptions.Add(game.Events.Subscribe<RoomPlacedEvent>(OnRoomPlaced));
             _subscriptions.Add(game.Events.Subscribe<RoomDemolishedEvent>(OnRoomDemolished));
             _subscriptions.Add(game.Events.Subscribe<EmployeeLowMoraleWarningEvent>(OnLowMorale));
+            _subscriptions.Add(game.Events.Subscribe<CriticRevealedEvent>(OnCriticRevealed));
+            _subscriptions.Add(game.Events.Subscribe<IncidentSpawnedEvent>(OnIncidentSpawned));
+            _subscriptions.Add(game.Events.Subscribe<IncidentResolvedEvent>(OnIncidentResolved));
+            _subscriptions.Add(game.Events.Subscribe<IncidentEscalatedEvent>(OnIncidentEscalated));
+            _subscriptions.Add(game.Events.Subscribe<RoomTemplateSavedEvent>(OnRoomTemplateSaved));
         }
 
         private void Unbind()
@@ -472,6 +486,86 @@ namespace Hotelium.Presentation.World
                 ? ePos
                 : ResolveReceptionOrFallback();
             SpawnFloatingText(pos + Vector3.up * 1.45f, "Low Morale!", RoomPalette.Hex("#FF5252"), 2.0f, 0.068f, 0.95f);
+        }
+
+        private Vector3 ResolveIncidentPosition(Guid incidentId, UnitId? unitId, ReservationId? reservationId)
+        {
+            if (unitId.HasValue && _worldView != null && _worldView.TryGetUnitRoomCenter(unitId.Value, out Vector3 roomPos))
+            {
+                return roomPos;
+            }
+
+            if (reservationId.HasValue && _guestManager != null && _guestManager.TryGetGuestPosition(reservationId.Value, out Vector3 guestPos))
+            {
+                return guestPos;
+            }
+
+            if (_incidentPositions.TryGetValue(incidentId, out Vector3 cachedPos))
+            {
+                return cachedPos;
+            }
+
+            return ResolveReceptionOrFallback();
+        }
+
+        private void OnCriticRevealed(CriticRevealedEvent evt)
+        {
+            Vector3 pos;
+            if (_guestManager == null || !_guestManager.TryGetGuestPosition(evt.ReservationId, out pos))
+            {
+                pos = ResolveReceptionOrFallback();
+            }
+
+            Color gold = RoomPalette.Hex("#FFD700");
+            SpawnFloatingText(pos + Vector3.up * 1.55f, "CRITIC!", gold, 2.4f, 0.088f, 1.35f);
+            SpawnSparkleBurst(pos + Vector3.up * 0.72f, gold);
+        }
+
+        private void OnIncidentSpawned(IncidentSpawnedEvent evt)
+        {
+            Vector3 pos = ResolveIncidentPosition(evt.IncidentId, evt.TargetUnitId, evt.TargetReservationId);
+            if (_incidentPositions.Count > 64)
+            {
+                _incidentPositions.Clear();
+            }
+
+            _incidentPositions[evt.IncidentId] = pos;
+            SpawnFloatingText(pos + Vector3.up * 1.65f, "ALERT: " + evt.Type, RoomPalette.Hex("#FF6B6B"), 2.3f, 0.072f, 1.20f);
+        }
+
+        private void OnIncidentResolved(IncidentResolvedEvent evt)
+        {
+            Vector3 pos = ResolveIncidentPosition(evt.IncidentId, null, null);
+            _incidentPositions.Remove(evt.IncidentId);
+            SpawnFloatingText(pos + Vector3.up * 1.60f, "RECOVERED!", RoomPalette.Hex("#2ECC71"), 2.1f, 0.076f, 1.15f);
+            SpawnSparkleBurst(pos + Vector3.up * 0.65f);
+        }
+
+        private void OnIncidentEscalated(IncidentEscalatedEvent evt)
+        {
+            Vector3 pos = ResolveIncidentPosition(evt.IncidentId, evt.TargetUnitId, evt.TargetReservationId);
+            _incidentPositions.Remove(evt.IncidentId);
+            SpawnFloatingText(pos + Vector3.up * 1.68f, "ESCALATED!", RoomPalette.Hex("#FF3B30"), 2.3f, 0.080f, 1.25f);
+            SpawnRepairSparkBurst(pos + Vector3.up * 0.70f);
+        }
+
+        private void OnRoomTemplateSaved(RoomTemplateSavedEvent evt)
+        {
+            Vector3 pos = ResolveReceptionOrFallback();
+            if (_buildToolController == null)
+            {
+                _buildToolController = FindAnyObjectByType<BuildToolController>();
+            }
+
+            if (_buildToolController != null && _buildToolController.SelectedRoomId.HasValue &&
+                _worldView != null && _worldView.TryGetRoomCenter(_buildToolController.SelectedRoomId.Value, out Vector3 rPos))
+            {
+                pos = rPos;
+            }
+
+            Color tint = RoomPalette.Hex("#58D6F7");
+            SpawnFloatingText(pos + Vector3.up * 1.50f, "TEMPLATE SAVED", tint, 2.0f, 0.072f, 1.15f);
+            SpawnSparkleBurst(pos + Vector3.up * 0.68f, tint);
         }
     }
 }

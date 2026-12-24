@@ -29,6 +29,11 @@ namespace Hotelium.Presentation.UI
         private Text _capExVal;
         private Text _debtVal;
         private Text _netFlowVal;
+        private Text _gopparVal;
+        private Text _directPctVal;
+        private Text _commissionsVal;
+        private Text _ancillaryVal;
+        private Text _serviceRecVal;
         private Text _avgMetricsLabel;
 
         private RectTransform _snapshotsContent;
@@ -78,6 +83,14 @@ namespace Hotelium.Presentation.UI
             _capExVal = CreateMiniMetric(pnlRow2, "CAPEX (NET)", "\u20AC0");
             _debtVal = CreateMiniMetric(pnlRow2, "DEBT SERVICE", "\u20AC0");
             _netFlowVal = CreateMiniMetric(pnlRow2, "NET CASH FLOW", "\u20AC0");
+
+            UiFactory.CreateDivider(topCard);
+            RectTransform pnlRow3 = UiFactory.CreateRow("PnlRow3", topCard, 6f);
+            _gopparVal = CreateMiniMetric(pnlRow3, "GOPPAR", "\u20AC0");
+            _directPctVal = CreateMiniMetric(pnlRow3, "DIRECT %", "50%");
+            _commissionsVal = CreateMiniMetric(pnlRow3, "COMMISSIONS", "\u20AC0");
+            _ancillaryVal = CreateMiniMetric(pnlRow3, "ANCILLARY", "\u20AC0");
+            _serviceRecVal = CreateMiniMetric(pnlRow3, "SVC RECOVERY", "\u20AC0");
 
             _avgMetricsLabel = UiFactory.CreateLabel("AvgMetrics", topCard, "Avg Occ: 0.0%  \u00B7  ADR: \u20AC0  \u00B7  RevPAR: \u20AC0", UiTheme.FontCaption, UiTheme.TextMuted);
             UiFactory.SetLayout(_avgMetricsLabel.gameObject, prefHeight: 16f);
@@ -164,9 +177,25 @@ namespace Hotelium.Presentation.UI
             _netFlowVal.text = UiTheme.FormatMoney(fin.TotalNetCashFlow, sym, includePlus: true);
             _netFlowVal.color = SignColor(fin.TotalNetCashFlow);
 
+            _gopparVal.text = UiTheme.FormatMoney(fin.Goppar, sym);
+            _gopparVal.color = fin.Goppar > 0m ? UiTheme.AccentGold : (fin.Goppar < 0m ? UiTheme.Danger : UiTheme.TextPrimary);
+
+            _directPctVal.text = fin.DirectSharePct.ToString("0") + "%";
+            _directPctVal.color = UiTheme.Info;
+
+            _commissionsVal.text = UiTheme.FormatMoney(fin.TotalChannelCommissions, sym);
+            _commissionsVal.color = fin.TotalChannelCommissions > 0m ? UiTheme.Warning : UiTheme.TextSecondary;
+
+            _ancillaryVal.text = UiTheme.FormatMoney(fin.TotalAncillaryRevenue, sym);
+            _ancillaryVal.color = fin.TotalAncillaryRevenue > 0m ? UiTheme.Success : UiTheme.TextSecondary;
+
+            _serviceRecVal.text = UiTheme.FormatMoney(fin.TotalServiceRecovery, sym);
+            _serviceRecVal.color = fin.TotalServiceRecovery > 0m ? UiTheme.Danger : UiTheme.TextSecondary;
+
             _avgMetricsLabel.text = "Avg Occ: " + fin.AverageOccupancyPercent.ToString("0.0") + "%  \u00B7  " +
-                                    "Avg ADR: " + UiTheme.FormatMoney(fin.AverageAdr, sym) + "  \u00B7  " +
-                                    "Avg RevPAR: " + UiTheme.FormatMoney(fin.AverageRevPar, sym) + "  \u00B7  Range: " + fin.RangeDays + "d";
+                                    "ADR: " + UiTheme.FormatMoney(fin.AverageAdr, sym) + "  \u00B7  " +
+                                    "RevPAR: " + UiTheme.FormatMoney(fin.AverageRevPar, sym) + "  \u00B7  " +
+                                    "Avg GOPPAR: " + UiTheme.FormatMoney(fin.AverageGoppar, sym) + "  \u00B7  " + fin.RangeDays + "d";
 
             int snapCount = fin.DailySnapshots != null ? fin.DailySnapshots.Count : 0;
             int txCount = fin.RecentTransactions != null ? fin.RecentTransactions.Count : 0;

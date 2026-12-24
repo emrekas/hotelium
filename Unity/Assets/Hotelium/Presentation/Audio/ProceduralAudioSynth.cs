@@ -14,17 +14,29 @@ namespace Hotelium.Presentation.Audio
         public const float FadeSeconds = 0.005f;
         private const float TwoPi = Mathf.PI * 2f;
 
+        public const int PriorityRoutine = 0;
+        public const int PriorityInteractive = 1;
+        public const int PriorityAlert = 2;
+        public const int PriorityFanfare = 3;
+
         public sealed class CueData
         {
             public readonly AudioClip Clip;
             public readonly float BaseVolume;
             public readonly bool IsLoop;
+            public readonly int Priority;
 
             public CueData(AudioClip clip, float baseVolume, bool isLoop)
+                : this(clip, baseVolume, isLoop, PriorityRoutine)
+            {
+            }
+
+            public CueData(AudioClip clip, float baseVolume, bool isLoop, int priority)
             {
                 Clip = clip;
                 BaseVolume = baseVolume;
                 IsLoop = isLoop;
+                Priority = priority;
             }
         }
 
@@ -32,19 +44,23 @@ namespace Hotelium.Presentation.Audio
         {
             var cues = new Dictionary<string, CueData>(StringComparer.Ordinal);
 
-            cues["ambient_lobby_loop"] = new CueData(CreateAmbientLobbyLoop(), 0.08f, true);
-            cues["ui_click"] = new CueData(CreateUiClick(), 0.15f, false);
-            cues["ui_hover"] = new CueData(CreateUiHover(), 0.05f, false);
-            cues["build_place"] = new CueData(CreateBuildPlace(), 0.25f, false);
-            cues["demolish"] = new CueData(CreateDemolish(), 0.30f, false);
-            cues["cash_in"] = new CueData(CreateCashIn(), 0.20f, false);
-            cues["cash_out"] = new CueData(CreateCashOut(), 0.16f, false);
-            cues["checkin_bell"] = new CueData(CreateCheckinBell(), 0.22f, false);
-            cues["clean_sparkle"] = new CueData(CreateCleanSparkle(), 0.18f, false);
-            cues["repair_wrench"] = new CueData(CreateRepairWrench(), 0.22f, false);
-            cues["tier_unlock"] = new CueData(CreateTierUnlock(), 0.32f, false);
-            cues["alert_warn"] = new CueData(CreateAlertWarn(), 0.22f, false);
-            cues["guest_review"] = new CueData(CreateGuestReview(), 0.18f, false);
+            cues["ambient_lobby_loop"] = new CueData(CreateAmbientLobbyLoop(), 0.08f, true, PriorityRoutine);
+            cues["ui_click"] = new CueData(CreateUiClick(), 0.15f, false, PriorityInteractive);
+            cues["ui_hover"] = new CueData(CreateUiHover(), 0.05f, false, PriorityInteractive);
+            cues["undo_tick"] = new CueData(CreateUndoTick(), 0.15f, false, PriorityInteractive);
+            cues["build_place"] = new CueData(CreateBuildPlace(), 0.25f, false, PriorityInteractive);
+            cues["demolish"] = new CueData(CreateDemolish(), 0.30f, false, PriorityInteractive);
+            cues["cash_in"] = new CueData(CreateCashIn(), 0.20f, false, PriorityRoutine);
+            cues["cash_out"] = new CueData(CreateCashOut(), 0.16f, false, PriorityRoutine);
+            cues["checkin_bell"] = new CueData(CreateCheckinBell(), 0.22f, false, PriorityRoutine);
+            cues["clean_sparkle"] = new CueData(CreateCleanSparkle(), 0.18f, false, PriorityRoutine);
+            cues["repair_wrench"] = new CueData(CreateRepairWrench(), 0.22f, false, PriorityRoutine);
+            cues["tier_unlock"] = new CueData(CreateTierUnlock(), 0.32f, false, PriorityFanfare);
+            cues["critic_reveal"] = new CueData(CreateCriticReveal(), 0.30f, false, PriorityFanfare);
+            cues["alert_warn"] = new CueData(CreateAlertWarn(), 0.22f, false, PriorityAlert);
+            cues["incident_alert"] = new CueData(CreateIncidentAlert(), 0.24f, false, PriorityAlert);
+            cues["incident_resolved"] = new CueData(CreateIncidentResolved(), 0.22f, false, PriorityInteractive);
+            cues["guest_review"] = new CueData(CreateGuestReview(), 0.18f, false, PriorityRoutine);
 
             return cues;
         }
@@ -320,6 +336,135 @@ namespace Hotelium.Presentation.Audio
             NormalizePeak(samples, 0.82f);
             ApplyEdgeFade(samples);
             return CreateClip("guest_review", samples);
+        }
+
+        private static AudioClip CreateCriticReveal()
+        {
+            int count = Mathf.RoundToInt(0.950f * SampleRate);
+            float[] samples = new float[count];
+            AddSparkleNote(samples, 523.25f, 0.000f, 0.450f, 0.56f);
+            AddSparkleNote(samples, 659.25f, 0.110f, 0.450f, 0.62f);
+            AddSparkleNote(samples, 783.99f, 0.220f, 0.480f, 0.68f);
+            AddSparkleNote(samples, 1174.66f, 0.330f, 0.620f, 0.78f);
+            NormalizePeak(samples, 0.86f);
+            ApplyEdgeFade(samples);
+            return CreateClip("critic_reveal", samples);
+        }
+
+        private static AudioClip CreateIncidentAlert()
+        {
+            int count = Mathf.RoundToInt(0.420f * SampleRate);
+            float[] samples = new float[count];
+            AddMarimbaNote(samples, 587.33f, 0.000f, 0.200f, 0.78f);
+            AddMarimbaNote(samples, 440.00f, 0.155f, 0.265f, 0.72f);
+            NormalizePeak(samples, 0.80f);
+            ApplyEdgeFade(samples);
+            return CreateClip("incident_alert", samples);
+        }
+
+        private static AudioClip CreateIncidentResolved()
+        {
+            int count = Mathf.RoundToInt(0.240f * SampleRate);
+            float[] samples = new float[count];
+
+            int popLen = Mathf.RoundToInt(0.115f * SampleRate);
+            float popPhase = 0f;
+            for (int i = 0; i < popLen && i < count; i++)
+            {
+                float p = (float)i / popLen;
+                float freq = Mathf.Lerp(340f, 760f, 1f - (1f - p) * (1f - p));
+                popPhase += TwoPi * freq / SampleRate;
+                float attack = Mathf.Min(1f, p / 0.08f);
+                float env = attack * Mathf.Exp(-p * 3.8f);
+                samples[i] += Mathf.Sin(popPhase) * env * 0.72f;
+            }
+
+            AddWarmNote(samples, 783.99f, 0.075f, 0.165f, 0.78f, 0.25f);
+            NormalizePeak(samples, 0.82f);
+            ApplyEdgeFade(samples);
+            return CreateClip("incident_resolved", samples);
+        }
+
+        private static AudioClip CreateUndoTick()
+        {
+            int count = Mathf.RoundToInt(0.055f * SampleRate);
+            float[] samples = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float p = (float)i / count;
+                float freq = Mathf.Lerp(580f, 460f, p);
+                phase += TwoPi * freq / SampleRate;
+
+                float env;
+                if (p < 0.78f)
+                {
+                    float r = p / 0.78f;
+                    env = r * r;
+                }
+                else
+                {
+                    float tail = (p - 0.78f) / 0.22f;
+                    env = Mathf.Exp(-tail * 5.0f);
+                }
+
+                float wave = Mathf.Sin(phase) * 0.75f + TriangleWave(phase * 1.5f) * 0.25f;
+                samples[i] = wave * env * 0.80f;
+            }
+
+            NormalizePeak(samples, 0.72f);
+            ApplyEdgeFade(samples);
+            return CreateClip("undo_tick", samples);
+        }
+
+        private static void AddSparkleNote(float[] buffer, float freq, float startSec, float durSec, float amp)
+        {
+            int start = Mathf.Max(0, Mathf.RoundToInt(startSec * SampleRate));
+            int len = Mathf.Max(1, Mathf.RoundToInt(durSec * SampleRate));
+            int end = Mathf.Min(buffer.Length, start + len);
+            float phase = 0f;
+            float shimmerPhase = 0f;
+
+            for (int i = start; i < end; i++)
+            {
+                float p = (float)(i - start) / len;
+                phase += TwoPi * freq / SampleRate;
+                shimmerPhase += TwoPi * (freq * 2f) / SampleRate;
+
+                float attack = Mathf.Min(1f, p / 0.04f);
+                float bodyEnv = attack * Mathf.Exp(-p * 3.1f);
+                float shimmerEnv = attack * Mathf.Exp(-p * 5.4f);
+
+                float body = Mathf.Sin(phase) * 0.74f + TriangleWave(phase) * 0.26f;
+                float shimmer = Mathf.Sin(shimmerPhase) * 0.24f;
+                buffer[i] += (body * bodyEnv + shimmer * shimmerEnv) * amp;
+            }
+        }
+
+        private static void AddMarimbaNote(float[] buffer, float freq, float startSec, float durSec, float amp)
+        {
+            int start = Mathf.Max(0, Mathf.RoundToInt(startSec * SampleRate));
+            int len = Mathf.Max(1, Mathf.RoundToInt(durSec * SampleRate));
+            int end = Mathf.Min(buffer.Length, start + len);
+            float phase = 0f;
+            float overtonePhase = 0f;
+
+            for (int i = start; i < end; i++)
+            {
+                float t = (float)(i - start) / SampleRate;
+                float p = (float)(i - start) / len;
+                phase += TwoPi * freq / SampleRate;
+                overtonePhase += TwoPi * (freq * 4f) / SampleRate;
+
+                float attack = Mathf.Min(1f, t / 0.003f);
+                float bodyEnv = attack * Mathf.Exp(-p * 5.8f);
+                float barEnv = attack * Mathf.Exp(-p * 26.0f);
+
+                float fundamental = Mathf.Sin(phase) * 0.88f;
+                float barOvertone = Mathf.Sin(overtonePhase) * 0.16f;
+                buffer[i] += (fundamental * bodyEnv + barOvertone * barEnv) * amp;
+            }
         }
 
         private static void AddNote(float[] buffer, float freq, float startSec, float durSec, float amp, bool triangle)

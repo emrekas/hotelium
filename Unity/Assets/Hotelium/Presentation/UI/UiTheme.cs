@@ -80,8 +80,8 @@ namespace Hotelium.Presentation.UI
         public const int FontKpiValue = 16;
 
         // Shared layout dimensions (1920x1080 reference canvas)
-        public const float TopBarMainHeight = 52f;
-        public const float TopBarSubHeight = 34f;
+        public const float TopBarMainHeight = 56f;
+        public const float TopBarSubHeight = 40f;
         public const float TopBarTotalHeight = TopBarMainHeight + TopBarSubHeight;
         public const float OverdraftBannerHeight = 26f;
         public const float BottomHintHeight = 24f;
@@ -345,7 +345,67 @@ namespace Hotelium.Presentation.UI
                 case OperationalTaskType.OutOfOrderRepair: return "OOO Repair";
                 case OperationalTaskType.Rest: return "Break";
                 case OperationalTaskType.Inspection: return "Inspect";
+                case OperationalTaskType.IncidentResponse: return "Incident";
                 default: return type.ToString();
+            }
+        }
+
+        public static string FormatWeatherShort(WeatherCondition weather)
+        {
+            switch (weather)
+            {
+                case WeatherCondition.Sunny: return "SUN";
+                case WeatherCondition.Cloudy: return "CLD";
+                case WeatherCondition.Rainy: return "RAIN";
+                case WeatherCondition.Stormy: return "STRM";
+                default: return weather.ToString().ToUpperInvariant();
+            }
+        }
+
+        public static Sprite GetWeatherIcon(WeatherCondition weather)
+        {
+            switch (weather)
+            {
+                case WeatherCondition.Sunny: return UiIcons.WeatherSun;
+                case WeatherCondition.Cloudy: return UiIcons.WeatherCloud;
+                case WeatherCondition.Rainy:
+                case WeatherCondition.Stormy:
+                    return UiIcons.WeatherRain;
+                default:
+                    return UiIcons.WeatherSun;
+            }
+        }
+
+        public static string FormatIncidentType(IncidentType type)
+        {
+            switch (type)
+            {
+                case IncidentType.PlumbingLeak: return "Plumbing Leak";
+                case IncidentType.PowerFlicker: return "Power Flicker";
+                case IncidentType.NoiseComplaint: return "Noise Complaint";
+                case IncidentType.Lockout: return "Room Lockout";
+                default: return type.ToString();
+            }
+        }
+
+        public static string FormatPressureLevel(StaffPressureLevel level)
+        {
+            switch (level)
+            {
+                case StaffPressureLevel.Low: return "Low";
+                case StaffPressureLevel.Normal: return "Normal";
+                case StaffPressureLevel.High: return "High";
+                default: return level.ToString();
+            }
+        }
+
+        public static string FormatBookingChannel(BookingChannel channel)
+        {
+            switch (channel)
+            {
+                case BookingChannel.Direct: return "Direct";
+                case BookingChannel.Ota: return "OTA";
+                default: return channel.ToString();
             }
         }
 

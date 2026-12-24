@@ -26,6 +26,12 @@ namespace Hotelium.Presentation.UI
         private RectTransform _connBadge;
         private Text _costLabel;
 
+        private GameObject _incidentCardGo;
+        private Text _incidentTitleLabel;
+        private Text _incidentBodyLabel;
+        private Button _btnCompensate;
+        private System.Guid? _activeIncidentId;
+
         private RectTransform _starMeter;
         private Text _qualityScoreText;
 
@@ -42,6 +48,9 @@ namespace Hotelium.Presentation.UI
         private GameObject _shopSection;
         private RectTransform _shopListContent;
         private string _lastShopSig = string.Empty;
+
+        private InputField _templateNameInput;
+        private Button _btnSaveTemplate;
 
         private Button _btnEmergencyRepair;
         private Button _btnDemolish;
@@ -85,6 +94,28 @@ namespace Hotelium.Presentation.UI
 
             UiFactory.CreateDivider(fill);
 
+            // Urgent Incident Resolve Card (only shown when room has active incident)
+            RectTransform incCard = UiFactory.CreateCard("IncidentCard", fill, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(8, 8, 6, 6), 4f, false, UiTheme.Danger);
+            _incidentCardGo = UiFactory.GetCardRoot(incCard).gameObject;
+            RectTransform incTop = UiFactory.CreateRow("IncTop", incCard, 5f);
+            RectTransform incIcon = UiFactory.CreateRect("Icon", incTop);
+            UiFactory.AddIconImage(incIcon.gameObject, UiIcons.AlertBell, UiTheme.Danger, false);
+            UiFactory.SetLayout(incIcon.gameObject, minWidth: 13f, minHeight: 13f, prefWidth: 13f, prefHeight: 13f);
+            _incidentTitleLabel = UiFactory.CreateLabel("IncTitle", incTop, "INCIDENT", 10, UiTheme.Danger, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_incidentTitleLabel.gameObject, flexWidth: 1f, prefHeight: 15f);
+
+            _incidentBodyLabel = UiFactory.CreateLabel("IncBody", incCard, string.Empty, 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Normal, wrap: true);
+            UiFactory.SetLayout(_incidentBodyLabel.gameObject, minHeight: 24f);
+
+            RectTransform incBtns = UiFactory.CreateRow("IncBtns", incCard, 4f);
+            _btnCompensate = UiFactory.CreateButton("Comp80", incBtns, "Comp 80%\n(+recovery)", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.Compensate80Pct), 9, 0f, 30f, UiTheme.Success);
+            UiFactory.SetLayout(_btnCompensate.gameObject, flexWidth: 1.35f);
+            Button btnFix = UiFactory.CreateButton("QuickRepair", incBtns, "Quick\nRepair", UiTheme.WarningBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.QuickRepair), 9, 0f, 30f, UiTheme.Warning);
+            UiFactory.SetLayout(btnFix.gameObject, flexWidth: 0.9f);
+            Button btnApol = UiFactory.CreateButton("Apologize", incBtns, "Apologize", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => OnResolveIncidentClicked(IncidentResponse.ApologizeOnly), 9, 0f, 30f);
+            UiFactory.SetLayout(btnApol.gameObject, flexWidth: 0.85f);
+            _incidentCardGo.SetActive(false);
+
             // Quality stars + Connectivity
             RectTransform qualityRow = UiFactory.CreateRow("QualityRow", fill, 6f);
             _starMeter = UiTheme.CreateStarRatingMeter("StarMeter", qualityRow, 3, 5, 11f, 3f);
@@ -125,6 +156,12 @@ namespace Hotelium.Presentation.UI
 
             RectTransform shopScroll = UiFactory.CreateScrollView("ShopScroll", shopCol, out _shopListContent, out _, 4f, new RectOffset(0, 2, 0, 2), true);
             UiFactory.SetLayout(shopScroll.gameObject, flexHeight: 1f, minHeight: 60f);
+
+            // Save Blueprint Template row
+            RectTransform tmplRow = UiFactory.CreateRow("SaveTemplateRow", fill, 5f);
+            _templateNameInput = UiFactory.CreateInputField("TmplName", tmplRow, "Template name...", string.Empty, InputField.ContentType.Standard, 26f, 11);
+            UiFactory.SetLayout(_templateNameInput.gameObject, flexWidth: 1f);
+            _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save Template", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 114f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
 
             // Bottom Action buttons
             RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 6f);
@@ -205,6 +242,22 @@ namespace Hotelium.Presentation.UI
             _titleLabel.text = string.IsNullOrEmpty(r.Label) ? UiTheme.FormatRoomCategory(r.Category) : r.Label;
             UiFactory.SetBadgeText(_categoryBadge, UiTheme.FormatRoomCategory(r.Category), UiTheme.AccentSoft, UiTheme.Info);
 
+            // Active incident card lookup
+            HotelIncidentDto roomIncident = FindIncidentForRoom(game, r);
+            if (roomIncident != null)
+            {
+                _activeIncidentId = roomIncident.Id;
+                _incidentCardGo.SetActive(true);
+                _incidentTitleLabel.text = "URGENT: " + UiTheme.FormatIncidentType(roomIncident.Type).ToUpperInvariant() + " (" + Mathf.Max(0, roomIncident.MinutesRemaining) + "m left)";
+                _incidentBodyLabel.text = string.IsNullOrEmpty(roomIncident.Summary) ? "Resolve before escalation damages reputation." : roomIncident.Summary;
+                UiFactory.SetButtonText(_btnCompensate, "Comp 80% " + UiTheme.FormatMoney(roomIncident.SuggestedCompensation, sym) + "\n(+svc recovery)");
+            }
+            else
+            {
+                _activeIncidentId = null;
+                _incidentCardGo.SetActive(false);
+            }
+
             // Quality rating (tofu-safe 5-pip meter)
             int stars = Mathf.Clamp(r.RoomQualityStars, 1, 5);
             UiTheme.UpdateStarRatingMeter(_starMeter, stars);
@@ -268,7 +321,9 @@ namespace Hotelium.Presentation.UI
             IReadOnlyList<FurnitureItemDto> catalog = game.GetFurnitureCatalog(r.Category);
             bool hasShop = catalog != null && catalog.Count > 0;
             _shopSection.SetActive(hasShop);
-            float targetHeight = hasShop ? (isGuest ? 492f : 390f) : (isGuest ? 268f : 158f);
+            float incidentExtra = roomIncident != null ? 92f : 0f;
+            float targetHeight = (hasShop ? (isGuest ? 524f : 422f) : (isGuest ? 300f : 192f)) + incidentExtra;
+            targetHeight = Mathf.Min(targetHeight, 690f);
             _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, targetHeight);
 
             if (hasShop)
@@ -433,12 +488,70 @@ namespace Hotelium.Presentation.UI
 
         private void OnCloseClicked()
         {
+            if (_root != null)
+            {
+                _root.ClearRoomInspectorOverride();
+            }
+
             if (_root.BuildTool != null)
             {
                 _root.BuildTool.ClearSelection();
             }
 
             _panelGo.SetActive(false);
+        }
+
+        private void OnResolveIncidentClicked(IncidentResponse response)
+        {
+            if (!_activeIncidentId.HasValue || _root == null) return;
+            _root.ResolveIncidentFromUi(_activeIncidentId.Value, response);
+        }
+
+        private void OnSaveTemplateClicked()
+        {
+            if (!_currentRoomId.HasValue || _root == null || _root.Game == null) return;
+            string tmplName = _templateNameInput != null ? _templateNameInput.text : string.Empty;
+            if (string.IsNullOrWhiteSpace(tmplName))
+            {
+                tmplName = _titleLabel != null && !string.IsNullOrWhiteSpace(_titleLabel.text)
+                    ? _titleLabel.text + " Tmpl"
+                    : "Blueprint";
+            }
+
+            CommandResult<RoomBlueprintDto> res = _root.Game.SaveRoomTemplate(_currentRoomId.Value, tmplName.Trim());
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                if (_templateNameInput != null) _templateNameInput.SetTextWithoutNotify(string.Empty);
+                _root.ShowToast("Saved blueprint '" + res.Value.Name + "'!", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private static HotelIncidentDto FindIncidentForRoom(IGameApplicationService game, PlacedRoomDto room)
+        {
+            if (game == null || room == null) return null;
+            IReadOnlyList<HotelIncidentDto> incidents = game.GetActiveIncidents();
+            if (incidents == null || incidents.Count == 0) return null;
+
+            for (int i = 0; i < incidents.Count; i++)
+            {
+                HotelIncidentDto inc = incidents[i];
+                if (inc.TargetPlacedRoomId.HasValue && inc.TargetPlacedRoomId.Value == room.Id)
+                {
+                    return inc;
+                }
+
+                if (room.LinkedUnitId.HasValue && inc.TargetUnitId.HasValue && inc.TargetUnitId.Value == room.LinkedUnitId.Value)
+                {
+                    return inc;
+                }
+            }
+
+            return null;
         }
     }
 }

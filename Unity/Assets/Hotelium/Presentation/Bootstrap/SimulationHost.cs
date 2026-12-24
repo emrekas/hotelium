@@ -4,6 +4,8 @@ using Hotelium.Application.Common;
 using Hotelium.Application.Events;
 using Hotelium.Application.Queries;
 using Hotelium.Domain.Common;
+using Hotelium.Presentation.Build;
+using Hotelium.Presentation.World;
 using Hotelium.Simulation.Clock;
 using TMPro;
 using UnityEngine;
@@ -20,6 +22,8 @@ namespace Hotelium.Presentation.Bootstrap
     public sealed class SimulationHost : MonoBehaviour
     {
         [SerializeField] private GameBootstrap _bootstrap;
+        [SerializeField] private OverlayController _overlayController;
+        [SerializeField] private BuildToolController _buildToolController;
         [SerializeField] private bool _allowHotkeys = true;
 
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
@@ -170,6 +174,35 @@ namespace Hotelium.Presentation.Bootstrap
                 return;
             }
 
+            bool ctrlHeld = Input.GetKey(KeyCode.LeftControl) ||
+                            Input.GetKey(KeyCode.RightControl) ||
+                            Input.GetKey(KeyCode.LeftCommand) ||
+                            Input.GetKey(KeyCode.RightCommand);
+            if (ctrlHeld)
+            {
+                if (Input.GetKeyDown(KeyCode.Z))
+                {
+                    EnsureSceneControllers();
+                    if (_buildToolController != null)
+                    {
+                        _buildToolController.UndoBuild();
+                    }
+
+                    return;
+                }
+
+                if (Input.GetKeyDown(KeyCode.Y))
+                {
+                    EnsureSceneControllers();
+                    if (_buildToolController != null)
+                    {
+                        _buildToolController.RedoBuild();
+                    }
+
+                    return;
+                }
+            }
+
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 game.TogglePause();
@@ -189,6 +222,67 @@ namespace Hotelium.Presentation.Bootstrap
             {
                 game.SetSpeed(SimulationSpeed.VeryFast4x);
                 _isDirty = true;
+            }
+            else if (Input.GetKeyDown(KeyCode.Alpha0) || Input.GetKeyDown(KeyCode.Keypad0))
+            {
+                EnsureSceneControllers();
+                if (_overlayController != null)
+                {
+                    _overlayController.ToggleWalls();
+                }
+            }
+            else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6))
+            {
+                EnsureSceneControllers();
+                if (_overlayController != null)
+                {
+                    _overlayController.ToggleLabels();
+                }
+            }
+            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7))
+            {
+                ToggleOverlayMode(OverlayMode.Quality);
+            }
+            else if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8))
+            {
+                ToggleOverlayMode(OverlayMode.RoomCondition);
+            }
+            else if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9))
+            {
+                ToggleOverlayMode(OverlayMode.Connectivity);
+            }
+        }
+
+        private void ToggleOverlayMode(OverlayMode target)
+        {
+            EnsureSceneControllers();
+            if (_overlayController == null)
+            {
+                return;
+            }
+
+            OverlayMode next = _overlayController.CurrentMode == target ? OverlayMode.None : target;
+            _overlayController.SetMode(next);
+        }
+
+        private void EnsureSceneControllers()
+        {
+            if (_overlayController == null)
+            {
+                _overlayController = GetComponent<OverlayController>();
+                if (_overlayController == null)
+                {
+                    _overlayController = FindAnyObjectByType<OverlayController>();
+                }
+            }
+
+            if (_buildToolController == null)
+            {
+                _buildToolController = GetComponent<BuildToolController>();
+                if (_buildToolController == null)
+                {
+                    _buildToolController = FindAnyObjectByType<BuildToolController>();
+                }
             }
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
@@ -26,6 +27,15 @@ namespace Hotelium.Presentation.UI
         private Button _btnDemolish;
         private Button _btnRotate;
         private Button _btnDoor;
+        private Button _btnUndo;
+        private Button _btnRedo;
+        private Button _btnBlueprints;
+
+        private RectTransform _blueprintsPopupRt;
+        private RectTransform _blueprintsContent;
+        private string _lastBlueprintsSig = string.Empty;
+
+        public bool IsBlueprintsOpen { get { return _blueprintsPopupRt != null && _blueprintsPopupRt.gameObject.activeSelf; } }
 
         private Transform _roomTypesContainer;
         private readonly List<RoomTypeButtonEntry> _roomTypeButtons = new List<RoomTypeButtonEntry>();
@@ -150,10 +160,50 @@ namespace Hotelium.Presentation.UI
 
             UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
 
-            // Right utility actions
-            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainFill, "Rotate\n[R]", UiIcons.Rotate, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 10, 68f, 56f, null, FontStyle.Bold, 17f);
-            _btnDoor = UiFactory.CreateButton("Tool_Door", mainFill, "Door\n[Tab]", UiIcons.Door, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 10, 66f, 56f, null, FontStyle.Bold, 17f);
-            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainFill, "Demolish\n50% Ref.", UiIcons.Trash, UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 10, 86f, 56f, UiTheme.Danger, FontStyle.Bold, 17f);
+            // Right utility actions (Undo/Redo + Blueprints + Rotate/Door/Demolish)
+            _btnUndo = UiFactory.CreateButton("Tool_Undo", mainFill, "Undo\n[C+Z]", UiIcons.Undo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnUndoClicked, 10, 62f, 56f, null, FontStyle.Bold, 16f);
+            _btnRedo = UiFactory.CreateButton("Tool_Redo", mainFill, "Redo\n[C+Y]", UiIcons.Redo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRedoClicked, 10, 62f, 56f, null, FontStyle.Bold, 16f);
+            _btnBlueprints = UiFactory.CreateButton("Tool_Blueprints", mainFill, "Blueprints\n[0]", UiIcons.Blueprint, UiTheme.BtnNeutral, UiTheme.Info, ToggleBlueprintsPopup, 10, 82f, 56f, null, FontStyle.Bold, 16f);
+            UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
+            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainFill, "Rotate\n[R]", UiIcons.Rotate, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 10, 64f, 56f, null, FontStyle.Bold, 17f);
+            _btnDoor = UiFactory.CreateButton("Tool_Door", mainFill, "Door\n[Tab]", UiIcons.Door, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 10, 62f, 56f, null, FontStyle.Bold, 17f);
+            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainFill, "Demolish\n50% Ref.", UiIcons.Trash, UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 10, 82f, 56f, UiTheme.Danger, FontStyle.Bold, 17f);
+
+            BuildBlueprintsPopup(parent);
+        }
+
+        private void BuildBlueprintsPopup(RectTransform canvasParent)
+        {
+            _blueprintsPopupRt = UiFactory.CreatePanel("BlueprintsPopup", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 10, true);
+            _blueprintsPopupRt.anchorMin = new Vector2(1f, 0f);
+            _blueprintsPopupRt.anchorMax = new Vector2(1f, 0f);
+            _blueprintsPopupRt.pivot = new Vector2(1f, 0f);
+            _blueprintsPopupRt.sizeDelta = new Vector2(340f, 300f);
+            _blueprintsPopupRt.anchoredPosition = new Vector2(-18f, UiTheme.BottomTotalHeight + 8f);
+
+            RectTransform fill = UiFactory.GetPanelFill(_blueprintsPopupRt);
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 6f, new RectOffset(10, 10, 8, 10));
+            UiFactory.Stretch(col);
+
+            RectTransform hdr = UiFactory.CreateRow("Header", col, 6f);
+            Text title = UiFactory.CreateLabel("Title", hdr, "SAVED BLUEPRINTS", 11, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
+            UiFactory.CreateButton("Close", hdr, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseBlueprintsPopup, 10, 24f, 22f);
+
+            UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
+
+            RectTransform scroll = UiFactory.CreateScrollView("BlueprintsScroll", col, out _blueprintsContent, out _, 5f);
+            UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
+
+            _blueprintsPopupRt.gameObject.SetActive(false);
+        }
+
+        public void CloseBlueprintsPopup()
+        {
+            if (_blueprintsPopupRt != null)
+            {
+                _blueprintsPopupRt.gameObject.SetActive(false);
+            }
         }
 
         public void Refresh(IGameApplicationService game, BuildToolController buildTool)
@@ -167,6 +217,9 @@ namespace Hotelium.Presentation.UI
                     _lastRoomTypesSignature = string.Empty;
                 }
 
+                if (_btnUndo != null) _btnUndo.interactable = false;
+                if (_btnRedo != null) _btnRedo.interactable = false;
+                if (_btnBlueprints != null) UiFactory.SetButtonText(_btnBlueprints, "Blueprints\n[0]");
                 return;
             }
 
@@ -175,6 +228,39 @@ namespace Hotelium.Presentation.UI
 
             RebuildRoomTypesIfChanged(types, sym);
             UpdateToolHighlights(buildTool);
+
+            // Undo / Redo live bind
+            if (_btnUndo != null)
+            {
+                _btnUndo.interactable = game.CanUndo;
+                UiFactory.SetButtonStyle(
+                    _btnUndo,
+                    game.CanUndo ? UiTheme.BtnNeutral : UiTheme.BtnDisabled,
+                    game.CanUndo ? UiTheme.TextPrimary : UiTheme.TextDisabled,
+                    game.CanUndo ? UiTheme.BorderSubtle : UiTheme.BorderSubtle);
+            }
+
+            if (_btnRedo != null)
+            {
+                _btnRedo.interactable = game.CanRedo;
+                UiFactory.SetButtonStyle(
+                    _btnRedo,
+                    game.CanRedo ? UiTheme.BtnNeutral : UiTheme.BtnDisabled,
+                    game.CanRedo ? UiTheme.TextPrimary : UiTheme.TextDisabled,
+                    game.CanRedo ? UiTheme.BorderSubtle : UiTheme.BorderSubtle);
+            }
+
+            IReadOnlyList<RoomBlueprintDto> templates = game.GetRoomTemplates();
+            int tmplCount = templates != null ? templates.Count : 0;
+            if (_btnBlueprints != null)
+            {
+                UiFactory.SetButtonText(_btnBlueprints, "Blueprints\n[" + tmplCount + "]");
+            }
+
+            if (IsBlueprintsOpen)
+            {
+                RebuildBlueprintsIfChanged(templates, sym);
+            }
         }
 
         public void UpdateGhostReadout(RoomRect? rect, decimal cost, bool isValid, string statusMessage)
@@ -359,6 +445,109 @@ namespace Hotelium.Presentation.UI
             if (_root.BuildTool != null)
             {
                 _root.BuildTool.CycleDoorSide();
+            }
+        }
+
+        private void OnUndoClicked()
+        {
+            if (_root.BuildTool != null)
+            {
+                _root.BuildTool.UndoBuild();
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnRedoClicked()
+        {
+            if (_root.BuildTool != null)
+            {
+                _root.BuildTool.RedoBuild();
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void ToggleBlueprintsPopup()
+        {
+            if (_blueprintsPopupRt == null) return;
+            bool next = !_blueprintsPopupRt.gameObject.activeSelf;
+            _blueprintsPopupRt.gameObject.SetActive(next);
+            if (next)
+            {
+                _blueprintsPopupRt.SetAsLastSibling();
+                _lastBlueprintsSig = string.Empty;
+                IGameApplicationService game = _root.Game;
+                if (game != null && game.HasActiveGame)
+                {
+                    string sym = UiTheme.GetCurrencySymbol(game.GetKpiSummary().CurrencyCode);
+                    RebuildBlueprintsIfChanged(game.GetRoomTemplates(), sym);
+                }
+            }
+        }
+
+        private void RebuildBlueprintsIfChanged(IReadOnlyList<RoomBlueprintDto> templates, string sym)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (templates != null)
+            {
+                for (int i = 0; i < templates.Count; i++)
+                {
+                    RoomBlueprintDto t = templates[i];
+                    sb.Append(t.Id).Append('|').Append(t.Name).Append('|').Append(t.EstimatedCost.ToString("0")).Append(';');
+                }
+            }
+
+            string sig = sb.ToString();
+            if (sig == _lastBlueprintsSig) return;
+            _lastBlueprintsSig = sig;
+
+            UiFactory.ClearChildren(_blueprintsContent);
+            if (templates == null || templates.Count == 0)
+            {
+                Text empty = UiFactory.CreateLabel("Empty", _blueprintsContent, "No blueprints saved yet.\nSelect a room and click Save Template.", UiTheme.FontSmall, UiTheme.TextMuted, TextAnchor.MiddleCenter, wrap: true);
+                UiFactory.SetLayout(empty.gameObject, prefHeight: 54f);
+                return;
+            }
+
+            for (int i = 0; i < templates.Count; i++)
+            {
+                RoomBlueprintDto bp = templates[i];
+                RectTransform card = UiFactory.CreateCard("Bp_" + i, _blueprintsContent, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(8, 8, 6, 6), 4f);
+
+                RectTransform top = UiFactory.CreateRow("Top", card, 5f);
+                Text nameLbl = UiFactory.CreateLabel("Name", top, bp.Name, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.SetLayout(nameLbl.gameObject, flexWidth: 1f, prefHeight: 16f);
+                UiFactory.CreateBadge("Cat", top, UiTheme.FormatRoomCategory(bp.Category), UiTheme.AccentSoft, UiTheme.Info, 9, 16f);
+
+                int furnCount = bp.InstalledFurnitureKeys != null ? bp.InstalledFurnitureKeys.Count : 0;
+                Text meta = UiFactory.CreateLabel("Meta", card, bp.Width + "\u00D7" + bp.Height + "  \u00B7  " + furnCount + " items  \u00B7  Est. " + UiTheme.FormatMoney(bp.EstimatedCost, sym), UiTheme.FontCaption, UiTheme.TextMuted);
+                UiFactory.SetLayout(meta.gameObject, prefHeight: 14f);
+
+                Guid bpId = bp.Id;
+                string bpName = bp.Name;
+                RectTransform btnRow = UiFactory.CreateRow("Btns", card, 5f);
+                Button placeBtn = UiFactory.CreateButton("Place", btnRow, "Place", UiTheme.SuccessBtn, UiTheme.TextPrimary, () =>
+                {
+                    if (_root.BuildTool != null)
+                    {
+                        _root.BuildTool.SetPlaceBlueprintMode(bpId);
+                        CloseBlueprintsPopup();
+                        _root.ShowToast("Placing blueprint '" + bpName + "' (R rotate, Esc cancel).", ToastSeverity.Info, 3.0f);
+                    }
+                }, 10, 0f, 24f, UiTheme.Success);
+                UiFactory.SetLayout(placeBtn.gameObject, flexWidth: 1f);
+
+                UiFactory.CreateButton("Del", btnRow, "Delete", UiTheme.DangerBg, UiTheme.Danger, () =>
+                {
+                    if (_root.Game == null) return;
+                    CommandResult res = _root.Game.DeleteRoomTemplate(bpId);
+                    if (!res.IsSuccess) _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+                    else
+                    {
+                        _root.ShowToast("Deleted blueprint '" + bpName + "'.", ToastSeverity.Info);
+                        _lastBlueprintsSig = string.Empty;
+                        _root.NotifyStateChanged();
+                    }
+                }, 10, 62f, 24f, UiTheme.Danger);
             }
         }
     }

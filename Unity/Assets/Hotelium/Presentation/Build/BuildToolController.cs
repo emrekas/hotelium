@@ -16,12 +16,14 @@ namespace Hotelium.Presentation.Build
     {
         Select = 0,
         PlaceRoom = 1,
-        Demolish = 2
+        Demolish = 2,
+        PlaceBlueprint = 3
     }
 
     /// <summary>
-    /// Handles room selection, click-drag room placement with live green/red ghost preview & cost label,
-    /// door auto-picking & cycling, orientation rotation, and demolition via <see cref="IGameApplicationService"/>.
+    /// Handles room/entity/incident selection, click-drag room placement and blueprint placement
+    /// with live green/red ghost preview &amp; cost label, door auto-picking &amp; cycling, rotation,
+    /// demolition, and Undo/Redo via <see cref="IGameApplicationService"/>.
     /// Zero business rules live here — authoritative validation and ledger charges execute inside Application/Domain.
     /// </summary>
     public sealed class BuildToolController : MonoBehaviour
@@ -34,6 +36,7 @@ namespace Hotelium.Presentation.Build
         private BuildToolMode _mode = BuildToolMode.Select;
         private RoomCategory _activeCategory = RoomCategory.GuestRoom;
         private RoomTypeId? _activeRoomTypeId;
+        private Guid? _activeBlueprintId;
         private bool _rotated;
         private int _doorCycleIndex;
         private bool _isDragging;
@@ -56,9 +59,11 @@ namespace Hotelium.Presentation.Build
         public BuildToolMode CurrentMode { get { return _mode; } }
         public RoomCategory ActiveCategory { get { return _activeCategory; } }
         public RoomTypeId? ActiveRoomTypeId { get { return _activeRoomTypeId; } }
+        public Guid? ActiveBlueprintId { get { return _activeBlueprintId; } }
         public PlacedRoomId? SelectedRoomId { get; private set; }
         public EmployeeId? SelectedEmployeeId { get; private set; }
         public ReservationId? SelectedGuestId { get; private set; }
+        public Guid? SelectedIncidentId { get; private set; }
         public bool IsRotated { get { return _rotated; } }
         public bool GhostIsValid { get { return _ghostIsValid; } }
         public decimal EstimatedCost { get { return _estimatedCost; } }
@@ -67,6 +72,7 @@ namespace Hotelium.Presentation.Build
         public event Action<PlacedRoomId?> OnRoomSelected;
         public event Action<EmployeeId?> OnEmployeeSelected;
         public event Action<ReservationId?> OnGuestSelected;
+        public event Action<Guid?> OnIncidentSelected;
         public event Action<BuildToolMode> OnModeChanged;
         public event Action<CommandResult> OnCommandFeedback;
         public event Action<RoomRect?, decimal, bool, string> OnGhostUpdated;
@@ -110,7 +116,7 @@ namespace Hotelium.Presentation.Build
             }
 
             bool textFocused = SimulationHost.IsTextInputFocused();
-            if (!textFocused && _mode == BuildToolMode.PlaceRoom)
+            if (!textFocused && (_mode == BuildToolMode.PlaceRoom || _mode == BuildToolMode.PlaceBlueprint))
             {
                 if (Input.GetKeyDown(KeyCode.R))
                 {
@@ -141,6 +147,9 @@ namespace Hotelium.Presentation.Build
                 case BuildToolMode.PlaceRoom:
                     UpdatePlaceRoomMode(pointerOverUi);
                     break;
+                case BuildToolMode.PlaceBlueprint:
+                    UpdatePlaceBlueprintMode(pointerOverUi);
+                    break;
                 case BuildToolMode.Demolish:
                     UpdateDemolishMode(pointerOverUi);
                     break;
@@ -165,6 +174,7 @@ namespace Hotelium.Presentation.Build
         public void SetPlaceRoomMode(RoomCategory category, RoomTypeId? roomTypeId = null)
         {
             _isDragging = false;
+            _activeBlueprintId = null;
             _activeCategory = category;
             _activeRoomTypeId = roomTypeId;
             _doorCycleIndex = 0;
@@ -177,15 +187,91 @@ namespace Hotelium.Presentation.Build
             SetModeInternal(BuildToolMode.PlaceRoom);
         }
 
+        public void SetPlaceBlueprintMode(Guid templateId)
+        {
+            _isDragging = false;
+            _activeBlueprintId = templateId == Guid.Empty ? (Guid?)null : templateId;
+            _doorCycleIndex = 0;
+            SetModeInternal(BuildToolMode.PlaceBlueprint);
+        }
+
+        public void UndoBuild()
+        {
+            IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+            if (game == null || !game.HasActiveGame || !game.CanUndo)
+            {
+                return;
+            }
+
+            CommandResult result = game.UndoBuildAction();
+            if (result.IsSuccess)
+            {
+                if (SelectedRoomId.HasValue && game.GetRoomDetails(SelectedRoomId.Value) == null)
+                {
+                    SelectRoom(null);
+                }
+
+                if (_simulationHost != null)
+                {
+                    _simulationHost.MarkDirty();
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[Hotelium] UndoBuild rejected: " + result.ErrorMessage);
+            }
+
+            Action<CommandResult> feedbackHandler = OnCommandFeedback;
+            if (feedbackHandler != null)
+            {
+                feedbackHandler(result);
+            }
+        }
+
+        public void RedoBuild()
+        {
+            IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+            if (game == null || !game.HasActiveGame || !game.CanRedo)
+            {
+                return;
+            }
+
+            CommandResult result = game.RedoBuildAction();
+            if (result.IsSuccess)
+            {
+                if (SelectedRoomId.HasValue && game.GetRoomDetails(SelectedRoomId.Value) == null)
+                {
+                    SelectRoom(null);
+                }
+
+                if (_simulationHost != null)
+                {
+                    _simulationHost.MarkDirty();
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[Hotelium] RedoBuild rejected: " + result.ErrorMessage);
+            }
+
+            Action<CommandResult> feedbackHandler = OnCommandFeedback;
+            if (feedbackHandler != null)
+            {
+                feedbackHandler(result);
+            }
+        }
+
         public void SetDemolishMode()
         {
             _isDragging = false;
+            _activeBlueprintId = null;
             SetModeInternal(BuildToolMode.Demolish);
         }
 
         public void CancelBuildTool()
         {
             _isDragging = false;
+            _activeBlueprintId = null;
             SetModeInternal(BuildToolMode.Select);
             SetGhostVisible(false);
         }
@@ -220,6 +306,12 @@ namespace Hotelium.Presentation.Build
                 SelectedGuestId = null;
                 NotifyGuestSelected(null);
             }
+
+            if (SelectedIncidentId.HasValue)
+            {
+                SelectedIncidentId = null;
+                NotifyIncidentSelected(null);
+            }
         }
 
         private void HandleEscape()
@@ -228,7 +320,7 @@ namespace Hotelium.Presentation.Build
             {
                 CancelBuildTool();
             }
-            else if (SelectedRoomId.HasValue || SelectedEmployeeId.HasValue || SelectedGuestId.HasValue)
+            else if (SelectedRoomId.HasValue || SelectedEmployeeId.HasValue || SelectedGuestId.HasValue || SelectedIncidentId.HasValue)
             {
                 ClearSelection();
             }
@@ -251,17 +343,20 @@ namespace Hotelium.Presentation.Build
 
         private void UpdateSelectMode(bool pointerOverUi)
         {
+            // Strict hitbox priority: UI > Entity (Employee/Guest) > Incident Beacon > Room > Ground.
             if (pointerOverUi || !Input.GetMouseButtonDown(0))
             {
                 return;
             }
 
-            // Raycast employees and guests FIRST (small collider radius) before rooms.
             Ray ray = _raycastCamera.ScreenPointToRay(Input.mousePosition);
             RaycastHit[] hits = Physics.SphereCastAll(ray, 0.16f, 200f);
-            float bestDist = float.MaxValue;
+            float bestEntityDist = float.MaxValue;
+            float bestIncidentDist = float.MaxValue;
             EmployeeId? pickedEmployee = null;
             ReservationId? pickedGuest = null;
+            Guid? pickedIncidentId = null;
+            PlacedRoomId? pickedIncidentRoomId = null;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -269,20 +364,29 @@ namespace Hotelium.Presentation.Build
                 if (t == null) continue;
 
                 var empTarget = t.GetComponentInParent<EmployeePickerTarget>();
-                if (empTarget != null && !empTarget.EmployeeId.IsEmpty && hits[i].distance < bestDist)
+                if (empTarget != null && !empTarget.EmployeeId.IsEmpty && hits[i].distance < bestEntityDist)
                 {
-                    bestDist = hits[i].distance;
+                    bestEntityDist = hits[i].distance;
                     pickedEmployee = empTarget.EmployeeId;
                     pickedGuest = null;
                     continue;
                 }
 
                 var guestTarget = t.GetComponentInParent<GuestPickerTarget>();
-                if (guestTarget != null && !guestTarget.ReservationId.IsEmpty && hits[i].distance < bestDist)
+                if (guestTarget != null && !guestTarget.ReservationId.IsEmpty && hits[i].distance < bestEntityDist)
                 {
-                    bestDist = hits[i].distance;
+                    bestEntityDist = hits[i].distance;
                     pickedGuest = guestTarget.ReservationId;
                     pickedEmployee = null;
+                    continue;
+                }
+
+                var incidentTarget = t.GetComponentInParent<IncidentPickerTarget>();
+                if (incidentTarget != null && incidentTarget.IncidentId != Guid.Empty && hits[i].distance < bestIncidentDist)
+                {
+                    bestIncidentDist = hits[i].distance;
+                    pickedIncidentId = incidentTarget.IncidentId;
+                    pickedIncidentRoomId = incidentTarget.PlacedRoomId;
                 }
             }
 
@@ -295,6 +399,12 @@ namespace Hotelium.Presentation.Build
             if (pickedGuest.HasValue)
             {
                 SelectGuest(pickedGuest.Value);
+                return;
+            }
+
+            if (pickedIncidentId.HasValue)
+            {
+                SelectRoom(pickedIncidentRoomId, pickedIncidentId);
                 return;
             }
 
@@ -323,6 +433,12 @@ namespace Hotelium.Presentation.Build
                 NotifyGuestSelected(null);
             }
 
+            if (SelectedIncidentId.HasValue)
+            {
+                SelectedIncidentId = null;
+                NotifyIncidentSelected(null);
+            }
+
             SelectedEmployeeId = id;
             NotifyEmployeeSelected(id);
         }
@@ -341,11 +457,17 @@ namespace Hotelium.Presentation.Build
                 NotifyEmployeeSelected(null);
             }
 
+            if (SelectedIncidentId.HasValue)
+            {
+                SelectedIncidentId = null;
+                NotifyIncidentSelected(null);
+            }
+
             SelectedGuestId = id;
             NotifyGuestSelected(id);
         }
 
-        private void SelectRoom(PlacedRoomId? roomId)
+        private void SelectRoom(PlacedRoomId? roomId, Guid? incidentId = null)
         {
             if (SelectedEmployeeId.HasValue)
             {
@@ -361,6 +483,12 @@ namespace Hotelium.Presentation.Build
 
             SelectedRoomId = roomId;
             NotifyRoomSelected(roomId);
+
+            if (SelectedIncidentId != incidentId)
+            {
+                SelectedIncidentId = incidentId;
+                NotifyIncidentSelected(incidentId);
+            }
         }
 
         private void UpdatePlaceRoomMode(bool pointerOverUi)
@@ -422,6 +550,152 @@ namespace Hotelium.Presentation.Build
                     feedbackHandler(result);
                 }
             }
+        }
+
+        private void UpdatePlaceBlueprintMode(bool pointerOverUi)
+        {
+            IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+            FloorGridReadModel grid = _worldView != null ? _worldView.CurrentGrid : null;
+            if (game == null || !game.HasActiveGame || grid == null || !_activeBlueprintId.HasValue)
+            {
+                SetGhostVisible(false);
+                return;
+            }
+
+            RoomBlueprintDto bp = FindBlueprint(game, _activeBlueprintId.Value);
+            if (bp == null)
+            {
+                SetGhostVisible(false);
+                CancelBuildTool();
+                return;
+            }
+
+            if (!_hasHoverTile)
+            {
+                SetGhostVisible(false);
+                return;
+            }
+
+            int w = _rotated ? bp.Height : bp.Width;
+            int h = _rotated ? bp.Width : bp.Height;
+            GridCoord clampedHover = ClampToGrid(_hoverTile, grid);
+            int x = Mathf.Clamp(clampedHover.X, 0, Mathf.Max(0, grid.Width - w));
+            int y = Mathf.Clamp(clampedHover.Y, 0, Mathf.Max(0, grid.Height - h));
+            var rect = new RoomRect(x, y, Mathf.Min(w, grid.Width), Mathf.Min(h, grid.Height));
+
+            _activeCategory = bp.Category;
+            _activeRoomTypeId = bp.RoomTypeId;
+            _previewRect = rect;
+            _estimatedCost = bp.EstimatedCost;
+
+            if (bp.Category == RoomCategory.Corridor)
+            {
+                _previewDoors = Array.Empty<DoorPlacement>();
+            }
+            else
+            {
+                List<DoorPlacement> validCandidates = FindValidDoorCandidates(grid, rect, bp.Category);
+                if (validCandidates.Count > 0)
+                {
+                    int idx = Mathf.Abs(_doorCycleIndex) % validCandidates.Count;
+                    _previewDoors = new[] { validCandidates[idx] };
+                }
+                else
+                {
+                    _previewDoors = Array.Empty<DoorPlacement>();
+                }
+            }
+
+            bool overlap = false;
+            for (int ty = rect.Y; ty < rect.Top && !overlap; ty++)
+            {
+                for (int tx = rect.X; tx < rect.Right; tx++)
+                {
+                    if (_worldView.GetRoomDtoAt(new GridCoord(tx, ty)) != null)
+                    {
+                        overlap = true;
+                        break;
+                    }
+                }
+            }
+
+            KpiSummaryDto kpi = game.GetKpiSummary();
+            if (!rect.IsWithinBounds(grid.Width, grid.Height))
+            {
+                SetPreviewInvalid("Out of bounds");
+            }
+            else if (overlap)
+            {
+                SetPreviewInvalid("Overlaps existing room");
+            }
+            else if (bp.Category != RoomCategory.Corridor && _previewDoors.Length == 0)
+            {
+                SetPreviewInvalid(bp.Category == RoomCategory.Reception
+                    ? "Needs door to Corridor/Entrance"
+                    : "Needs door to Corridor");
+            }
+            else if (kpi.CashBalance < _estimatedCost)
+            {
+                SetPreviewInvalid("Insufficient cash");
+            }
+            else
+            {
+                _ghostIsValid = true;
+                _ghostStatusMessage = "BP: " + bp.Name + " " + rect.Width + "x" + rect.Height + " — " + kpi.CurrencySymbol + _estimatedCost.ToString("N0");
+                NotifyGhostUpdated(rect, _estimatedCost, true, _ghostStatusMessage);
+            }
+
+            RenderPlaceGhost(grid, rect, kpi.CurrencySymbol);
+
+            if (!pointerOverUi && Input.GetMouseButtonDown(0))
+            {
+                string doorHint = _previewDoors.Length > 0 ? GetDoorSideHint(_previewDoors[0]) : null;
+                CommandResult<PlacedRoomId> result = game.PlaceRoomTemplate(bp.Id, rect.X, rect.Y, _rotated, doorHint);
+                if (!result.IsSuccess)
+                {
+                    Debug.LogWarning("[Hotelium] PlaceRoomTemplate rejected: " + result.ErrorMessage);
+                }
+                else if (_simulationHost != null)
+                {
+                    _simulationHost.MarkDirty();
+                }
+
+                Action<CommandResult> feedbackHandler = OnCommandFeedback;
+                if (feedbackHandler != null)
+                {
+                    feedbackHandler(result);
+                }
+            }
+        }
+
+        private static RoomBlueprintDto FindBlueprint(IGameApplicationService game, Guid templateId)
+        {
+            IReadOnlyList<RoomBlueprintDto> list = game.GetRoomTemplates();
+            if (list == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Id == templateId)
+                {
+                    return list[i];
+                }
+            }
+
+            return null;
+        }
+
+        private static string GetDoorSideHint(DoorPlacement door)
+        {
+            int dx = door.AdjacentTile.X - door.RoomEdgeTile.X;
+            int dy = door.AdjacentTile.Y - door.RoomEdgeTile.Y;
+            if (dy < 0) return "south";
+            if (dy > 0) return "north";
+            if (dx < 0) return "west";
+            if (dx > 0) return "east";
+            return null;
         }
 
         private void UpdateDemolishMode(bool pointerOverUi)
@@ -838,6 +1112,15 @@ namespace Hotelium.Presentation.Build
         private void NotifyGuestSelected(ReservationId? id)
         {
             Action<ReservationId?> handler = OnGuestSelected;
+            if (handler != null)
+            {
+                handler(id);
+            }
+        }
+
+        private void NotifyIncidentSelected(Guid? id)
+        {
+            Action<Guid?> handler = OnIncidentSelected;
             if (handler != null)
             {
                 handler(id);

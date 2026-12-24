@@ -4,6 +4,7 @@ using Hotelium.Application.Commands;
 using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
 using Hotelium.Domain.Common;
+using Hotelium.Domain.Operations;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,8 +19,19 @@ namespace Hotelium.Presentation.UI
     {
         private HoteliumUiRoot _root;
         private Text _summaryLabel;
+        private RectTransform _cornellBadge;
         private ShiftCoverageView _coverageView;
         private RectTransform _scrollContent;
+
+        // Global staff policy controls (persistent outside dynamic rebuild)
+        private Slider _breakThresholdSlider;
+        private Text _breakThresholdLabel;
+        private Button _btnPressureLow;
+        private Button _btnPressureNormal;
+        private Button _btnPressureHigh;
+        private Button _btnAutoBreak;
+        private StaffPolicySettings _policyState = new StaffPolicySettings();
+        private bool _policyDirtyFromUser;
 
         // Direct hire state (kept outside dynamic rebuild so controls never lose user input)
         private EmployeeRole _directRole = EmployeeRole.Receptionist;
@@ -50,11 +62,43 @@ namespace Hotelium.Presentation.UI
             RectTransform col = UiFactory.CreateColumn("StaffRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
             UiFactory.Stretch(col);
 
-            // Summary strip + 24h Shift Coverage Bar
+            // Summary strip + Cornell HK Ratio badge + 24h Shift Coverage Bar
             RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 8), 5f);
-            _summaryLabel = UiFactory.CreateLabel("SummaryLabel", summaryCard, "Staff: 0  \u00B7  Monthly Payroll: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_summaryLabel.gameObject, prefHeight: 20f);
+            RectTransform sumTop = UiFactory.CreateRow("SumTop", summaryCard, 6f);
+            _summaryLabel = UiFactory.CreateLabel("SummaryLabel", sumTop, "Staff: 0  \u00B7  Monthly Payroll: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_summaryLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
+            _cornellBadge = UiFactory.CreateBadge("CornellBadge", sumTop, "HK OK", UiTheme.SuccessBg, UiTheme.Success, 9, 19f);
             _coverageView = UiTheme.BuildShiftCoverageStrip("ShiftCoverage", summaryCard, 34f, 10f);
+
+            // Global Staff Policy dials bar
+            RectTransform policyCard = UiFactory.CreateCard("PolicyCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 5f);
+            RectTransform polTop = UiFactory.CreateRow("PolTop", policyCard, 6f);
+            Text polTitle = UiFactory.CreateLabel("PolTitle", polTop, "GLOBAL STAFF POLICY", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(polTitle.gameObject, flexWidth: 1f, prefHeight: 16f);
+            _btnAutoBreak = UiFactory.CreateButton("AutoBreakBtn", polTop, "Auto-Break: ON", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnToggleAutoBreakClicked, 10, 118f, 24f, UiTheme.Success);
+
+            RectTransform polRow1 = UiFactory.CreateRow("FatigueRow", policyCard, 8f);
+            Text fatTitle = UiFactory.CreateLabel("FatLbl", polRow1, "Break Fatigue", UiTheme.FontCaption, UiTheme.TextSecondary);
+            UiFactory.SetLayout(fatTitle.gameObject, minWidth: 82f, prefWidth: 84f, prefHeight: 20f);
+            _breakThresholdSlider = UiFactory.CreateSlider("BreakSlider", polRow1, 40f, 95f, 75f, val =>
+            {
+                _policyState.BreakFatigueThreshold = Mathf.Round(val);
+                _breakThresholdLabel.text = Mathf.RoundToInt(val) + "%";
+                _policyDirtyFromUser = true;
+            }, wholeNumbers: true, height: 22f);
+            _breakThresholdLabel = UiFactory.CreateLabel("FatVal", polRow1, "75%", UiTheme.FontCaption, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_breakThresholdLabel.gameObject, minWidth: 36f, prefWidth: 38f, prefHeight: 20f);
+            UiFactory.CreateButton("ApplyThreshold", polRow1, "Set", UiTheme.AccentSoft, UiTheme.TextPrimary, ApplyStaffPolicy, 10, 44f, 24f, UiTheme.BorderAccent);
+
+            RectTransform polRow2 = UiFactory.CreateRow("PressureRow", policyCard, 4f);
+            Text pressTitle = UiFactory.CreateLabel("PressLbl", polRow2, "Pressure", UiTheme.FontCaption, UiTheme.TextSecondary);
+            UiFactory.SetLayout(pressTitle.gameObject, minWidth: 82f, prefWidth: 84f, prefHeight: 22f);
+            _btnPressureLow = UiFactory.CreateButton("PressLow", polRow2, "Low", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetPressureLevel(StaffPressureLevel.Low), 10, 0f, 24f);
+            UiFactory.SetLayout(_btnPressureLow.gameObject, flexWidth: 1f);
+            _btnPressureNormal = UiFactory.CreateButton("PressNorm", polRow2, "Normal", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetPressureLevel(StaffPressureLevel.Normal), 10, 0f, 24f, UiTheme.BorderAccent);
+            UiFactory.SetLayout(_btnPressureNormal.gameObject, flexWidth: 1f);
+            _btnPressureHigh = UiFactory.CreateButton("PressHigh", polRow2, "High", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetPressureLevel(StaffPressureLevel.High), 10, 0f, 24f);
+            UiFactory.SetLayout(_btnPressureHigh.gameObject, flexWidth: 1f);
 
             RectTransform scroll = UiFactory.CreateScrollView("StaffScroll", col, out _scrollContent, out _, 8f);
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
@@ -133,9 +177,35 @@ namespace Hotelium.Presentation.UI
             int empCount = roster.Employees != null ? roster.Employees.Count : 0;
             int openTasks = roster.OpenTasks != null ? roster.OpenTasks.Count : 0;
             _summaryLabel.text = "Staff: " + empCount +
-                                 "  \u00B7  Monthly Payroll: " + UiTheme.FormatMoney(roster.TotalMonthlyPayroll, sym) +
-                                 "  \u00B7  Open Tasks: " + openTasks;
+                                 "  \u00B7  Payroll: " + UiTheme.FormatMoney(roster.TotalMonthlyPayroll, sym) +
+                                 "  \u00B7  Tasks: " + openTasks;
             UiFactory.SetButtonText(_btnRefreshCandidates, "Refresh (" + UiTheme.FormatMoney(roster.CandidateRefreshFee, sym) + ")");
+
+            // Cornell Housekeeping Ratio badge
+            string hkRatioText;
+            if (roster.ActiveHousekeepers <= 0)
+            {
+                hkRatioText = "0 HK (Rec " + roster.RecommendedHousekeepers + ")";
+            }
+            else
+            {
+                int approxRooms = Mathf.RoundToInt(roster.RoomsPerHousekeeper * roster.ActiveHousekeepers);
+                hkRatioText = approxRooms + " rm / " + roster.ActiveHousekeepers + " HK";
+            }
+            UiFactory.SetBadgeText(
+                _cornellBadge,
+                roster.IsHousekeepingUnderstaffed ? ("! " + hkRatioText) : hkRatioText,
+                roster.IsHousekeepingUnderstaffed ? UiTheme.WarningBg : UiTheme.SuccessBg,
+                roster.IsHousekeepingUnderstaffed ? UiTheme.Warning : UiTheme.Success);
+
+            // Sync policy dials from server when user isn't mid-drag
+            StaffPolicySettings remotePolicy = roster.StaffPolicy ?? game.GetStaffPolicy();
+            if (remotePolicy != null && (force || !_policyDirtyFromUser))
+            {
+                _policyState = remotePolicy.Clone();
+                _policyDirtyFromUser = false;
+                SyncPolicyUi();
+            }
 
             string sig = BuildSignature(roster);
             if (!force && sig == _lastRosterSig) return;
@@ -444,6 +514,70 @@ namespace Hotelium.Presentation.UI
             {
                 _root.ShowToast("Candidate pool refreshed.", ToastSeverity.Success);
                 _root.NotifyStateChanged();
+            }
+        }
+
+        private void SetPressureLevel(StaffPressureLevel level)
+        {
+            _policyState.PressureLevel = level;
+            ApplyStaffPolicy();
+        }
+
+        private void OnToggleAutoBreakClicked()
+        {
+            _policyState.AutoBreakEnabled = !_policyState.AutoBreakEnabled;
+            ApplyStaffPolicy();
+        }
+
+        private void ApplyStaffPolicy()
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+
+            _policyState.Normalize();
+            CommandResult res = game.SetStaffPolicy(_policyState.Clone());
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _policyDirtyFromUser = false;
+                SyncPolicyUi();
+                _root.ShowToast(
+                    "Staff policy updated: Break " + Mathf.RoundToInt(_policyState.BreakFatigueThreshold) +
+                    "%, " + UiTheme.FormatPressureLevel(_policyState.PressureLevel) +
+                    ", Auto-Break " + (_policyState.AutoBreakEnabled ? "ON" : "OFF") + ".",
+                    ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void SyncPolicyUi()
+        {
+            if (_breakThresholdSlider != null)
+            {
+                _breakThresholdSlider.SetValueWithoutNotify(_policyState.BreakFatigueThreshold);
+            }
+
+            if (_breakThresholdLabel != null)
+            {
+                _breakThresholdLabel.text = Mathf.RoundToInt(_policyState.BreakFatigueThreshold) + "%";
+            }
+
+            HighlightChoice(_btnPressureLow, _policyState.PressureLevel == StaffPressureLevel.Low);
+            HighlightChoice(_btnPressureNormal, _policyState.PressureLevel == StaffPressureLevel.Normal);
+            HighlightChoice(_btnPressureHigh, _policyState.PressureLevel == StaffPressureLevel.High);
+
+            if (_btnAutoBreak != null)
+            {
+                bool on = _policyState.AutoBreakEnabled;
+                UiFactory.SetButtonStyle(
+                    _btnAutoBreak,
+                    on ? UiTheme.SuccessBtn : UiTheme.BtnNeutral,
+                    on ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                    on ? UiTheme.Success : UiTheme.BorderSubtle,
+                    on ? "Auto-Break: ON" : "Auto-Break: OFF");
             }
         }
     }

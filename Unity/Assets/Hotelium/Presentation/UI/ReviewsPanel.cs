@@ -73,11 +73,24 @@ namespace Hotelium.Presentation.UI
                 Color scoreColor = r.OverallScore >= 75f ? UiTheme.Success : (r.OverallScore >= 50f ? UiTheme.Warning : UiTheme.Danger);
                 float stars = 1f + 4f * Mathf.Clamp01(r.OverallScore / 100f);
 
-                RectTransform card = UiFactory.CreateCard("Rev_" + i, _scrollContent, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 4f);
+                RectTransform card = UiFactory.CreateCard(
+                    "Rev_" + i,
+                    _scrollContent,
+                    r.IsCriticReview ? new Color(0.18f, 0.15f, 0.06f, 0.96f) : UiTheme.BgCard,
+                    r.IsCriticReview ? UiTheme.AccentGold : UiTheme.BorderSubtle,
+                    new RectOffset(10, 10, 8, 8),
+                    4f,
+                    false,
+                    r.IsCriticReview ? UiTheme.AccentGold : (Color?)null);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 6f);
                 Text starsLbl = UiFactory.CreateLabel("Stars", top, UiTheme.FormatStars(stars) + " (" + r.OverallScore.ToString("0") + ")", UiTheme.FontSmall, scoreColor, TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.SetLayout(starsLbl.gameObject, minWidth: 86f, prefWidth: 92f, prefHeight: 18f);
+
+                if (r.IsCriticReview)
+                {
+                    UiFactory.CreateBadge("Critic", top, "[CRITIC]", new Color(0.32f, 0.23f, 0.04f, 1f), UiTheme.AccentGold, 9, 17f, UiIcons.Star);
+                }
 
                 UiFactory.CreateBadge("Seg", top, UiTheme.FormatSegment(r.Segment), UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
 
@@ -88,13 +101,17 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetLayout(dayLbl.gameObject, minWidth: 48f, prefWidth: 50f, prefHeight: 18f);
 
                 Text headline = UiFactory.CreateLabel("Headline", card, r.Headline, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
-                UiFactory.SetLayout(headline.gameObject, prefHeight: 18f);
+                UiFactory.SetLayout(headline.gameObject, minHeight: 18f);
 
                 if (!string.IsNullOrEmpty(r.BodyRendered))
                 {
                     Text body = UiFactory.CreateLabel("Body", card, r.BodyRendered, UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.UpperLeft, FontStyle.Normal, wrap: true);
-                    UiFactory.SetLayout(body.gameObject, prefHeight: 32f);
+                    UiFactory.SetLayout(body.gameObject, minHeight: 18f);
                 }
+
+                // Grounded "Why" drivers pill chips
+                AppendDriverChips(card, "PosDrivers", r.PositiveDrivers, UiTheme.SuccessBg, UiTheme.Success, "+ ");
+                AppendDriverChips(card, "NegDrivers", r.NegativeDrivers, UiTheme.DangerBg, UiTheme.Danger, "- ");
 
                 // Compact 5-axis satisfaction breakdown
                 RectTransform bars1 = UiFactory.CreateRow("Scores1", card, 8f);
@@ -107,6 +124,29 @@ namespace Hotelium.Presentation.UI
                 AddMiniScore(bars2, "Facil", r.Facilities);
                 RectTransform filler = UiFactory.CreateRect("Filler", bars2);
                 UiFactory.SetLayout(filler.gameObject, flexWidth: 1f);
+            }
+        }
+
+        private static void AppendDriverChips(Transform parent, string name, IReadOnlyList<string> drivers, Color bg, Color fg, string prefix)
+        {
+            if (drivers == null || drivers.Count == 0) return;
+            RectTransform row = null;
+            int inRow = 0;
+            int rowIdx = 0;
+            for (int i = 0; i < drivers.Count; i++)
+            {
+                string d = drivers[i];
+                if (string.IsNullOrWhiteSpace(d)) continue;
+                if (row == null || inRow >= 3)
+                {
+                    row = UiFactory.CreateRow(name + "_" + rowIdx, parent, 4f, TextAnchor.MiddleLeft);
+                    rowIdx++;
+                    inRow = 0;
+                }
+
+                string label = d.Length > 28 ? d.Substring(0, 26) + ".." : d;
+                UiFactory.CreateBadge("Drv_" + i, row, prefix + label, bg, fg, 9, 17f);
+                inRow++;
             }
         }
 

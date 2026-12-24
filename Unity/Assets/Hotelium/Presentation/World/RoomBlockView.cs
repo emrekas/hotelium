@@ -23,12 +23,49 @@ namespace Hotelium.Presentation.World
         private const float BaseboardHeight = 0.08f;
         private const float BaseboardThickness = 0.025f;
         private const float BounceDuration = 0.28f;
+        private const float WallDuckHeight = 0.26f;
+        private const float WallDuckDotThreshold = 0.35f;
+        private const float IncidentBeaconBaseY = 1.42f;
+
+        private const int SideSouth = 0;
+        private const int SideNorth = 1;
+        private const int SideWest = 2;
+        private const int SideEast = 3;
+
+        // Horizontal inward normals (pointing from wall face into the room interior):
+        // dot(inwardNormal, camHorizForward) > 0.35 identifies foreground walls blocking the camera.
+        private static readonly Vector3[] SideInwardNormals =
+        {
+            new Vector3(0f, 0f, 1f),   // South
+            new Vector3(0f, 0f, -1f),  // North
+            new Vector3(1f, 0f, 0f),   // West
+            new Vector3(-1f, 0f, 0f)   // East
+        };
+
+        private static readonly string[] SideNames =
+        {
+            "Walls_South",
+            "Walls_North",
+            "Walls_West",
+            "Walls_East"
+        };
 
         private GameObject _structureRoot;
+        private Transform[] _wallSidePivots;
+        private readonly float[] _wallScaleY = { 1f, 1f, 1f, 1f };
+        private bool _wallsHidden;
+        private bool _labelsVisible = true;
         private GameObject _overlayPlate;
         private Renderer _overlayRenderer;
         private GameObject _selectionRoot;
         private GameObject _warningBeacon;
+        private GameObject _incidentBeaconRoot;
+        private GameObject _incidentBeaconVisual;
+        private IncidentPickerTarget _incidentPickerTarget;
+        private IncidentType? _activeIncidentType;
+        private Guid? _activeIncidentId;
+        private float _roomWorldW = 2f;
+        private float _roomWorldH = 2f;
         private GameObject _dirtyOverlay;
         private GameObject _brokenSparksRoot;
         private Transform[] _brokenSparks;
@@ -36,6 +73,7 @@ namespace Hotelium.Presentation.World
         private TextMesh _labelMesh;
         private Light _receptionLight;
         private DayNightController _dayNightController;
+        private UnityEngine.Camera _cachedCam;
 
         private readonly List<Material> _ownedGlowMaterials = new List<Material>();
         private readonly List<Light> _ownedLights = new List<Light>();
@@ -90,6 +128,8 @@ namespace Hotelium.Presentation.World
 
             float worldW = room.Width * tileSize;
             float worldH = room.Height * tileSize;
+            _roomWorldW = worldW;
+            _roomWorldH = worldH;
             transform.position = new Vector3(room.X * tileSize, 0f, room.Y * tileSize);
 
             string signature = BuildGeometrySignature(room, tileSize, hasRoomAt);
@@ -109,12 +149,23 @@ namespace Hotelium.Presentation.World
                 _labelMesh.text = FormatRoomLabel(room);
             }
 
+            ApplyWallScalesAndLabel();
+
+            if (_incidentBeaconRoot != null)
+            {
+                _incidentBeaconRoot.transform.localPosition = new Vector3(worldW * 0.5f, IncidentBeaconBaseY, worldH * 0.5f);
+                if (_incidentPickerTarget != null)
+                {
+                    _incidentPickerTarget.PlacedRoomId = room.Id;
+                }
+            }
+
             SetSelected(isSelected);
             ApplyOverlay(overlayColor);
 
             if (_warningBeacon != null)
             {
-                _warningBeacon.SetActive(_hasWarning && !_isOutOfOrder);
+                _warningBeacon.SetActive(_hasWarning && !_isOutOfOrder && !_activeIncidentId.HasValue);
             }
 
             if (_dirtyOverlay != null)
@@ -157,6 +208,272 @@ namespace Hotelium.Presentation.World
             }
         }
 
+        public void BindIncident(HotelIncidentDto incident)
+        {
+            if (incident == null || incident.Status != IncidentStatus.Active)
+            {
+                _activeIncidentId = null;
+                _activeIncidentType = null;
+                if (_incidentBeaconRoot != null)
+                {
+                    _incidentBeaconRoot.SetActive(false);
+                }
+
+                if (_warningBeacon != null)
+                {
+                    _warningBeacon.SetActive(_hasWarning && !_isOutOfOrder);
+                }
+
+                return;
+            }
+
+            _activeIncidentId = incident.Id;
+            if (_warningBeacon != null)
+            {
+                _warningBeacon.SetActive(false);
+            }
+
+            EnsureIncidentBeaconRoot();
+            if (!_activeIncidentType.HasValue || _activeIncidentType.Value != incident.Type || _incidentBeaconVisual == null)
+            {
+                _activeIncidentType = incident.Type;
+                RebuildIncidentBeaconVisual(incident.Type);
+            }
+
+            _incidentPickerTarget.IncidentId = incident.Id;
+            _incidentPickerTarget.PlacedRoomId = PlacedRoomId;
+            _incidentBeaconRoot.transform.localPosition = new Vector3(_roomWorldW * 0.5f, IncidentBeaconBaseY, _roomWorldH * 0.5f);
+            _incidentBeaconRoot.SetActive(true);
+        }
+
+        public void UpdateWallVisibility(
+            bool wallsHidden,
+            bool duckingEnabled,
+            Vector3 camHorizForward,
+            Vector3 focusPoint,
+            float duckRadius,
+            bool labelsVisible,
+            float dt)
+        {
+            _wallsHidden = wallsHidden;
+            _labelsVisible = labelsVisible;
+
+            if (_wallSidePivots != null)
+            {
+                Vector3 roomCenter = transform.position + new Vector3(_roomWorldW * 0.5f, 0f, _roomWorldH * 0.5f);
+                float dx = roomCenter.x - focusPoint.x;
+                float dz = roomCenter.z - focusPoint.z;
+                bool nearFocus = (dx * dx + dz * dz) <= (duckRadius * duckRadius);
+                float lerpFactor = 1f - Mathf.Exp(-11f * Mathf.Max(0f, dt));
+
+                for (int s = 0; s < 4; s++)
+                {
+                    float target;
+                    if (wallsHidden)
+                    {
+                        target = 0f;
+                    }
+                    else if (duckingEnabled && nearFocus && Vector3.Dot(SideInwardNormals[s], camHorizForward) > WallDuckDotThreshold)
+                    {
+                        target = WallDuckHeight;
+                    }
+                    else
+                    {
+                        target = 1f;
+                    }
+
+                    float cur = _wallScaleY[s];
+                    if (Mathf.Abs(cur - target) > 0.005f)
+                    {
+                        cur = Mathf.Lerp(cur, target, lerpFactor);
+                    }
+                    else
+                    {
+                        cur = target;
+                    }
+
+                    _wallScaleY[s] = cur;
+                }
+            }
+
+            ApplyWallScalesAndLabel();
+        }
+
+        private void ApplyWallScalesAndLabel()
+        {
+            if (_wallSidePivots != null)
+            {
+                for (int s = 0; s < _wallSidePivots.Length; s++)
+                {
+                    Transform p = _wallSidePivots[s];
+                    if (p == null) continue;
+                    float sy = _wallScaleY[s];
+                    bool show = sy > 0.015f;
+                    if (p.gameObject.activeSelf != show)
+                    {
+                        p.gameObject.SetActive(show);
+                    }
+
+                    if (show)
+                    {
+                        p.localScale = new Vector3(1f, sy, 1f);
+                    }
+                }
+            }
+
+            if (_labelMesh != null)
+            {
+                bool showLabel = _labelsVisible && !string.IsNullOrEmpty(_labelMesh.text);
+                if (_labelMesh.gameObject.activeSelf != showLabel)
+                {
+                    _labelMesh.gameObject.SetActive(showLabel);
+                }
+
+                if (showLabel)
+                {
+                    float northScale = _wallSidePivots != null ? _wallScaleY[SideNorth] : 1f;
+                    Vector3 lp = _labelMesh.transform.localPosition;
+                    lp.y = 0.06f + (WallHeight + WallCapHeight) * northScale + 0.025f;
+                    _labelMesh.transform.localPosition = lp;
+                }
+            }
+        }
+
+        private void EnsureIncidentBeaconRoot()
+        {
+            if (_incidentBeaconRoot != null)
+            {
+                return;
+            }
+
+            _incidentBeaconRoot = new GameObject("IncidentBeacon");
+            _incidentBeaconRoot.transform.SetParent(transform, false);
+            _incidentBeaconRoot.transform.localPosition = new Vector3(_roomWorldW * 0.5f, IncidentBeaconBaseY, _roomWorldH * 0.5f);
+
+            SphereCollider col = _incidentBeaconRoot.AddComponent<SphereCollider>();
+            col.radius = 0.44f;
+            col.isTrigger = false;
+            _incidentPickerTarget = _incidentBeaconRoot.AddComponent<IncidentPickerTarget>();
+        }
+
+        private void RebuildIncidentBeaconVisual(IncidentType type)
+        {
+            if (_incidentBeaconVisual != null)
+            {
+                RoomPalette.SafeDestroy(_incidentBeaconVisual);
+            }
+
+            _incidentBeaconVisual = new GameObject("Visual_" + type);
+            _incidentBeaconVisual.transform.SetParent(_incidentBeaconRoot.transform, false);
+            Transform root = _incidentBeaconVisual.transform;
+
+            switch (type)
+            {
+                case IncidentType.PlumbingLeak:
+                {
+                    // Bright blue droplet octahedron + tapered tip + subtle puddle halo.
+                    Color blue = RoomPalette.Hex("#29B6F6");
+                    Material dropMat = RoomPalette.GetEmissiveOpaque(blue, blue, 0.95f);
+                    Material ringMat = RoomPalette.GetEmissiveOpaque(RoomPalette.Hex("#81D4FA"), blue, 0.55f);
+
+                    var drop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    drop.name = "LeakDropBody";
+                    drop.transform.SetParent(root, false);
+                    drop.transform.localPosition = Vector3.zero;
+                    drop.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+                    drop.transform.localScale = new Vector3(0.28f, 0.28f, 0.28f);
+                    drop.GetComponent<Renderer>().sharedMaterial = dropMat;
+                    RoomPalette.SafeDestroy(drop.GetComponent<Collider>());
+
+                    var tip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    tip.name = "LeakDropTip";
+                    tip.transform.SetParent(root, false);
+                    tip.transform.localPosition = new Vector3(0f, 0.19f, 0f);
+                    tip.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                    tip.transform.localScale = new Vector3(0.14f, 0.22f, 0.14f);
+                    tip.GetComponent<Renderer>().sharedMaterial = dropMat;
+                    RoomPalette.SafeDestroy(tip.GetComponent<Collider>());
+
+                    CreatePropCylinder(root, "LeakHalo", new Vector3(0f, -0.24f, 0f), new Vector3(0.46f, 0.02f, 0.46f), RoomPalette.Hex("#4FC3F7"));
+                    root.GetChild(root.childCount - 1).GetComponent<Renderer>().sharedMaterial = ringMat;
+                    break;
+                }
+
+                case IncidentType.PowerFlicker:
+                {
+                    // Pulsing amber lightning flash bolt.
+                    Color amber = RoomPalette.Hex("#FFB300");
+                    Material flashMat = RoomPalette.GetEmissiveOpaque(amber, RoomPalette.Hex("#FF8F00"), 1.35f);
+
+                    var upper = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    upper.name = "BoltUpper";
+                    upper.transform.SetParent(root, false);
+                    upper.transform.localPosition = new Vector3(-0.04f, 0.14f, 0f);
+                    upper.transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
+                    upper.transform.localScale = new Vector3(0.13f, 0.34f, 0.10f);
+                    upper.GetComponent<Renderer>().sharedMaterial = flashMat;
+                    RoomPalette.SafeDestroy(upper.GetComponent<Collider>());
+
+                    var mid = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    mid.name = "BoltMid";
+                    mid.transform.SetParent(root, false);
+                    mid.transform.localPosition = new Vector3(0f, 0f, 0f);
+                    mid.transform.localScale = new Vector3(0.28f, 0.10f, 0.10f);
+                    mid.GetComponent<Renderer>().sharedMaterial = flashMat;
+                    RoomPalette.SafeDestroy(mid.GetComponent<Collider>());
+
+                    var lower = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    lower.name = "BoltLower";
+                    lower.transform.SetParent(root, false);
+                    lower.transform.localPosition = new Vector3(0.05f, -0.15f, 0f);
+                    lower.transform.localRotation = Quaternion.Euler(0f, 0f, -26f);
+                    lower.transform.localScale = new Vector3(0.12f, 0.32f, 0.10f);
+                    lower.GetComponent<Renderer>().sharedMaterial = flashMat;
+                    RoomPalette.SafeDestroy(lower.GetComponent<Collider>());
+                    break;
+                }
+
+                case IncidentType.NoiseComplaint:
+                {
+                    // Coral "!" badge disc + crisp white exclamation bar & dot.
+                    Color coral = RoomPalette.Hex("#FF6B6B");
+                    Material coralMat = RoomPalette.GetEmissiveOpaque(coral, coral, 0.85f);
+                    Material whiteMat = RoomPalette.GetEmissiveOpaque(Color.white, Color.white, 0.45f);
+
+                    var badge = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    badge.name = "NoiseBadge";
+                    badge.transform.SetParent(root, false);
+                    badge.transform.localPosition = Vector3.zero;
+                    badge.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    badge.transform.localScale = new Vector3(0.48f, 0.055f, 0.48f);
+                    badge.GetComponent<Renderer>().sharedMaterial = coralMat;
+                    RoomPalette.SafeDestroy(badge.GetComponent<Collider>());
+
+                    CreateBox(root, "BangBar", new Vector3(0f, 0.06f, -0.055f), new Vector3(0.09f, 0.22f, 0.04f), whiteMat);
+                    CreateBox(root, "BangDot", new Vector3(0f, -0.12f, -0.055f), new Vector3(0.09f, 0.08f, 0.04f), whiteMat);
+                    break;
+                }
+
+                case IncidentType.Lockout:
+                {
+                    // Crisp white key marker (hollow bow + shaft + two teeth).
+                    Color keyCol = RoomPalette.Hex("#F7F9FC");
+                    Material keyMat = RoomPalette.GetEmissiveOpaque(keyCol, keyCol, 0.55f);
+
+                    // Hollow square key bow
+                    CreateBox(root, "KeyBowTop", new Vector3(-0.18f, 0.13f, 0f), new Vector3(0.24f, 0.065f, 0.08f), keyMat);
+                    CreateBox(root, "KeyBowBot", new Vector3(-0.18f, -0.13f, 0f), new Vector3(0.24f, 0.065f, 0.08f), keyMat);
+                    CreateBox(root, "KeyBowL", new Vector3(-0.27f, 0f, 0f), new Vector3(0.065f, 0.20f, 0.08f), keyMat);
+                    CreateBox(root, "KeyBowR", new Vector3(-0.09f, 0f, 0f), new Vector3(0.065f, 0.20f, 0.08f), keyMat);
+                    // Shaft & teeth
+                    CreateBox(root, "KeyShaft", new Vector3(0.11f, 0f, 0f), new Vector3(0.36f, 0.075f, 0.08f), keyMat);
+                    CreateBox(root, "KeyToothA", new Vector3(0.18f, -0.10f, 0f), new Vector3(0.065f, 0.13f, 0.08f), keyMat);
+                    CreateBox(root, "KeyToothB", new Vector3(0.27f, -0.08f, 0f), new Vector3(0.065f, 0.09f, 0.08f), keyMat);
+                    break;
+                }
+            }
+        }
+
         private void Update()
         {
             if (_bounceTimer >= 0f && _structureRoot != null)
@@ -183,13 +500,60 @@ namespace Hotelium.Presentation.World
                 }
             }
 
-            if (_hasWarning && !_isOutOfOrder && _warningBeacon != null && _warningBeacon.activeSelf)
+            if (_hasWarning && !_isOutOfOrder && !_activeIncidentId.HasValue && _warningBeacon != null && _warningBeacon.activeSelf)
             {
                 float bob = Mathf.Sin(Time.time * 4.5f) * 0.08f;
                 Vector3 pos = _warningBeacon.transform.localPosition;
                 pos.y = 1.12f + bob;
                 _warningBeacon.transform.localPosition = pos;
                 _warningBeacon.transform.Rotate(0f, Time.deltaTime * 65f, 0f, Space.World);
+            }
+
+            if (_activeIncidentId.HasValue && _incidentBeaconRoot != null && _incidentBeaconRoot.activeSelf)
+            {
+                float now = Time.time;
+                Vector3 bPos = _incidentBeaconRoot.transform.localPosition;
+                bPos.y = IncidentBeaconBaseY + Mathf.Sin(now * 4.2f) * 0.10f;
+                _incidentBeaconRoot.transform.localPosition = bPos;
+
+                if (_incidentBeaconVisual != null && _activeIncidentType.HasValue)
+                {
+                    switch (_activeIncidentType.Value)
+                    {
+                        case IncidentType.PowerFlicker:
+                            float flash = 0.84f + Mathf.Abs(Mathf.Sin(now * 9.5f)) * 0.42f;
+                            _incidentBeaconVisual.transform.localScale = new Vector3(flash, flash, flash);
+                            _incidentBeaconVisual.transform.Rotate(0f, Time.deltaTime * 80f, 0f, Space.World);
+                            break;
+
+                        case IncidentType.NoiseComplaint:
+                            if (_cachedCam == null)
+                            {
+                                _cachedCam = UnityEngine.Camera.main;
+                            }
+
+                            if (_cachedCam != null)
+                            {
+                                float wobble = Mathf.Sin(now * 10f) * 8f;
+                                _incidentBeaconVisual.transform.rotation =
+                                    Quaternion.LookRotation(_cachedCam.transform.forward, _cachedCam.transform.up) *
+                                    Quaternion.Euler(0f, 0f, wobble);
+                            }
+
+                            _incidentBeaconVisual.transform.localScale = Vector3.one;
+                            break;
+
+                        case IncidentType.Lockout:
+                            _incidentBeaconVisual.transform.localScale = Vector3.one;
+                            _incidentBeaconVisual.transform.Rotate(0f, Time.deltaTime * 55f, 0f, Space.World);
+                            break;
+
+                        default:
+                            _incidentBeaconVisual.transform.localScale = Vector3.one;
+                            _incidentBeaconVisual.transform.Rotate(0f, Time.deltaTime * 48f, 0f, Space.World);
+                            break;
+                    }
+                }
             }
 
             if (_isOutOfOrder && _brokenSparksRoot != null && _brokenSparksRoot.activeSelf && _brokenSparks != null)
@@ -316,6 +680,7 @@ namespace Hotelium.Presentation.World
                 RoomPalette.SafeDestroy(_structureRoot);
             }
 
+            _wallSidePivots = null;
             _structureRoot = new GameObject("Structure");
             _structureRoot.transform.SetParent(transform, false);
 
@@ -399,9 +764,19 @@ namespace Hotelium.Presentation.World
             Material trimMat = RoomPalette.GetOpaque(RoomPalette.WallTrimColor);
             Material windowGlassMat = CreateRegisteredWindowGlassMaterial("RoomWindowGlass_" + room.Label);
 
-            float y = 0.06f + WallHeight * 0.5f;
-            float capY = 0.06f + WallHeight + WallCapHeight * 0.5f;
-            float baseY = 0.06f + BaseboardHeight * 0.5f;
+            _wallSidePivots = new Transform[4];
+            for (int s = 0; s < 4; s++)
+            {
+                var sideGo = new GameObject(SideNames[s]);
+                sideGo.transform.SetParent(wallsRoot.transform, false);
+                // Base pivot rests flush on top of the floor slab (y = 0.06) so ducking scales cleanly downward.
+                sideGo.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+                _wallSidePivots[s] = sideGo.transform;
+            }
+
+            float y = WallHeight * 0.5f;
+            float capY = WallHeight + WallCapHeight * 0.5f;
+            float baseY = BaseboardHeight * 0.5f;
 
             // South edge (local y = 0, outward dy = -1)
             for (int lx = 0; lx < room.Width; lx++)
@@ -411,7 +786,7 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, 0, -1)) continue;
                 bool outer = hasRoomAt == null ? (room.Y == 0) : !hasRoomAt(wx, wy - 1);
                 bool addWindow = outer && (lx % 2 == 1 || room.Width == 2 && lx == 0);
-                CreateWallSegment(wallsRoot.transform,
+                CreateWallSegment(_wallSidePivots[SideSouth],
                     new Vector3((lx + 0.5f) * tileSize, y, WallThickness * 0.5f),
                     new Vector3(tileSize, WallHeight, WallThickness),
                     new Vector3((lx + 0.5f) * tileSize, capY, WallThickness * 0.5f),
@@ -430,7 +805,7 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, 0, 1)) continue;
                 bool outer = hasRoomAt == null ? false : !hasRoomAt(wx, wy + 1);
                 bool addWindow = outer && (lx % 2 == 1 || (room.Width == 2 && lx == 0));
-                CreateWallSegment(wallsRoot.transform,
+                CreateWallSegment(_wallSidePivots[SideNorth],
                     new Vector3((lx + 0.5f) * tileSize, y, room.Height * tileSize - WallThickness * 0.5f),
                     new Vector3(tileSize, WallHeight, WallThickness),
                     new Vector3((lx + 0.5f) * tileSize, capY, room.Height * tileSize - WallThickness * 0.5f),
@@ -449,7 +824,7 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, -1, 0)) continue;
                 bool outer = hasRoomAt == null ? (room.X == 0) : !hasRoomAt(wx - 1, wy);
                 bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
-                CreateWallSegment(wallsRoot.transform,
+                CreateWallSegment(_wallSidePivots[SideWest],
                     new Vector3(WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness, WallHeight, tileSize),
                     new Vector3(WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
@@ -468,7 +843,7 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, 1, 0)) continue;
                 bool outer = hasRoomAt == null ? false : !hasRoomAt(wx + 1, wy);
                 bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
-                CreateWallSegment(wallsRoot.transform,
+                CreateWallSegment(_wallSidePivots[SideEast],
                     new Vector3(room.Width * tileSize - WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness, WallHeight, tileSize),
                     new Vector3(room.Width * tileSize - WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
@@ -500,7 +875,7 @@ namespace Hotelium.Presentation.World
             // Recessed double-sided framed window cutting visually across outer wall face
             var win = new GameObject("Window");
             win.transform.SetParent(parent, false);
-            win.transform.localPosition = new Vector3(bodyPos.x, 0.06f + WallHeight * 0.56f, bodyPos.z);
+            win.transform.localPosition = new Vector3(bodyPos.x, WallHeight * 0.56f, bodyPos.z);
             win.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
 
             float frameDepth = (alongX ? bodyScale.z : bodyScale.x) + 0.024f;

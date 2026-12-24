@@ -43,6 +43,19 @@ namespace Hotelium.Presentation.UI
         private static Sprite _eye;
         private static Sprite _check;
         private static Sprite _select;
+        private static Sprite _weatherSun;
+        private static Sprite _weatherCloud;
+        private static Sprite _weatherRain;
+        private static Sprite _alertBell;
+        private static Sprite _report;
+        private static Sprite _undo;
+        private static Sprite _redo;
+        private static Sprite _blueprint;
+        private static Sprite _infoCircle;
+        private static Sprite _arrowUp;
+        private static Sprite _arrowDown;
+        private static Sprite _walls;
+        private static Sprite _labels;
 
         public static Sprite Cash { get { return _cash != null ? _cash : (_cash = BuildCash()); } }
         public static Sprite Coin { get { return Cash; } }
@@ -77,6 +90,19 @@ namespace Hotelium.Presentation.UI
         public static Sprite Eye { get { return _eye != null ? _eye : (_eye = BuildEye()); } }
         public static Sprite Check { get { return _check != null ? _check : (_check = BuildCheck()); } }
         public static Sprite Select { get { return _select != null ? _select : (_select = BuildSelect()); } }
+        public static Sprite WeatherSun { get { return _weatherSun != null ? _weatherSun : (_weatherSun = BuildWeatherSun()); } }
+        public static Sprite WeatherCloud { get { return _weatherCloud != null ? _weatherCloud : (_weatherCloud = BuildWeatherCloud()); } }
+        public static Sprite WeatherRain { get { return _weatherRain != null ? _weatherRain : (_weatherRain = BuildWeatherRain()); } }
+        public static Sprite AlertBell { get { return _alertBell != null ? _alertBell : (_alertBell = BuildAlertBell()); } }
+        public static Sprite Report { get { return _report != null ? _report : (_report = BuildReport()); } }
+        public static Sprite Undo { get { return _undo != null ? _undo : (_undo = BuildUndo()); } }
+        public static Sprite Redo { get { return _redo != null ? _redo : (_redo = BuildRedo()); } }
+        public static Sprite Blueprint { get { return _blueprint != null ? _blueprint : (_blueprint = BuildBlueprint()); } }
+        public static Sprite InfoCircle { get { return _infoCircle != null ? _infoCircle : (_infoCircle = BuildInfoCircle()); } }
+        public static Sprite ArrowUp { get { return _arrowUp != null ? _arrowUp : (_arrowUp = BuildArrowUp()); } }
+        public static Sprite ArrowDown { get { return _arrowDown != null ? _arrowDown : (_arrowDown = BuildArrowDown()); } }
+        public static Sprite Walls { get { return _walls != null ? _walls : (_walls = BuildWalls()); } }
+        public static Sprite Labels { get { return _labels != null ? _labels : (_labels = BuildLabels()); } }
 
         private static Sprite BuildCash()
         {
@@ -491,6 +517,131 @@ namespace Hotelium.Presentation.UI
             c.FillRoundedTriangle(16f, 55f, 16f, 15f, 49f, 27f, 2.2f);
             c.FillSegment(28f, 29f, 39f, 10f, 4.4f);
             return c.ToSprite("Select");
+        }
+
+        private static Sprite BuildWeatherSun()
+        {
+            var c = new IconCanvas();
+            c.FillCircle(32f, 32f, 13f);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 0.25f;
+                c.FillSegment(32f + Mathf.Cos(a) * 19f, 32f + Mathf.Sin(a) * 19f, 32f + Mathf.Cos(a) * 26f, 32f + Mathf.Sin(a) * 26f, 2.5f);
+            }
+            return c.ToSprite("WeatherSun");
+        }
+
+        private static Sprite BuildWeatherCloud()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(12f, 16f, 52f, 32f, 8f);
+            c.FillCircle(23f, 33f, 11f);
+            c.FillCircle(36f, 38f, 13f);
+            c.FillCircle(46f, 30f, 9f);
+            return c.ToSprite("WeatherCloud");
+        }
+
+        private static Sprite BuildWeatherRain()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(12f, 26f, 52f, 40f, 7f);
+            c.FillCircle(24f, 41f, 10f);
+            c.FillCircle(37f, 45f, 11.5f);
+            c.FillCircle(46f, 38f, 8f);
+            c.FillSegment(22f, 21f, 17f, 10f, 2.3f);
+            c.FillSegment(34f, 21f, 29f, 10f, 2.3f);
+            c.FillSegment(46f, 21f, 41f, 10f, 2.3f);
+            return c.ToSprite("WeatherRain");
+        }
+
+        private static Sprite BuildAlertBell()
+        {
+            var c = new IconCanvas();
+            c.FillHalfCircleTop(32f, 31f, 17f);
+            c.FillRoundedRect(15f, 20f, 49f, 34f, 4f);
+            c.FillRoundedRect(10f, 16f, 54f, 23f, 3f);
+            c.FillCircle(32f, 11f, 5.5f);
+            c.FillCircle(32f, 50f, 4.2f);
+            return c.ToSprite("AlertBell");
+        }
+
+        private static Sprite BuildReport()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(13f, 8f, 51f, 56f, 4.5f);
+            c.CutRoundedRect(20f, 42f, 44f, 47f, 1.8f);
+            c.CutRoundedRect(20f, 32f, 44f, 36.5f, 1.5f);
+            c.CutRoundedRect(20f, 22f, 36f, 26.5f, 1.5f);
+            c.CutRoundedRect(20f, 13f, 30f, 17f, 1.5f);
+            return c.ToSprite("Report");
+        }
+
+        private static Sprite BuildUndo()
+        {
+            var c = new IconCanvas();
+            c.FillArc(35f, 28f, 18f, -30f, 145f, 4.2f);
+            c.FillRoundedTriangle(10f, 34f, 27f, 48f, 27f, 24f, 1.8f);
+            return c.ToSprite("Undo");
+        }
+
+        private static Sprite BuildRedo()
+        {
+            var c = new IconCanvas();
+            c.FillArc(29f, 28f, 18f, 35f, 210f, 4.2f);
+            c.FillRoundedTriangle(54f, 34f, 37f, 48f, 37f, 24f, 1.8f);
+            return c.ToSprite("Redo");
+        }
+
+        private static Sprite BuildBlueprint()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(10f, 10f, 54f, 54f, 4f);
+            c.CutRoundedRect(16f, 16f, 48f, 48f, 2f);
+            c.FillRoundedRect(14f, 31f, 50f, 34.5f, 1f);
+            c.FillRoundedRect(30.5f, 14f, 34f, 50f, 1f);
+            return c.ToSprite("Blueprint");
+        }
+
+        private static Sprite BuildInfoCircle()
+        {
+            var c = new IconCanvas();
+            c.FillCircle(32f, 32f, 25f);
+            c.CutCircle(32f, 44f, 3.6f);
+            c.CutRoundedRect(28.5f, 16f, 35.5f, 36f, 2.5f);
+            return c.ToSprite("InfoCircle");
+        }
+
+        private static Sprite BuildArrowUp()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedTriangle(10f, 14f, 54f, 14f, 32f, 52f, 3.2f);
+            return c.ToSprite("ArrowUp");
+        }
+
+        private static Sprite BuildArrowDown()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedTriangle(10f, 50f, 54f, 50f, 32f, 12f, 3.2f);
+            return c.ToSprite("ArrowDown");
+        }
+
+        private static Sprite BuildWalls()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(8f, 10f, 56f, 23f, 2f);
+            c.FillRoundedRect(8f, 26f, 30f, 39f, 2f);
+            c.FillRoundedRect(34f, 26f, 56f, 39f, 2f);
+            c.FillRoundedRect(8f, 42f, 56f, 54f, 2f);
+            return c.ToSprite("Walls");
+        }
+
+        private static Sprite BuildLabels()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(9f, 20f, 46f, 44f, 4f);
+            c.FillRoundedTriangle(42f, 44f, 42f, 20f, 57f, 32f, 2.2f);
+            c.CutCircle(44f, 32f, 3.6f);
+            return c.ToSprite("Labels");
         }
 
         private sealed class IconCanvas

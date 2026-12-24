@@ -33,9 +33,12 @@ namespace Hotelium.Presentation.World
         private readonly Stack<DoorView> _doorPool = new Stack<DoorView>();
         private readonly Dictionary<GridCoord, PlacedRoomDto> _tileLookup = new Dictionary<GridCoord, PlacedRoomDto>();
         private readonly Dictionary<UnitId, UnitViewDto> _unitLookup = new Dictionary<UnitId, UnitViewDto>();
+        private readonly Dictionary<PlacedRoomId, HotelIncidentDto> _incidentByRoom = new Dictionary<PlacedRoomId, HotelIncidentDto>();
+        private readonly Dictionary<UnitId, PlacedRoomId> _unitToRoom = new Dictionary<UnitId, PlacedRoomId>();
 
         private Transform _roomsRoot;
         private Transform _doorsRoot;
+        private UnityEngine.Camera _cachedCam;
         private PlacedRoomId? _selectedRoomId;
         private int _lastGridWidth = -1;
         private int _lastGridHeight = -1;
@@ -114,6 +117,59 @@ namespace Hotelium.Presentation.World
         private void Start()
         {
             ForceRefresh();
+        }
+
+        private void Update()
+        {
+            if (_activeRooms.Count == 0)
+            {
+                return;
+            }
+
+            if (_cachedCam == null)
+            {
+                _cachedCam = UnityEngine.Camera.main;
+            }
+
+            Vector3 camHorizForward = Vector3.forward;
+            if (_cachedCam != null)
+            {
+                camHorizForward = _cachedCam.transform.forward;
+                camHorizForward.y = 0f;
+                if (camHorizForward.sqrMagnitude > 0.0001f)
+                {
+                    camHorizForward.Normalize();
+                }
+                else
+                {
+                    camHorizForward = Vector3.forward;
+                }
+            }
+
+            Vector3 focusPoint = Vector3.zero;
+            float duckRadius = 24f;
+            if (_cameraController != null)
+            {
+                focusPoint = _cameraController.FocusPoint;
+                duckRadius = Mathf.Max(18f, _cameraController.Distance * 0.95f);
+            }
+            else if (CurrentGrid != null)
+            {
+                focusPoint = new Vector3(CurrentGrid.Width * _tileSize * 0.5f, 0f, CurrentGrid.Height * _tileSize * 0.5f);
+            }
+
+            bool wallsHidden = _overlayController != null && _overlayController.WallsHidden;
+            bool duckingEnabled = _overlayController == null || _overlayController.WallDuckingEnabled;
+            bool labelsVisible = _overlayController == null || _overlayController.LabelsVisible;
+            float dt = Time.unscaledDeltaTime;
+
+            foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
+            {
+                if (kvp.Value != null)
+                {
+                    kvp.Value.UpdateWallVisibility(wallsHidden, duckingEnabled, camHorizForward, focusPoint, duckRadius, labelsVisible, dt);
+                }
+            }
         }
 
         public void ForceRefresh()
@@ -244,7 +300,7 @@ namespace Hotelium.Presentation.World
                 _lastGridHeight = grid.Height;
             }
 
-            SyncRoomsAndDoors(grid);
+            SyncRoomsAndDoors(grid, game.GetActiveIncidents());
             _hasInitialSynced = true;
 
             Action<FloorGridReadModel> handler = OnGridSynced;
@@ -254,11 +310,13 @@ namespace Hotelium.Presentation.World
             }
         }
 
-        private void SyncRoomsAndDoors(FloorGridReadModel grid)
+        private void SyncRoomsAndDoors(FloorGridReadModel grid, IReadOnlyList<HotelIncidentDto> activeIncidents)
         {
             OverlayMode mode = _overlayController != null ? _overlayController.CurrentMode : OverlayMode.None;
             var seenIds = new HashSet<PlacedRoomId>();
             _tileLookup.Clear();
+            _unitToRoom.Clear();
+            _incidentByRoom.Clear();
 
             for (int i = 0; i < _activeDoors.Count; i++)
             {
@@ -273,11 +331,49 @@ namespace Hotelium.Presentation.World
             for (int i = 0; i < rooms.Count; i++)
             {
                 PlacedRoomDto dto = rooms[i];
+                if (dto.LinkedUnitId.HasValue)
+                {
+                    _unitToRoom[dto.LinkedUnitId.Value] = dto.Id;
+                }
+
                 for (int dy = 0; dy < dto.Height; dy++)
                 {
                     for (int dx = 0; dx < dto.Width; dx++)
                     {
                         _tileLookup[new GridCoord(dto.X + dx, dto.Y + dy)] = dto;
+                    }
+                }
+            }
+
+            if (activeIncidents != null)
+            {
+                for (int i = 0; i < activeIncidents.Count; i++)
+                {
+                    HotelIncidentDto inc = activeIncidents[i];
+                    if (inc == null || inc.Status != IncidentStatus.Active)
+                    {
+                        continue;
+                    }
+
+                    PlacedRoomId targetRoomId;
+                    if (inc.TargetPlacedRoomId.HasValue)
+                    {
+                        targetRoomId = inc.TargetPlacedRoomId.Value;
+                    }
+                    else if (inc.TargetUnitId.HasValue && _unitToRoom.TryGetValue(inc.TargetUnitId.Value, out PlacedRoomId mappedRoom))
+                    {
+                        targetRoomId = mappedRoom;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    if (!_incidentByRoom.TryGetValue(targetRoomId, out HotelIncidentDto existing) ||
+                        inc.Severity > existing.Severity ||
+                        (inc.Severity == existing.Severity && inc.EscalationDeadlineGameMinute < existing.EscalationDeadlineGameMinute))
+                    {
+                        _incidentByRoom[targetRoomId] = inc;
                     }
                 }
             }
@@ -303,6 +399,8 @@ namespace Hotelium.Presentation.World
                     : null;
 
                 view.Bind(dto, _tileSize, selected, overlayColor, HasRoomAtTile);
+                _incidentByRoom.TryGetValue(dto.Id, out HotelIncidentDto roomIncident);
+                view.BindIncident(roomIncident);
 
                 if (isNew && _hasInitialSynced)
                 {

@@ -1,3 +1,4 @@
+using System;
 using Hotelium.Domain.Common;
 using UnityEngine;
 
@@ -17,5 +18,14 @@ namespace Hotelium.Presentation.World
     public sealed class GuestPickerTarget : MonoBehaviour
     {
         public ReservationId ReservationId { get; set; }
+    }
+
+    /// <summary>
+    /// Collider marker attached to hovering incident beacons so BuildToolController can pick the incident and room.
+    /// </summary>
+    public sealed class IncidentPickerTarget : MonoBehaviour
+    {
+        public Guid IncidentId { get; set; }
+        public PlacedRoomId PlacedRoomId { get; set; }
     }
 }

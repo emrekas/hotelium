@@ -77,22 +77,18 @@ namespace Hotelium.Presentation.UI
         private PropertyBrowserModal _propertyBrowserModal;
         private SaveLoadModal _saveLoadModal;
         private GameOverModal _gameOverModal;
+        private NightReportModal _nightReportModal;
+        private CreditsModal _creditsModal;
 
-        private RectTransform _toastContainer;
-        private readonly List<ToastEntry> _toasts = new List<ToastEntry>();
+        private NotificationQueueView _notificationQueue;
         private readonly List<IDisposable> _eventSubscriptions = new List<IDisposable>();
         private IGameApplicationService _boundGame;
         private SaveRecoveryInfoDto _autoOpenedRecoveryRef;
         private bool _uiBuilt;
 
+        private PlacedRoomId? _overrideRoomId;
         private EmployeeId? _selectedEmployeeId;
         private ReservationId? _selectedGuestId;
-
-        private sealed class ToastEntry
-        {
-            public GameObject Go;
-            public float ExpireTime;
-        }
 
         public GameBootstrap Bootstrap { get { return _bootstrap; } }
         public SimulationHost SimulationHost { get { return _simulationHost; } }
@@ -174,8 +170,6 @@ namespace Hotelium.Presentation.UI
                 TryBindGameEvents();
             }
 
-            TickToasts();
-
             if (!SimulationHost.IsTextInputFocused())
             {
                 if (Input.GetKeyDown(KeyCode.F1)) ToggleManagementTab(ManagementTab.Finance);
@@ -251,19 +245,9 @@ namespace Hotelium.Presentation.UI
             _eventBanner = gameObject.AddComponent<EventBannerView>();
             _eventBanner.Initialize(_canvasRoot);
 
-            // Toast stack anchored top-right below top bar (left of LiveSidebar/Drawer)
-            _toastContainer = UiFactory.CreateRect("ToastContainer", _canvasRoot);
-            _toastContainer.anchorMin = new Vector2(1f, 1f);
-            _toastContainer.anchorMax = new Vector2(1f, 1f);
-            _toastContainer.pivot = new Vector2(1f, 1f);
-            _toastContainer.sizeDelta = new Vector2(360f, 320f);
-            var toastVlg = _toastContainer.gameObject.AddComponent<VerticalLayoutGroup>();
-            toastVlg.spacing = 6f;
-            toastVlg.childAlignment = TextAnchor.UpperRight;
-            toastVlg.childControlWidth = true;
-            toastVlg.childControlHeight = true;
-            toastVlg.childForceExpandWidth = true;
-            toastVlg.childForceExpandHeight = false;
+            // Actionable Notification Queue anchored top-right below top bar (max 4 visible)
+            _notificationQueue = gameObject.AddComponent<NotificationQueueView>();
+            _notificationQueue.Initialize(this, _canvasRoot);
 
             // Modal overlays (drawn above HUD & drawer)
             _propertyBrowserModal = gameObject.AddComponent<PropertyBrowserModal>();
@@ -271,6 +255,12 @@ namespace Hotelium.Presentation.UI
 
             _saveLoadModal = gameObject.AddComponent<SaveLoadModal>();
             _saveLoadModal.Initialize(this, _canvasRoot);
+
+            _nightReportModal = gameObject.AddComponent<NightReportModal>();
+            _nightReportModal.Initialize(this, _canvasRoot);
+
+            _creditsModal = gameObject.AddComponent<CreditsModal>();
+            _creditsModal.Initialize(_canvasRoot);
 
             _gameOverModal = gameObject.AddComponent<GameOverModal>();
             _gameOverModal.Initialize(this, _canvasRoot);
@@ -410,6 +400,7 @@ namespace Hotelium.Presentation.UI
         {
             _selectedEmployeeId = employeeId;
             _selectedGuestId = null;
+            _overrideRoomId = null;
             if (_guestInspector != null) _guestInspector.Refresh(Game, null);
             if (_roomInspector != null) _roomInspector.Refresh(Game, null);
             if (_employeeInspector != null) _employeeInspector.Refresh(Game, employeeId);
@@ -419,9 +410,25 @@ namespace Hotelium.Presentation.UI
         {
             _selectedGuestId = reservationId;
             _selectedEmployeeId = null;
+            _overrideRoomId = null;
             if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
             if (_roomInspector != null) _roomInspector.Refresh(Game, null);
             if (_guestInspector != null) _guestInspector.Refresh(Game, reservationId);
+        }
+
+        public void InspectRoomById(PlacedRoomId roomId)
+        {
+            _selectedEmployeeId = null;
+            _selectedGuestId = null;
+            _overrideRoomId = roomId;
+            if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
+            if (_guestInspector != null) _guestInspector.Refresh(Game, null);
+            if (_roomInspector != null) _roomInspector.Refresh(Game, roomId);
+        }
+
+        public void ClearRoomInspectorOverride()
+        {
+            _overrideRoomId = null;
         }
 
         public void ClearEmployeeSelection()
@@ -440,6 +447,7 @@ namespace Hotelium.Presentation.UI
         {
             _selectedEmployeeId = null;
             _selectedGuestId = null;
+            _overrideRoomId = null;
             if (_employeeInspector != null) _employeeInspector.Refresh(Game, null);
             if (_guestInspector != null) _guestInspector.Refresh(Game, null);
             if (_roomInspector != null) _roomInspector.Refresh(Game, null);
@@ -453,24 +461,131 @@ namespace Hotelium.Presentation.UI
             }
         }
 
+        public void FocusFirstActiveIncident()
+        {
+            IGameApplicationService game = Game;
+            if (game == null || !game.HasActiveGame) return;
+            IReadOnlyList<HotelIncidentDto> active = game.GetActiveIncidents();
+            if (active == null || active.Count == 0)
+            {
+                ShowToast("No active incidents right now.", ToastSeverity.Info, 2.5f);
+                return;
+            }
+
+            HotelIncidentDto first = active[0];
+            int? tx = null;
+            int? ty = null;
+            if (first.TargetPlacedRoomId.HasValue)
+            {
+                RoomDetailDto detail = game.GetRoomDetails(first.TargetPlacedRoomId.Value);
+                if (detail != null && detail.Room != null)
+                {
+                    tx = detail.Room.WorkAnchorX;
+                    ty = detail.Room.WorkAnchorY;
+                }
+            }
+
+            FocusIncidentTarget(first.Id, first.TargetPlacedRoomId, tx, ty);
+            if (_notificationQueue != null)
+            {
+                _notificationQueue.ExpandIncident(first.Id);
+            }
+        }
+
+        public void FocusIncidentTarget(Guid incidentId, PlacedRoomId? roomId, int? tileX, int? tileY)
+        {
+            if (tileX.HasValue && tileY.HasValue)
+            {
+                FocusTile(tileX.Value, tileY.Value);
+            }
+            else if (roomId.HasValue && Game != null && Game.HasActiveGame)
+            {
+                RoomDetailDto detail = Game.GetRoomDetails(roomId.Value);
+                if (detail != null && detail.Room != null)
+                {
+                    FocusTile(detail.Room.WorkAnchorX, detail.Room.WorkAnchorY);
+                }
+            }
+
+            if (roomId.HasValue)
+            {
+                InspectRoomById(roomId.Value);
+            }
+        }
+
+        public void ResolveIncidentFromUi(Guid incidentId, IncidentResponse response)
+        {
+            IGameApplicationService game = Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.ResolveIncident(incidentId, response);
+            if (!res.IsSuccess)
+            {
+                ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                if (_notificationQueue != null) _notificationQueue.RemoveByIncidentId(incidentId);
+                ShowToast("Incident resolved (" + response + ").", ToastSeverity.Success, 3.2f);
+                NotifyStateChanged();
+            }
+        }
+
         public void OpenPropertyBrowser()
         {
             if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
+            if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
             _propertyBrowserModal.Open();
         }
 
         public void OpenSaveLoadModal()
         {
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
+            if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
             _saveLoadModal.Open();
+        }
+
+        public void OpenNightReportModal(int? dayNumber = null)
+        {
+            if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
+            if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            if (_nightReportModal != null) _nightReportModal.Open(dayNumber);
+        }
+
+        public void OpenCreditsModal()
+        {
+            if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
+            if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
+            if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_creditsModal != null) _creditsModal.Open();
         }
 
         public void CycleOverlayMode()
         {
             if (_overlayController == null) return;
-            OverlayMode next = (OverlayMode)(((int)_overlayController.CurrentMode + 1) % 5);
+            Array values = Enum.GetValues(typeof(OverlayMode));
+            int count = values.Length > 0 ? values.Length : 1;
+            OverlayMode next = (OverlayMode)(((int)_overlayController.CurrentMode + 1) % count);
             _overlayController.SetMode(next);
             _topBar.Refresh(Game, _activeTab, next);
+        }
+
+        public void ToggleWallsOverlay()
+        {
+            if (_overlayController != null)
+            {
+                _overlayController.ToggleWalls();
+            }
+        }
+
+        public void ToggleLabelsOverlay()
+        {
+            if (_overlayController != null)
+            {
+                _overlayController.ToggleLabels();
+            }
         }
 
         public void NotifyStateChanged()
@@ -511,7 +626,15 @@ namespace Hotelium.Presentation.UI
             {
                 _employeeInspector.Refresh(game, null);
                 _guestInspector.Refresh(game, null);
-                _roomInspector.Refresh(game, _buildTool != null ? _buildTool.SelectedRoomId : null);
+                PlacedRoomId? targetRoom = _overrideRoomId.HasValue
+                    ? _overrideRoomId
+                    : (_buildTool != null ? _buildTool.SelectedRoomId : null);
+                _roomInspector.Refresh(game, targetRoom);
+            }
+
+            if (_notificationQueue != null)
+            {
+                _notificationQueue.SyncActiveIncidents(game);
             }
 
             if (_activeTab != ManagementTab.None && _drawerGo.activeSelf)
@@ -530,7 +653,9 @@ namespace Hotelium.Presentation.UI
             UpdateOverlayPositions();
 
             bool otherModalOpen = (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
-                                  (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen);
+                                  (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
+                                  (_nightReportModal != null && _nightReportModal.IsOpen) ||
+                                  (_creditsModal != null && _creditsModal.IsOpen);
             if (!otherModalOpen)
             {
                 _gameOverModal.Refresh(game);
@@ -555,53 +680,9 @@ namespace Hotelium.Presentation.UI
 
         public void ShowToast(string message, ToastSeverity severity = ToastSeverity.Info, float durationSeconds = 4.2f)
         {
-            if (string.IsNullOrWhiteSpace(message) || _toastContainer == null) return;
-
-            while (_toasts.Count >= 5)
+            if (_notificationQueue != null)
             {
-                ToastEntry oldest = _toasts[0];
-                _toasts.RemoveAt(0);
-                if (oldest.Go != null) Destroy(oldest.Go);
-            }
-
-            Color bg;
-            Color border;
-            Color textColor;
-            switch (severity)
-            {
-                case ToastSeverity.Success:
-                    bg = UiTheme.SuccessBg; border = UiTheme.Success; textColor = UiTheme.TextPrimary; break;
-                case ToastSeverity.Warning:
-                    bg = UiTheme.WarningBg; border = UiTheme.Warning; textColor = UiTheme.Warning; break;
-                case ToastSeverity.Error:
-                    bg = UiTheme.DangerBg; border = UiTheme.Danger; textColor = UiTheme.TextPrimary; break;
-                default:
-                    bg = UiTheme.InfoBg; border = UiTheme.BorderAccent; textColor = UiTheme.TextPrimary; break;
-            }
-
-            RectTransform card = UiFactory.CreateCard("Toast", _toastContainer, bg, border, new RectOffset(10, 10, 7, 7), 2f, false, border);
-            Text lbl = UiFactory.CreateLabel("Msg", card, message, UiTheme.FontSmall, textColor, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
-            UiFactory.SetLayout(lbl.gameObject, minHeight: 20f);
-
-            _toasts.Add(new ToastEntry
-            {
-                Go = UiFactory.GetCardRoot(card).gameObject,
-                ExpireTime = Time.unscaledTime + durationSeconds
-            });
-        }
-
-        private void TickToasts()
-        {
-            if (_toasts.Count == 0) return;
-            float now = Time.unscaledTime;
-            for (int i = _toasts.Count - 1; i >= 0; i--)
-            {
-                if (now >= _toasts[i].ExpireTime)
-                {
-                    GameObject go = _toasts[i].Go;
-                    _toasts.RemoveAt(i);
-                    if (go != null) Destroy(go);
-                }
+                _notificationQueue.PushGeneralToast(message, severity, durationSeconds);
             }
         }
 
@@ -618,34 +699,29 @@ namespace Hotelium.Presentation.UI
             if (_employeeInspector != null) _employeeInspector.SetBottomOffset(inspectorBottom);
             if (_guestInspector != null) _guestInspector.SetBottomOffset(inspectorBottom);
 
-            // Keep ToastContainer clear of ManagementDrawer / LiveSidebar / collapsed toggle chip
-            if (_toastContainer != null)
+            // Keep NotificationQueue clear of ManagementDrawer / LiveSidebar / collapsed toggle chip
+            if (_notificationQueue != null)
             {
                 bool drawerOpen = _drawerGo != null && _drawerGo.activeSelf;
-                float extraTop = overdraftVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f;
-                float rightOffset;
-                float topY = -(UiTheme.TopBarTotalHeight + extraTop + 10f);
-
-                if (drawerOpen)
-                {
-                    rightOffset = -(UiTheme.DrawerWidth + 14f);
-                }
-                else if (_liveSidebar != null && _liveSidebar.IsExpanded)
-                {
-                    rightOffset = -(UiTheme.LiveSidebarWidth + 16f);
-                }
-                else
-                {
-                    rightOffset = -14f;
-                    topY -= 32f;
-                }
-
-                _toastContainer.anchoredPosition = new Vector2(rightOffset, topY);
+                bool sidebarExpanded = _liveSidebar != null && _liveSidebar.IsExpanded;
+                _notificationQueue.UpdatePosition(drawerOpen, sidebarExpanded, overdraftVisible);
             }
         }
 
         private void HandleEscapePressed()
         {
+            if (_creditsModal != null && _creditsModal.IsOpen)
+            {
+                _creditsModal.Close();
+                return;
+            }
+
+            if (_nightReportModal != null && _nightReportModal.IsOpen)
+            {
+                _nightReportModal.Close();
+                return;
+            }
+
             if (_saveLoadModal != null && _saveLoadModal.IsOpen)
             {
                 _saveLoadModal.Close();
@@ -655,6 +731,12 @@ namespace Hotelium.Presentation.UI
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen)
             {
                 _propertyBrowserModal.Close();
+                return;
+            }
+
+            if (_bottomBar != null && _bottomBar.IsBlueprintsOpen)
+            {
+                _bottomBar.CloseBlueprintsPopup();
                 return;
             }
 
@@ -676,6 +758,13 @@ namespace Hotelium.Presentation.UI
                 return;
             }
 
+            if (_overrideRoomId.HasValue)
+            {
+                _overrideRoomId = null;
+                _roomInspector.Refresh(Game, null);
+                return;
+            }
+
             if (_roomInspector != null && _roomInspector.IsOpen && _buildTool != null)
             {
                 _buildTool.ClearSelection();
@@ -685,12 +774,14 @@ namespace Hotelium.Presentation.UI
         private void HandleGameInitialized(IGameApplicationService game)
         {
             CloseContextualInspectors();
+            if (_notificationQueue != null) _notificationQueue.ClearAll();
             TryBindGameEvents();
             RefreshAll();
         }
 
         private void HandleRoomSelected(PlacedRoomId? id)
         {
+            _overrideRoomId = null;
             if (id.HasValue)
             {
                 _selectedEmployeeId = null;
@@ -782,10 +873,41 @@ namespace Hotelium.Presentation.UI
 
             IGameEventBus bus = game.Events;
             _eventSubscriptions.Add(bus.Subscribe<TierUnlockedEvent>(e =>
-                ShowToast("Tier Unlocked: " + UiTheme.FormatTierName(e.NewTier) + "!", ToastSeverity.Success, 6f)));
+            {
+                if (_notificationQueue != null)
+                {
+                    _notificationQueue.Push(new NotificationItem
+                    {
+                        Key = "tier_" + (int)e.NewTier,
+                        Kind = NotificationKind.TierUnlocked,
+                        Severity = ToastSeverity.Success,
+                        Title = "TIER UNLOCKED",
+                        Body = UiTheme.FormatTierName(e.NewTier) + " is now open!",
+                        ExpireTime = Time.unscaledTime + 12f,
+                        PrimaryActionLabel = "Tiers",
+                        PrimaryAction = () => ToggleManagementTab(ManagementTab.Progression)
+                    });
+                }
+            }));
 
             _eventSubscriptions.Add(bus.Subscribe<EmployeeLowMoraleWarningEvent>(e =>
-                ShowToast("Low Morale: " + e.DisplayName + " (Day " + e.ConsecutiveDays + ")!", ToastSeverity.Warning, 5.5f)));
+            {
+                if (_notificationQueue != null)
+                {
+                    EmployeeId empId = e.EmployeeId;
+                    _notificationQueue.Push(new NotificationItem
+                    {
+                        Key = "morale_" + empId,
+                        Kind = NotificationKind.LowMorale,
+                        Severity = ToastSeverity.Warning,
+                        Title = "LOW MORALE",
+                        Body = e.DisplayName + " morale critical (Day " + e.ConsecutiveDays + ").",
+                        ExpireTime = Time.unscaledTime + 15f,
+                        PrimaryActionLabel = "Inspect",
+                        PrimaryAction = () => OpenEmployeeInspector(empId)
+                    });
+                }
+            }));
 
             _eventSubscriptions.Add(bus.Subscribe<EmployeeResignedEvent>(e =>
                 ShowToast(e.DisplayName + " resigned due to low morale!", ToastSeverity.Error, 6f)));
@@ -793,13 +915,126 @@ namespace Hotelium.Presentation.UI
             _eventSubscriptions.Add(bus.Subscribe<OverdraftWarningChangedEvent>(e =>
             {
                 if (e.IsInOverdraft)
-                    ShowToast("Overdraft Warning: Day " + e.ConsecutiveDays + " below zero!", ToastSeverity.Warning, 5f);
+                {
+                    if (_notificationQueue != null)
+                    {
+                        _notificationQueue.Push(new NotificationItem
+                        {
+                            Key = "overdraft_warn",
+                            Kind = NotificationKind.BankruptcyWarning,
+                            Severity = ToastSeverity.Error,
+                            Title = "BANKRUPTCY WARNING",
+                            Body = "Overdraft Day " + e.ConsecutiveDays + ". Check Loans or cut costs!",
+                            ExpireTime = -1f,
+                            PrimaryActionLabel = "Loans",
+                            PrimaryAction = () => ToggleManagementTab(ManagementTab.Loans)
+                        });
+                    }
+                }
                 else
+                {
                     ShowToast("Cash balance recovered above zero.", ToastSeverity.Success, 4f);
+                }
             }));
 
             _eventSubscriptions.Add(bus.Subscribe<BankruptcyTriggeredEvent>(e =>
                 ShowToast("Bankruptcy triggered: " + e.Reason, ToastSeverity.Error, 8f)));
+
+            _eventSubscriptions.Add(bus.Subscribe<IncidentSpawnedEvent>(e =>
+            {
+                if (_notificationQueue == null) return;
+                PlacedRoomId? roomId = null;
+                int? tx = null;
+                int? ty = null;
+                string roomPart = string.Empty;
+                if (e.TargetUnitId.HasValue && _boundGame != null && _boundGame.HasActiveGame)
+                {
+                    FloorGridReadModel grid = _boundGame.GetGridView();
+                    if (grid != null && grid.Rooms != null)
+                    {
+                        for (int i = 0; i < grid.Rooms.Count; i++)
+                        {
+                            PlacedRoomDto r = grid.Rooms[i];
+                            if (r.LinkedUnitId.HasValue && r.LinkedUnitId.Value == e.TargetUnitId.Value)
+                            {
+                                roomId = r.Id;
+                                tx = r.WorkAnchorX;
+                                ty = r.WorkAnchorY;
+                                roomPart = string.IsNullOrEmpty(r.Label) ? string.Empty : ("Rm " + r.Label + " - ");
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                string msg = roomPart + (string.IsNullOrEmpty(e.Summary) ? UiTheme.FormatIncidentType(e.Type) : e.Summary);
+                _notificationQueue.Push(new NotificationItem
+                {
+                    Key = "inc_" + e.IncidentId,
+                    Kind = NotificationKind.IncidentSpawned,
+                    Severity = ToastSeverity.Error,
+                    Title = "INCIDENT: " + UiTheme.FormatIncidentType(e.Type).ToUpperInvariant(),
+                    Body = msg,
+                    ExpireTime = -1f,
+                    IncidentId = e.IncidentId,
+                    TargetRoomId = roomId,
+                    TargetTileX = tx,
+                    TargetTileY = ty,
+                    SuggestedCompensation = e.SuggestedCompensation
+                });
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<IncidentResolvedEvent>(e =>
+            {
+                if (_notificationQueue != null) _notificationQueue.RemoveByIncidentId(e.IncidentId);
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<IncidentEscalatedEvent>(e =>
+            {
+                if (_notificationQueue != null) _notificationQueue.RemoveByIncidentId(e.IncidentId);
+                ShowToast("Incident escalated: " + UiTheme.FormatIncidentType(e.Type) + "!", ToastSeverity.Error, 6f);
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<CriticRevealedEvent>(e =>
+            {
+                if (_notificationQueue != null)
+                {
+                    _notificationQueue.Push(new NotificationItem
+                    {
+                        Key = "critic_" + e.ReservationId,
+                        Kind = NotificationKind.CriticRevealed,
+                        Severity = ToastSeverity.Success,
+                        Title = "CRITIC REVEALED",
+                        Body = e.GuestName + " scored " + e.SatisfactionScore.ToString("0") + "/100 (+" + e.PrestigePointsAwarded + " PP).",
+                        ExpireTime = Time.unscaledTime + 18f,
+                        PrimaryActionLabel = "Reviews",
+                        PrimaryAction = () => ToggleManagementTab(ManagementTab.Reviews)
+                    });
+                }
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<NightAuditCompletedEvent>(e =>
+            {
+                if (_notificationQueue != null)
+                {
+                    int day = e.Day.DayNumber;
+                    _notificationQueue.Push(new NotificationItem
+                    {
+                        Key = "night_report_" + day,
+                        Kind = NotificationKind.NightReport,
+                        Severity = ToastSeverity.Info,
+                        Title = "NIGHT REPORT: DAY " + day,
+                        Body = "Occ " + e.OccupancyPercent.ToString("0.0") + "% | RevPAR " + e.RevPar.Amount.ToString("0") + ".",
+                        ExpireTime = Time.unscaledTime + 25f,
+                        DayNumber = day,
+                        PrimaryActionLabel = "Digest",
+                        PrimaryAction = () => OpenNightReportModal(day)
+                    });
+                }
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<RoomTemplateSavedEvent>(e =>
+                ShowToast("Blueprint saved: " + e.Name, ToastSeverity.Success, 3.0f)));
 
             _eventSubscriptions.Add(bus.Subscribe<SaveFailedNotification>(e =>
                 ShowToast("Save failed (" + e.SlotId + "): " + e.ErrorMessage, ToastSeverity.Error, 6f)));

@@ -23,6 +23,17 @@ namespace Hotelium.Presentation.UI
         private readonly Dictionary<GuestSegment, SegmentWidgets> _segmentRows = new Dictionary<GuestSegment, SegmentWidgets>();
         private string _lastStructureSig = string.Empty;
 
+        // Persistent Booking Channel Mix controls
+        private Slider _otaSlider;
+        private Text _otaMixLabel;
+        private Text _feeTradeoffLabel;
+        private bool _otaDirtyFromUser;
+        private float _pendingOtaShare = 50f;
+
+        // Persistent Forecast Strip
+        private RectTransform _forecastBadge;
+        private Text _forecastEventsLabel;
+
         private sealed class RateRowWidgets
         {
             public RoomTypeId Id;
@@ -51,6 +62,38 @@ namespace Hotelium.Presentation.UI
             _demandSummaryLabel = UiFactory.CreateLabel("DemandSummary", summaryCard, "Turned Away: 0 today / 0 total", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_demandSummaryLabel.gameObject, prefHeight: 20f);
 
+            // Weather / Weekend / Upcoming Holiday Events strip
+            RectTransform forecastCard = UiFactory.CreateCard("ForecastStrip", col, UiTheme.BgCardAlt, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 3f);
+            RectTransform fcTop = UiFactory.CreateRow("FcTop", forecastCard, 6f);
+            _forecastBadge = UiFactory.CreateBadge("FcBadge", fcTop, "SUN", UiTheme.BgCard, UiTheme.AccentGold, 10, 19f, UiIcons.WeatherSun);
+            _forecastEventsLabel = UiFactory.CreateLabel("FcEvents", fcTop, "No upcoming holiday events", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Normal, wrap: true);
+            UiFactory.SetLayout(_forecastEventsLabel.gameObject, flexWidth: 1f, minHeight: 18f);
+
+            // Booking Channel Mix card (Direct vs OTA slider)
+            RectTransform channelCard = UiFactory.CreateCard("ChannelMixCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 4f);
+            RectTransform chTop = UiFactory.CreateRow("ChTop", channelCard, 6f);
+            Text chHdr = UiFactory.CreateLabel("ChHdr", chTop, "BOOKING CHANNEL MIX", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(chHdr.gameObject, flexWidth: 1f, prefHeight: 16f);
+            _otaMixLabel = UiFactory.CreateLabel("MixVal", chTop, "Direct 50% / OTA 50%", UiTheme.FontCaption, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_otaMixLabel.gameObject, minWidth: 150f, prefWidth: 165f, prefHeight: 16f);
+
+            RectTransform chCtrl = UiFactory.CreateRow("ChCtrl", channelCard, 8f);
+            Text dirTag = UiFactory.CreateLabel("DirTag", chCtrl, "Direct", 10, UiTheme.Success, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(dirTag.gameObject, minWidth: 38f, prefWidth: 40f, prefHeight: 20f);
+            _otaSlider = UiFactory.CreateSlider("OtaSlider", chCtrl, 0f, 100f, 50f, val =>
+            {
+                _pendingOtaShare = Mathf.Round(val);
+                _otaDirtyFromUser = true;
+                int ota = Mathf.RoundToInt(_pendingOtaShare);
+                _otaMixLabel.text = "Direct " + (100 - ota) + "% / OTA " + ota + "%";
+            }, wholeNumbers: true, height: 22f);
+            Text otaTag = UiFactory.CreateLabel("OtaTag", chCtrl, "OTA", 10, UiTheme.Warning, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(otaTag.gameObject, minWidth: 28f, prefWidth: 30f, prefHeight: 20f);
+            UiFactory.CreateButton("ApplyOta", chCtrl, "Apply", UiTheme.AccentSoft, UiTheme.TextPrimary, OnApplyOtaClicked, 10, 56f, 24f, UiTheme.BorderAccent);
+
+            _feeTradeoffLabel = UiFactory.CreateLabel("FeeInfo", channelCard, "Direct (6% fee) vs OTA (18% fee)  \u00B7  Demand boost 1.00x", UiTheme.FontCaption, UiTheme.TextMuted);
+            UiFactory.SetLayout(_feeTradeoffLabel.gameObject, prefHeight: 15f);
+
             RectTransform scroll = UiFactory.CreateScrollView("MarketScroll", col, out _scrollContent, out _, 8f);
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
         }
@@ -66,6 +109,53 @@ namespace Hotelium.Presentation.UI
                                        "  \u00B7  Marketing: " + UiTheme.FormatMarketingTier(market.ActiveMarketingTier) +
                                        " (" + UiTheme.FormatMoney(market.ActiveMarketingDailyCost, sym) + "/d, " +
                                        market.ActiveMarketingDemandMultiplier.ToString("0.00") + "x)";
+
+            // Update Forecast Strip
+            string fcBadgeText = UiTheme.FormatWeatherShort(market.TodayWeather) + (market.IsWeekend ? " WKND" : string.Empty);
+            Color fcBg = market.IsWeekend ? UiTheme.SuccessBg : UiTheme.BgCard;
+            Color fcFg = market.IsWeekend ? UiTheme.Success : UiTheme.AccentGold;
+            UiFactory.SetBadgeText(_forecastBadge, fcBadgeText, fcBg, fcFg);
+            Transform fcIconTf = _forecastBadge.Find("Icon");
+            if (fcIconTf != null)
+            {
+                Image fcIcon = fcIconTf.GetComponent<Image>();
+                if (fcIcon != null) fcIcon.sprite = UiTheme.GetWeatherIcon(market.TodayWeather);
+            }
+
+            var fcText = new System.Text.StringBuilder();
+            if (!string.IsNullOrEmpty(market.ActiveCalendarEvent))
+            {
+                fcText.Append("Now: ").Append(market.ActiveCalendarEvent);
+            }
+            if (market.UpcomingEvents != null && market.UpcomingEvents.Count > 0)
+            {
+                int maxEv = Math.Min(3, market.UpcomingEvents.Count);
+                for (int i = 0; i < maxEv; i++)
+                {
+                    CalendarEventViewDto ev = market.UpcomingEvents[i];
+                    if (fcText.Length > 0) fcText.Append("  |  ");
+                    fcText.Append(ev.Name).Append(" (").Append(ev.DaysUntil <= 0 ? "today" : ("in " + ev.DaysUntil + "d"))
+                        .Append(", ").Append(ev.DemandMultiplier.ToString("0.00")).Append("x)");
+                }
+            }
+            _forecastEventsLabel.text = fcText.Length > 0 ? fcText.ToString() : "No upcoming holiday events";
+
+            // Update Booking Channel Mix card
+            ChannelMixDto mix = game.GetChannelMix();
+            float serverOta = mix != null ? mix.OtaSharePercent : market.OtaSharePercent;
+            float directPct = mix != null ? mix.DirectSharePercent : (100f - serverOta);
+            float directFee = mix != null ? mix.DirectCommissionPct : 6f;
+            float otaFee = mix != null ? mix.OtaCommissionPct : 18f;
+            float boost = mix != null ? mix.DemandBoostMultiplier : 1.0f;
+
+            if (force || !_otaDirtyFromUser)
+            {
+                _pendingOtaShare = serverOta;
+                _otaDirtyFromUser = false;
+                _otaSlider.SetValueWithoutNotify(serverOta);
+                _otaMixLabel.text = "Direct " + Mathf.RoundToInt(directPct) + "% / OTA " + Mathf.RoundToInt(serverOta) + "%";
+            }
+            _feeTradeoffLabel.text = "Direct (" + directFee.ToString("0") + "% fee) vs OTA (" + otaFee.ToString("0") + "% fee)  \u00B7  Demand boost " + boost.ToString("0.00") + "x";
 
             string sig = BuildSignature(market);
             if (force || sig != _lastStructureSig)
@@ -353,6 +443,25 @@ namespace Hotelium.Presentation.UI
             else
             {
                 _root.ShowToast("Marketing set to " + UiTheme.FormatMarketingTier(tier) + ".", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnApplyOtaClicked()
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+
+            CommandResult res = game.SetOtaShare(_pendingOtaShare);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _otaDirtyFromUser = false;
+                int ota = Mathf.RoundToInt(_pendingOtaShare);
+                _root.ShowToast("Channel mix set: Direct " + (100 - ota) + "% / OTA " + ota + "%.", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
         }

@@ -11,19 +11,32 @@ namespace Hotelium.Presentation.World
         Connectivity = 1,
         RoomCondition = 2,
         Occupancy = 3,
-        Maintenance = 4
+        Maintenance = 4,
+        Quality = 5
     }
 
     /// <summary>
-    /// Controls visual data overlays rendered across rooms (read-only visualization of DTO state).
+    /// Controls visual data overlays, cutaway wall visibility/ducking, and room labels
+    /// (read-only visualization of DTO state).
     /// </summary>
     public sealed class OverlayController : MonoBehaviour
     {
         [SerializeField] private OverlayMode _initialMode = OverlayMode.None;
+        [SerializeField] private bool _wallDuckingEnabled = true;
 
         public OverlayMode CurrentMode { get; private set; }
+        public bool WallsHidden { get; private set; }
+        public bool LabelsVisible { get; private set; } = true;
+
+        public bool WallDuckingEnabled
+        {
+            get { return _wallDuckingEnabled; }
+            set { _wallDuckingEnabled = value; }
+        }
 
         public event Action<OverlayMode> OnOverlayChanged;
+        public event Action<bool> OnWallsVisibilityChanged;
+        public event Action<bool> OnLabelsVisibilityChanged;
 
         private void Awake()
         {
@@ -42,6 +55,26 @@ namespace Hotelium.Presentation.World
             if (handler != null)
             {
                 handler(CurrentMode);
+            }
+        }
+
+        public void ToggleWalls()
+        {
+            WallsHidden = !WallsHidden;
+            Action<bool> handler = OnWallsVisibilityChanged;
+            if (handler != null)
+            {
+                handler(WallsHidden);
+            }
+        }
+
+        public void ToggleLabels()
+        {
+            LabelsVisible = !LabelsVisible;
+            Action<bool> handler = OnLabelsVisibilityChanged;
+            if (handler != null)
+            {
+                handler(LabelsVisible);
             }
         }
 
@@ -113,6 +146,21 @@ namespace Hotelium.Presentation.World
                         default:
                             return null;
                     }
+
+                case OverlayMode.Quality:
+                    if (room.Category == RoomCategory.Corridor)
+                    {
+                        return null;
+                    }
+
+                    float rawT = Mathf.InverseLerp(20f, 100f, room.RoomQualityScore);
+                    float qT = Mathf.Round(rawT * 16f) / 16f;
+                    Color qLow = new Color(0.86f, 0.34f, 0.20f, alpha);
+                    Color qMid = new Color(0.82f, 0.86f, 0.22f, alpha);
+                    Color qHigh = new Color(0.10f, 0.82f, 0.34f, alpha);
+                    return qT < 0.45f
+                        ? Color.Lerp(qLow, qMid, qT / 0.45f)
+                        : Color.Lerp(qMid, qHigh, (qT - 0.45f) / 0.55f);
 
                 default:
                     return null;

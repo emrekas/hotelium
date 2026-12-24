@@ -44,6 +44,7 @@ namespace Hotelium.Presentation.World
         private readonly List<float> _interiorBaseIntensities = new List<float>();
         private readonly List<GlowEntry> _glowEntries = new List<GlowEntry>();
 
+        private WeatherFxController _weatherFx;
         private Keyframe[] _keyframes;
         private Material _runtimeSkybox;
         private float _lastAppliedHour = 14.5f;
@@ -52,6 +53,7 @@ namespace Hotelium.Presentation.World
 
         public float CurrentHour { get { return _lastAppliedHour; } }
         public float InteriorGlowFactor { get; private set; }
+        public WeatherFxController WeatherFx { get { return _weatherFx; } }
 
         private void Awake()
         {
@@ -59,13 +61,32 @@ namespace Hotelium.Presentation.World
             if (_targetCamera == null) _targetCamera = UnityEngine.Camera.main;
             if (_sunLight == null) _sunLight = FindDirectionalSun();
 
+            EnsureWeatherFx();
             EnsureKeyframes();
             // Start immediately with a bright welcoming golden afternoon frame.
             ApplyHour(14.5f, true);
         }
 
+        private void EnsureWeatherFx()
+        {
+            if (_weatherFx != null)
+            {
+                return;
+            }
+
+            _weatherFx = GetComponent<WeatherFxController>();
+            if (_weatherFx == null)
+            {
+                _weatherFx = gameObject.AddComponent<WeatherFxController>();
+            }
+
+            _weatherFx.Bind(_simulationHost);
+        }
+
         private void Start()
         {
+            if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
+            if (_weatherFx != null) _weatherFx.Bind(_simulationHost);
             SyncFromSimulation(true);
         }
 
@@ -286,9 +307,10 @@ namespace Hotelium.Presentation.World
 
         private void SyncFromSimulation(bool force)
         {
+            bool weatherDirty = _weatherFx != null && _weatherFx.IsTransitioning;
             if (_hourOverride.HasValue)
             {
-                if (force) ApplyHour(_hourOverride.Value, true);
+                if (force || weatherDirty) ApplyHour(_hourOverride.Value, true);
                 return;
             }
 
@@ -311,7 +333,7 @@ namespace Hotelium.Presentation.World
             if (diff < -12f) diff += 24f;
 
             float nextHour = Mathf.Repeat(_lastAppliedHour + diff * Mathf.Clamp01(Time.deltaTime * 5f), 24f);
-            ApplyHour(nextHour, false);
+            ApplyHour(nextHour, weatherDirty);
         }
 
         private void ApplyHour(float hour, bool force)
@@ -336,6 +358,19 @@ namespace Hotelium.Presentation.World
                 out Color skyZenith,
                 out Color skyHorizon,
                 out float interiorGlow);
+
+            if (_weatherFx != null && _weatherFx.SkyBlendAmount > 0.001f)
+            {
+                float wb = _weatherFx.SkyBlendAmount;
+                Color oc = _weatherFx.SkyOvercastColor;
+                sunIntensity *= _weatherFx.SunIntensityMultiplier;
+                sunColor *= _weatherFx.SunTint;
+                ambSky = Color.Lerp(ambSky, oc, wb * 0.65f);
+                ambEquator = Color.Lerp(ambEquator, oc, wb * 0.45f);
+                skyZenith = Color.Lerp(skyZenith, oc * 0.85f, wb);
+                skyHorizon = Color.Lerp(skyHorizon, oc, wb);
+                interiorGlow = Mathf.Clamp01(interiorGlow + wb * 0.24f);
+            }
 
             InteriorGlowFactor = interiorGlow;
 
