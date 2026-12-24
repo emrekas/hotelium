@@ -2,6 +2,7 @@ using System.IO;
 using Hotelium.Presentation.Bootstrap;
 using Hotelium.Presentation.Build;
 using Hotelium.Presentation.Camera;
+using Hotelium.Presentation.UI;
 using Hotelium.Presentation.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -64,6 +65,7 @@ namespace Hotelium.Editor
             var worldView = appGo.AddComponent<HotelWorldView>();
             var agentManager = appGo.AddComponent<AgentProxyManager>();
             var buildTool = appGo.AddComponent<BuildToolController>();
+            var uiRoot = appGo.AddComponent<HoteliumUiRoot>();
 
             SetRef(simHost, "_bootstrap", bootstrap);
 
@@ -79,6 +81,12 @@ namespace Hotelium.Editor
             SetRef(buildTool, "_simulationHost", simHost);
             SetRef(buildTool, "_worldView", worldView);
             SetRef(buildTool, "_raycastCamera", cam);
+
+            SetRef(uiRoot, "_bootstrap", bootstrap);
+            SetRef(uiRoot, "_simulationHost", simHost);
+            SetRef(uiRoot, "_buildTool", buildTool);
+            SetRef(uiRoot, "_overlayController", overlay);
+            SetRef(uiRoot, "_cameraController", camController);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[]

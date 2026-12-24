@@ -46,11 +46,11 @@ namespace Hotelium.Presentation.World
 
         private void Awake()
         {
-            if (_simulationHost == null) _simulationHost = FindFirstObjectByType<SimulationHost>();
-            if (_gridRenderer == null) _gridRenderer = FindFirstObjectByType<GridRenderer>();
-            if (_overlayController == null) _overlayController = FindFirstObjectByType<OverlayController>();
-            if (_buildToolController == null) _buildToolController = FindFirstObjectByType<BuildToolController>();
-            if (_cameraController == null) _cameraController = FindFirstObjectByType<IsometricCameraController>();
+            if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
+            if (_gridRenderer == null) _gridRenderer = FindAnyObjectByType<GridRenderer>();
+            if (_overlayController == null) _overlayController = FindAnyObjectByType<OverlayController>();
+            if (_buildToolController == null) _buildToolController = FindAnyObjectByType<BuildToolController>();
+            if (_cameraController == null) _cameraController = FindAnyObjectByType<IsometricCameraController>();
 
             _roomsRoot = new GameObject("Rooms").transform;
             _roomsRoot.SetParent(transform, false);

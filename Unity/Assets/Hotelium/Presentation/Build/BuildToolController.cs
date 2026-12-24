@@ -69,8 +69,8 @@ namespace Hotelium.Presentation.Build
 
         private void Awake()
         {
-            if (_simulationHost == null) _simulationHost = FindFirstObjectByType<SimulationHost>();
-            if (_worldView == null) _worldView = FindFirstObjectByType<HotelWorldView>();
+            if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
+            if (_worldView == null) _worldView = FindAnyObjectByType<HotelWorldView>();
             if (_raycastCamera == null) _raycastCamera = UnityEngine.Camera.main;
 
             _previewCostFallback = BalanceConfig.CreateDefault();

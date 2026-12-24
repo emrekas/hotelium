@@ -60,7 +60,7 @@ namespace Hotelium.Presentation.Bootstrap
                 _bootstrap = GetComponent<GameBootstrap>();
                 if (_bootstrap == null)
                 {
-                    _bootstrap = FindFirstObjectByType<GameBootstrap>();
+                    _bootstrap = FindAnyObjectByType<GameBootstrap>();
                 }
             }
         }

@@ -21,8 +21,8 @@ namespace Hotelium.Presentation.World
 
         private void Awake()
         {
-            if (_simulationHost == null) _simulationHost = FindFirstObjectByType<SimulationHost>();
-            if (_worldView == null) _worldView = FindFirstObjectByType<HotelWorldView>();
+            if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
+            if (_worldView == null) _worldView = FindAnyObjectByType<HotelWorldView>();
 
             _agentsRoot = new GameObject("Agents").transform;
             _agentsRoot.SetParent(transform, false);

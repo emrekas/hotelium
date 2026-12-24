@@ -9,6 +9,7 @@ using Hotelium.Infrastructure.Apaleo;
 using Hotelium.Infrastructure.Persistence;
 using Hotelium.Presentation.Build;
 using Hotelium.Presentation.Camera;
+using Hotelium.Presentation.UI;
 using Hotelium.Presentation.World;
 using Hotelium.Simulation.Clock;
 using UnityEngine;
@@ -60,7 +61,7 @@ namespace Hotelium.Presentation.Bootstrap
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureBootstrapped()
         {
-            if (FindFirstObjectByType<GameBootstrap>() != null)
+            if (FindAnyObjectByType<GameBootstrap>() != null)
             {
                 return;
             }
@@ -73,6 +74,7 @@ namespace Hotelium.Presentation.Bootstrap
             root.AddComponent<HotelWorldView>();
             root.AddComponent<AgentProxyManager>();
             root.AddComponent<BuildToolController>();
+            root.AddComponent<HoteliumUiRoot>();
 
             EnsureDefaultCameraAndLighting();
             EnsureEventSystem();
@@ -312,7 +314,7 @@ namespace Hotelium.Presentation.Bootstrap
                 mainCam.gameObject.AddComponent<IsometricCameraController>();
             }
 
-            if (FindFirstObjectByType<Light>() == null)
+            if (FindAnyObjectByType<Light>() == null)
             {
                 var lightGo = new GameObject("Directional Light");
                 var light = lightGo.AddComponent<Light>();
@@ -328,7 +330,7 @@ namespace Hotelium.Presentation.Bootstrap
 
         private static void EnsureEventSystem()
         {
-            if (FindFirstObjectByType<EventSystem>() != null)
+            if (FindAnyObjectByType<EventSystem>() != null)
             {
                 return;
             }

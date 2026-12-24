@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using Hotelium.Application.Common;
+using Hotelium.Application.Queries;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Hotelium.Presentation.UI
+{
+    /// <summary>
+    /// Guest Reviews feed tab: star rating, reputation score, and templated review cards
+    /// with 5-axis satisfaction breakdown bars.
+    /// </summary>
+    public sealed class ReviewsPanel : MonoBehaviour
+    {
+        private HoteliumUiRoot _root;
+        private Text _ratingLabel;
+        private Text _metaLabel;
+        private RectTransform _scrollContent;
+        private int _lastCount = -1;
+        private float _lastRep = -1f;
+
+        public void Initialize(HoteliumUiRoot root, RectTransform parent)
+        {
+            _root = root;
+            UiFactory.Stretch(parent);
+
+            RectTransform col = UiFactory.CreateColumn("ReviewsRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
+            UiFactory.Stretch(col);
+
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(12, 12, 8, 8), 8f, horizontal: true);
+            _ratingLabel = UiFactory.CreateLabel("Rating", summaryCard, "\u2605 3.0", 20, UiTheme.Warning, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_ratingLabel.gameObject, minWidth: 90f, prefWidth: 96f, prefHeight: 28f);
+            _metaLabel = UiFactory.CreateLabel("Meta", summaryCard, "Reputation: 50 / 100  \u00B7  0 reviews", UiTheme.FontSmall, UiTheme.TextSecondary);
+            UiFactory.SetLayout(_metaLabel.gameObject, flexWidth: 1f, prefHeight: 24f);
+
+            RectTransform scroll = UiFactory.CreateScrollView("ReviewsScroll", col, out _scrollContent, out _, 6f);
+            UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
+        }
+
+        public void Refresh(IGameApplicationService game, bool force = false)
+        {
+            if (game == null || !game.HasActiveGame) return;
+
+            ReviewsReadModel rev = game.GetReviewsView(40);
+            _ratingLabel.text = UiTheme.FormatStars(rev.StarRating);
+            _metaLabel.text = "Reputation: " + rev.ReputationScore.ToString("0.0") + " / 100  \u00B7  " + rev.TotalReviews + " total review(s)";
+
+            int count = rev.Reviews != null ? rev.Reviews.Count : 0;
+            if (!force && count == _lastCount && Mathf.Approximately(rev.ReputationScore, _lastRep))
+            {
+                return;
+            }
+
+            _lastCount = count;
+            _lastRep = rev.ReputationScore;
+            RebuildReviews(rev.Reviews);
+        }
+
+        private void RebuildReviews(IReadOnlyList<GuestReviewDto> reviews)
+        {
+            UiFactory.ClearChildren(_scrollContent);
+            if (reviews == null || reviews.Count == 0)
+            {
+                RectTransform emptyCard = UiFactory.CreateCard("NoReviews", _scrollContent, UiTheme.BgCardAlt, UiTheme.BorderSubtle, new RectOffset(10, 10, 12, 12), 2f);
+                Text emptyTxt = UiFactory.CreateLabel("Txt", emptyCard, "No guest reviews yet. Reviews appear when guests check out.", UiTheme.FontSmall, UiTheme.TextMuted, TextAnchor.MiddleCenter, wrap: true);
+                UiFactory.SetLayout(emptyTxt.gameObject, prefHeight: 28f);
+                return;
+            }
+
+            for (int i = reviews.Count - 1; i >= 0; i--)
+            {
+                GuestReviewDto r = reviews[i];
+                Color scoreColor = r.OverallScore >= 75f ? UiTheme.Success : (r.OverallScore >= 50f ? UiTheme.Warning : UiTheme.Danger);
+                float stars = 1f + 4f * Mathf.Clamp01(r.OverallScore / 100f);
+
+                RectTransform card = UiFactory.CreateCard("Rev_" + i, _scrollContent, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 4f);
+
+                RectTransform top = UiFactory.CreateRow("Top", card, 6f);
+                Text starsLbl = UiFactory.CreateLabel("Stars", top, UiTheme.FormatStars(stars) + " (" + r.OverallScore.ToString("0") + ")", UiTheme.FontSmall, scoreColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.SetLayout(starsLbl.gameObject, minWidth: 86f, prefWidth: 92f, prefHeight: 18f);
+
+                UiFactory.CreateBadge("Seg", top, UiTheme.FormatSegment(r.Segment), UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
+
+                RectTransform sp = UiFactory.CreateRect("Spacer", top);
+                UiFactory.SetLayout(sp.gameObject, flexWidth: 1f);
+
+                Text dayLbl = UiFactory.CreateLabel("Day", top, "Day " + r.DayNumber, UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleRight);
+                UiFactory.SetLayout(dayLbl.gameObject, minWidth: 48f, prefWidth: 50f, prefHeight: 18f);
+
+                Text headline = UiFactory.CreateLabel("Headline", card, r.Headline, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
+                UiFactory.SetLayout(headline.gameObject, prefHeight: 18f);
+
+                if (!string.IsNullOrEmpty(r.BodyRendered))
+                {
+                    Text body = UiFactory.CreateLabel("Body", card, r.BodyRendered, UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.UpperLeft, FontStyle.Normal, wrap: true);
+                    UiFactory.SetLayout(body.gameObject, prefHeight: 32f);
+                }
+
+                // Compact 5-axis satisfaction breakdown
+                RectTransform bars1 = UiFactory.CreateRow("Scores1", card, 8f);
+                AddMiniScore(bars1, "Clean", r.Cleanliness);
+                AddMiniScore(bars1, "Qual", r.RoomQuality);
+                AddMiniScore(bars1, "Check-in", r.CheckInService);
+
+                RectTransform bars2 = UiFactory.CreateRow("Scores2", card, 8f);
+                AddMiniScore(bars2, "Value", r.ValueForMoney);
+                AddMiniScore(bars2, "Facil", r.Facilities);
+                RectTransform filler = UiFactory.CreateRect("Filler", bars2);
+                UiFactory.SetLayout(filler.gameObject, flexWidth: 1f);
+            }
+        }
+
+        private static void AddMiniScore(Transform parent, string label, float score)
+        {
+            RectTransform grp = UiFactory.CreateRow("S_" + label, parent, 4f);
+            UiFactory.SetLayout(grp.gameObject, flexWidth: 1f);
+
+            Text lbl = UiFactory.CreateLabel("L", grp, label, 10, UiTheme.TextMuted);
+            UiFactory.SetLayout(lbl.gameObject, minWidth: 44f, prefWidth: 46f, prefHeight: 14f);
+
+            Color c = score >= 75f ? UiTheme.Success : (score >= 50f ? UiTheme.Warning : UiTheme.Danger);
+            UiFactory.CreateProgressBar("B", grp, score / 100f, c, 6f);
+        }
+    }
+}

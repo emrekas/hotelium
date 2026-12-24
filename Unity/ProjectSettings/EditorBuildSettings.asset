@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Hotelium/Scenes/Main.unity
+    guid: 8eae5c7d489c0264fbb4f4553024bcbe
   m_configObjects: {}
