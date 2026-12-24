@@ -6,7 +6,7 @@ redirect_from:
     - "/guides/start/webhook/configuration"
 ---
 
-https://webhook.apaleo.com/swagger/index.html
+
 
 Webhooks can be configured for as many topics and properties as you would like. All you need to do
 is to create a subscription by making a `POST` request to the **Webhook API**.
