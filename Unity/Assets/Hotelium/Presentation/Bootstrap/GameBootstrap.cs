@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Hotelium.Application.Abstractions;
+using Hotelium.Application.Common;
+using Hotelium.Application.Services;
+using Hotelium.Domain.Common;
+using Hotelium.Infrastructure.Apaleo;
+using Hotelium.Infrastructure.Persistence;
+using Hotelium.Presentation.Build;
+using Hotelium.Presentation.Camera;
+using Hotelium.Presentation.World;
+using Hotelium.Simulation.Clock;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace Hotelium.Presentation.Bootstrap
+{
+    /// <summary>
+    /// Single Unity composition root wiring Application + Infrastructure + Simulation libraries.
+    /// Contains zero business logic — all gameplay rules live inside <see cref="IGameApplicationService"/>.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    public sealed class GameBootstrap : MonoBehaviour
+    {
+        [Header("Startup Configuration")]
+        [SerializeField] private bool _autoStartDemoOnLaunch = true;
+        [SerializeField] private bool _useApaleoOnLaunch = false;
+        [SerializeField] private string _defaultDemoPropertyId = LocalDemoHotelDataProvider.DemoMunichId;
+        [SerializeField] private ulong _defaultSeed = 42UL;
+        [SerializeField] private PropertyStartMode _defaultStartMode = PropertyStartMode.AutoPlaceImportedRooms;
+        [SerializeField] private SimulationSpeed _initialSpeed = SimulationSpeed.Normal1x;
+        [SerializeField] private bool _enableAutosave = true;
+        [SerializeField] private int _autosaveDayInterval = 1;
+        [SerializeField] private bool _enableCommandJournal = true;
+        [SerializeField] private bool _dontDestroyOnLoad = true;
+
+        private InProcessGameEventBus _eventBus;
+        private LocalDemoHotelDataProvider _localDemoProvider;
+        private ApaleoHotelDataProvider _apaleoProvider;
+        private EnvironmentAndFileCredentialProvider _credentialProvider;
+        private FilePropertySnapshotCache _snapshotCache;
+        private JsonSaveRepository _saveRepository;
+        private JsonBalanceConfigLoader _configLoader;
+        private GameFacade _facade;
+
+        public static GameBootstrap Instance { get; private set; }
+
+        public IGameApplicationService Game { get; private set; }
+        public IStoragePaths StoragePaths { get; private set; }
+        public ICredentialProvider Credentials { get { return _credentialProvider; } }
+        public bool UseApaleoProvider { get; private set; }
+        public bool AutoStartDemoOnLaunch { get { return _autoStartDemoOnLaunch; } }
+        public string DefaultDemoPropertyId { get { return _defaultDemoPropertyId; } }
+        public PropertyStartMode DefaultStartMode { get { return _defaultStartMode; } }
+
+        public event Action<IGameApplicationService> OnGameInitialized;
+        public event Action<bool> OnProviderSwitched;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnsureBootstrapped()
+        {
+            if (FindFirstObjectByType<GameBootstrap>() != null)
+            {
+                return;
+            }
+
+            var root = new GameObject("HoteliumApp");
+            root.AddComponent<GameBootstrap>();
+            root.AddComponent<SimulationHost>();
+            root.AddComponent<OverlayController>();
+            root.AddComponent<GridRenderer>();
+            root.AddComponent<HotelWorldView>();
+            root.AddComponent<AgentProxyManager>();
+            root.AddComponent<BuildToolController>();
+
+            EnsureDefaultCameraAndLighting();
+            EnsureEventSystem();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            if (_dontDestroyOnLoad)
+            {
+                DontDestroyOnLoad(gameObject);
+            }
+
+            InitializeServices();
+        }
+
+        private void Start()
+        {
+            if (_autoStartDemoOnLaunch && Game != null && !Game.HasActiveGame)
+            {
+                StartLocalDemoGame(_defaultDemoPropertyId, _defaultSeed, _defaultStartMode, _initialSpeed);
+            }
+        }
+
+        private void InitializeServices()
+        {
+            var unityPaths = new UnityStoragePaths();
+            unityPaths.EnsureDirectories();
+            StoragePaths = unityPaths;
+
+            _eventBus = new InProcessGameEventBus();
+            _configLoader = new JsonBalanceConfigLoader(unityPaths);
+            _snapshotCache = new FilePropertySnapshotCache(unityPaths);
+            _saveRepository = new JsonSaveRepository(unityPaths);
+            _saveRepository.CleanupOrphanTempFiles();
+
+            _localDemoProvider = new LocalDemoHotelDataProvider();
+
+            var localCredentialPaths = new List<string>
+            {
+                Path.Combine(unityPaths.DataRoot, EnvironmentAndFileCredentialProvider.DefaultLocalFileName)
+            };
+#if UNITY_EDITOR
+            string projectRootCred = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", EnvironmentAndFileCredentialProvider.DefaultLocalFileName));
+            string repoRootCred = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", "..", EnvironmentAndFileCredentialProvider.DefaultLocalFileName));
+            localCredentialPaths.Add(projectRootCred);
+            localCredentialPaths.Add(repoRootCred);
+#endif
+            _credentialProvider = new EnvironmentAndFileCredentialProvider(Environment.GetEnvironmentVariable, localCredentialPaths);
+            _apaleoProvider = new ApaleoHotelDataProvider(new ApaleoOptions(), _credentialProvider);
+
+            BalanceConfig preloadedConfig = null;
+            ConfigLoadResult loadedConfig = _configLoader.Load();
+            if (loadedConfig.IsSuccess && loadedConfig.Config != null)
+            {
+                preloadedConfig = loadedConfig.Config;
+                Debug.Log("[Hotelium] Loaded BalanceConfig from: " + loadedConfig.SourcePath);
+            }
+            else
+            {
+                preloadedConfig = BalanceConfig.CreateDefault();
+                Debug.LogWarning("[Hotelium] BalanceConfig load fallback to defaults (" + loadedConfig.ErrorMessage + ").");
+            }
+
+            UseApaleoProvider = _useApaleoOnLaunch;
+            IHotelDataProvider initialProvider = UseApaleoProvider
+                ? (IHotelDataProvider)_apaleoProvider
+                : _localDemoProvider;
+
+            _facade = new GameFacade(
+                initialProvider,
+                _snapshotCache,
+                _saveRepository,
+                _configLoader,
+                _eventBus,
+                preloadedConfig,
+                _autosaveDayInterval,
+                _enableAutosave,
+                _enableCommandJournal);
+
+            Game = _facade;
+
+            Action<IGameApplicationService> handler = OnGameInitialized;
+            if (handler != null)
+            {
+                handler(Game);
+            }
+        }
+
+        /// <summary>
+        /// Switches the active read-only data provider between LocalDemo and Apaleo without restarting the game.
+        /// </summary>
+        public void SwitchProvider(bool useApaleo)
+        {
+            if (_facade == null)
+            {
+                Debug.LogWarning("[Hotelium] SwitchProvider called before GameBootstrap initialized.");
+                return;
+            }
+
+            UseApaleoProvider = useApaleo;
+            IHotelDataProvider provider = useApaleo
+                ? (IHotelDataProvider)_apaleoProvider
+                : _localDemoProvider;
+
+            _facade.SetDataProvider(provider);
+            Debug.Log("[Hotelium] Active data provider switched to: " + provider.ProviderName);
+
+            Action<bool> handler = OnProviderSwitched;
+            if (handler != null)
+            {
+                handler(useApaleo);
+            }
+        }
+
+        /// <summary>
+        /// Stores Apaleo credentials in memory only for the current session (never saved to disk).
+        /// </summary>
+        public void SetApaleoSessionCredentials(
+            string clientId,
+            string clientSecret,
+            string baseUrl = null,
+            string tokenUrl = null)
+        {
+            if (_credentialProvider == null)
+            {
+                return;
+            }
+
+            _credentialProvider.SetSessionCredentials(new ProviderCredentials(
+                clientId,
+                clientSecret,
+                baseUrl,
+                tokenUrl,
+                "session-ui"));
+        }
+
+        public void ClearApaleoSessionCredentials()
+        {
+            if (_credentialProvider != null)
+            {
+                _credentialProvider.ClearSessionCredentials();
+            }
+        }
+
+        /// <summary>
+        /// Starts a local offline demo hotel immediately using <see cref="LocalDemoHotelDataProvider"/>.
+        /// </summary>
+        public CommandResult StartLocalDemoGame(
+            string propertyId = LocalDemoHotelDataProvider.DemoMunichId,
+            ulong seed = 42UL,
+            PropertyStartMode? startMode = null,
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+        {
+            if (_facade == null || _localDemoProvider == null)
+            {
+                return CommandResult.Fail("NOT_INITIALIZED", "GameBootstrap is not initialized.");
+            }
+
+            string targetId = string.IsNullOrWhiteSpace(propertyId)
+                ? LocalDemoHotelDataProvider.DemoMunichId
+                : propertyId;
+
+            // LocalDemoHotelDataProvider is purely in-memory and returns completed tasks synchronously.
+            ProviderResult<PropertySnapshot> snapshotResult = _localDemoProvider
+                .GetPropertySnapshotAsync(targetId, new PropertyImportOptions())
+                .GetAwaiter()
+                .GetResult();
+
+            if (!snapshotResult.IsSuccess || snapshotResult.Value == null)
+            {
+                string msg = snapshotResult.Message ?? "Failed to load local demo property.";
+                Debug.LogError("[Hotelium] " + msg);
+                return CommandResult.Fail("DEMO_LOAD_FAILED", msg);
+            }
+
+            // Cache snapshot so offline property browser lists it immediately.
+            _snapshotCache.SaveAsync(snapshotResult.Value);
+
+            CommandResult startResult = _facade.StartNewGameFromSnapshot(
+                snapshotResult.Value,
+                seed,
+                startMode ?? _defaultStartMode,
+                initialSpeed);
+
+            if (!startResult.IsSuccess)
+            {
+                Debug.LogError("[Hotelium] Failed to start demo hotel: " + startResult.ErrorMessage);
+            }
+
+            return startResult;
+        }
+
+        private void OnDestroy()
+        {
+            if (_facade != null)
+            {
+                _facade.Dispose();
+                _facade = null;
+            }
+
+            if (_apaleoProvider != null)
+            {
+                _apaleoProvider.Dispose();
+                _apaleoProvider = null;
+            }
+
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private static void EnsureDefaultCameraAndLighting()
+        {
+            UnityEngine.Camera mainCam = UnityEngine.Camera.main;
+            if (mainCam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                mainCam = camGo.AddComponent<UnityEngine.Camera>();
+                mainCam.clearFlags = CameraClearFlags.SolidColor;
+                mainCam.backgroundColor = new Color(0.16f, 0.21f, 0.27f, 1f);
+                mainCam.nearClipPlane = 0.2f;
+                mainCam.farClipPlane = 200f;
+                mainCam.fieldOfView = 38f;
+            }
+
+            if (mainCam.GetComponent<IsometricCameraController>() == null)
+            {
+                mainCam.gameObject.AddComponent<IsometricCameraController>();
+            }
+
+            if (FindFirstObjectByType<Light>() == null)
+            {
+                var lightGo = new GameObject("Directional Light");
+                var light = lightGo.AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.color = new Color(1.0f, 0.96f, 0.89f, 1f);
+                light.intensity = 1.15f;
+                light.shadows = LightShadows.Soft;
+                lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            }
+
+            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.58f, 1f);
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (FindFirstObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<EventSystem>();
+            esGo.AddComponent<StandaloneInputModule>();
+        }
+    }
+}
