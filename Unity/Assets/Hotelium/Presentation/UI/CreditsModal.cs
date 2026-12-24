@@ -21,19 +21,19 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(680f, 540f);
+            modal.sizeDelta = new Vector2(700f, 560f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 10f, new RectOffset(16, 16, 14, 16));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
             UiFactory.Stretch(col);
 
             RectTransform header = UiFactory.CreateRow("Header", col, 8f);
             RectTransform hIcon = UiFactory.CreateRect("Icon", header);
             UiFactory.AddIconImage(hIcon.gameObject, UiIcons.InfoCircle, UiTheme.Info, false);
-            UiFactory.SetLayout(hIcon.gameObject, minWidth: 20f, minHeight: 20f, prefWidth: 20f, prefHeight: 20f);
+            UiFactory.SetLayout(hIcon.gameObject, minWidth: 22f, minHeight: 22f, prefWidth: 22f, prefHeight: 22f);
 
             Text title = UiFactory.CreateLabel("Title", header, "CREDITS & LICENSES", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 30f);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
 
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 96f, 36f);
 
@@ -52,7 +52,7 @@ namespace Hotelium.Presentation.UI
                 "NUnit (MIT License) - Unit testing framework. Copyright (c) 2023 NUnit Project.");
 
             AddSection(content, "AUDIO, UI & ART", UiTheme.AccentGold,
-                "Procedural In-House Content - All in-game audio cues, UI widgets, icons, and low-poly visual assets are generated procedurally in-house. No third-party audio, font, or mesh assets are bundled.");
+                "Procedural In-House Content & SIL OFL Fonts - All in-game audio cues, UI widgets, icons, charts, and low-poly visual assets are generated procedurally in-house. UI typography supports Inter (SIL Open Font License 1.1) when bundled under Resources/Fonts.");
 
             AddSection(content, "EXTERNAL DATA & SERVICES", UiTheme.Purple,
                 "Apaleo Read-Only API Notice - Connects to Apaleo property/booking endpoints in read-only mode where configured. Independent work; not endorsed, affiliated, or certified by Apaleo. Zero personally identifiable guest information (PII) is processed, stored, or displayed.");

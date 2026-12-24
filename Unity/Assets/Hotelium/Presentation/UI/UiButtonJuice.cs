@@ -15,9 +15,9 @@ namespace Hotelium.Presentation.UI
         IPointerDownHandler,
         IPointerUpHandler
     {
-        private const float HoverScale = 1.04f;
-        private const float PressScale = 0.96f;
-        private const float LerpSpeed = 18f;
+        private const float HoverScale = 1.022f;
+        private const float PressScale = 0.97f;
+        private const float LerpSpeed = 20f;
 
         private Button _button;
         private Vector3 _baseScale = Vector3.one;

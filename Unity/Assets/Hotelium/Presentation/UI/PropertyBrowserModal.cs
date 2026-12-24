@@ -72,16 +72,16 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(880f, 650f);
+            modal.sizeDelta = new Vector2(900f, 670f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
-            var col = UiFactory.CreateColumn("Layout", fill, 10f, new RectOffset(14, 14, 12, 14));
+            var col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
             UiFactory.Stretch(col);
 
             // Header
             RectTransform header = UiFactory.CreateRow("Header", col, 8f);
             Text title = UiFactory.CreateLabel("Title", header, "PROPERTY BROWSER", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 28f);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 90f, 28f);
 
             // Start mode selector
@@ -148,7 +148,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(info.gameObject, flexWidth: 1f);
 
             Text title = UiFactory.CreateLabel("Name", info, name, UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, prefHeight: 22f);
+            UiFactory.SetLayout(title.gameObject, prefHeight: 25f);
 
             Text metaLbl = UiFactory.CreateLabel("Meta", info, meta, UiTheme.FontSmall, UiTheme.Info);
             UiFactory.SetLayout(metaLbl.gameObject, prefHeight: 18f);

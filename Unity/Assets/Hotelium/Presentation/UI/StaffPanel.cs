@@ -59,11 +59,11 @@ namespace Hotelium.Presentation.UI
             _root = root;
             UiFactory.Stretch(parent);
 
-            RectTransform col = UiFactory.CreateColumn("StaffRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
+            RectTransform col = UiFactory.CreateColumn("StaffRoot", parent, 10f, new RectOffset(14, 14, 12, 12));
             UiFactory.Stretch(col);
 
             // Summary strip + Cornell HK Ratio badge + 24h Shift Coverage Bar
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 8), 5f);
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 10), 6f);
             RectTransform sumTop = UiFactory.CreateRow("SumTop", summaryCard, 6f);
             _summaryLabel = UiFactory.CreateLabel("SummaryLabel", sumTop, "Staff: 0  \u00B7  Monthly Payroll: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_summaryLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
@@ -71,7 +71,7 @@ namespace Hotelium.Presentation.UI
             _coverageView = UiTheme.BuildShiftCoverageStrip("ShiftCoverage", summaryCard, 34f, 10f);
 
             // Global Staff Policy dials bar
-            RectTransform policyCard = UiFactory.CreateCard("PolicyCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 5f);
+            RectTransform policyCard = UiFactory.CreateCard("PolicyCard", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 6f);
             RectTransform polTop = UiFactory.CreateRow("PolTop", policyCard, 6f);
             Text polTitle = UiFactory.CreateLabel("PolTitle", polTop, "GLOBAL STAFF POLICY", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(polTitle.gameObject, flexWidth: 1f, prefHeight: 16f);

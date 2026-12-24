@@ -44,13 +44,13 @@ namespace Hotelium.Presentation.UI
         private int _lastDayNumber = -1;
         private bool _seenFirstCheckIn;
 
-        private const float BannerWidth = 490f;
-        private const float BannerHeight = 48f;
+        private const float BannerWidth = 500f;
+        private const float BannerHeight = 52f;
         private const float SlideDistance = 22f;
 
         public void Initialize(RectTransform parent)
         {
-            _bannerRt = UiFactory.CreatePanel("EventBanner", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 2f, false, 10, true);
+            _bannerRt = UiFactory.CreatePanel("EventBanner", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 2f, false, 12, true);
             _bannerRt.anchorMin = new Vector2(0.5f, 1f);
             _bannerRt.anchorMax = new Vector2(0.5f, 1f);
             _bannerRt.pivot = new Vector2(0.5f, 1f);
@@ -79,7 +79,7 @@ namespace Hotelium.Presentation.UI
             _tagLabel = tagBadge.GetComponentInChildren<Text>();
             UiFactory.SetLayout(tagBadge.gameObject, minWidth: 92f, prefWidth: 96f, prefHeight: 24f);
 
-            _titleLabel = UiFactory.CreateLabel("Title", fill, string.Empty, UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _titleLabel = UiFactory.CreateLabel("Title", fill, string.Empty, 15, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 28f);
 
             _bannerRt.gameObject.SetActive(false);

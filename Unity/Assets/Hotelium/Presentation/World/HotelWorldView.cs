@@ -172,6 +172,40 @@ namespace Hotelium.Presentation.World
             }
         }
 
+        /// <summary>
+        /// Immediately snaps cutaway wall scales to match the given camera angle (used by editor captures).
+        /// </summary>
+        public void ApplyCameraCutawayImmediate(UnityEngine.Camera cam)
+        {
+            if (cam == null || _activeRooms.Count == 0)
+            {
+                return;
+            }
+
+            Vector3 camHorizForward = cam.transform.forward;
+            camHorizForward.y = 0f;
+            if (camHorizForward.sqrMagnitude > 0.0001f)
+            {
+                camHorizForward.Normalize();
+            }
+            else
+            {
+                camHorizForward = Vector3.forward;
+            }
+
+            bool wallsHidden = _overlayController != null && _overlayController.WallsHidden;
+            bool duckingEnabled = _overlayController == null || _overlayController.WallDuckingEnabled;
+            bool labelsVisible = _overlayController == null || _overlayController.LabelsVisible;
+
+            foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
+            {
+                if (kvp.Value != null)
+                {
+                    kvp.Value.UpdateWallVisibility(wallsHidden, duckingEnabled, camHorizForward, Vector3.zero, 0f, labelsVisible, 10f);
+                }
+            }
+        }
+
         public void ForceRefresh()
         {
             EnsureInitialized();
@@ -438,6 +472,7 @@ namespace Hotelium.Presentation.World
                 PlacedRoomId id = toRemove[i];
                 RoomBlockView view = _activeRooms[id];
                 _activeRooms.Remove(id);
+                view.ResetForPool();
                 view.gameObject.SetActive(false);
                 _roomPool.Push(view);
             }
@@ -483,6 +518,7 @@ namespace Hotelium.Presentation.World
             {
                 RoomBlockView recycled = _roomPool.Pop();
                 recycled.gameObject.SetActive(true);
+                recycled.ResetForPool();
                 return recycled;
             }
 

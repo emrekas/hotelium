@@ -45,8 +45,11 @@ namespace Hotelium.Presentation.Camera
         {
             _camera = GetComponent<UnityEngine.Camera>();
             _camera.orthographic = _useOrthographic;
-            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.clearFlags = RenderSettings.skybox != null
+                ? CameraClearFlags.Skybox
+                : CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.529f, 0.808f, 0.922f, 1f); // #87CEEB sky
+            ApplyClipPlanes();
             ApplyCameraTransform();
         }
 
@@ -127,9 +130,29 @@ namespace Hotelium.Presentation.Camera
             if (_camera != null)
             {
                 _camera.orthographic = orthographic;
+                ApplyClipPlanes();
             }
 
             ApplyCameraTransform();
+        }
+
+        private void ApplyClipPlanes()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+
+            if (_camera.orthographic)
+            {
+                _camera.nearClipPlane = -60f;
+                _camera.farClipPlane = 200f;
+            }
+            else
+            {
+                _camera.nearClipPlane = 1.2f;
+                _camera.farClipPlane = 180f;
+            }
         }
 
         private void HandleKeyboardPan()

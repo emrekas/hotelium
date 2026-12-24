@@ -9,9 +9,9 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Compact collapsible right-side live rail (~276px wide):
-    /// 1) Guided starter objectives (auto-collapses once all complete)
-    /// 2) Live active staff tasks (click any task to focus the camera on it)
+    /// Sleek collapsible right-side operations rail (256px wide):
+    /// 1) Guided starter objectives (auto-collapses once complete)
+    /// 2) Live active staff tasks (click any task to focus the camera)
     /// 3) Compact 24h Shift Coverage bar (REC / HK / MNT)
     /// </summary>
     public sealed class LiveSidebarView : MonoBehaviour
@@ -45,71 +45,75 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 10, true);
+            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 12, true);
             _panelRt.anchorMin = new Vector2(1f, 0f);
             _panelRt.anchorMax = new Vector2(1f, 1f);
             _panelRt.pivot = new Vector2(1f, 0.5f);
-            _panelRt.offsetMin = new Vector2(-UiTheme.LiveSidebarWidth, UiTheme.BottomTotalHeight + 6f);
-            _panelRt.offsetMax = new Vector2(-8f, -(UiTheme.TopBarTotalHeight + 8f));
+            _panelRt.offsetMin = new Vector2(-(UiTheme.LiveSidebarWidth + 12f), 14f);
+            _panelRt.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 6f, new RectOffset(8, 8, 6, 8));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 8f, new RectOffset(10, 10, 10, 10));
             UiFactory.Stretch(col);
 
-            // Top rail header
+            // Sleek compact header
             RectTransform header = UiFactory.CreateRow("Header", col, 6f);
-            Text title = UiFactory.CreateLabel("Title", header, "LIVE OPERATIONS", 11, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
+            RectTransform dot = UiFactory.CreateRect("Dot", header);
+            UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, UiTheme.Success, false);
+            UiFactory.SetLayout(dot.gameObject, minWidth: 7f, minHeight: 7f, prefWidth: 7f, prefHeight: 7f);
+
+            Text title = UiFactory.CreateLabel("Title", header, "LIVE OPS", 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
-            UiFactory.CreateButton("CollapseBtn", header, ">>", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetExpanded(false), 10, 30f, 20f);
+            UiFactory.CreateButton("CollapseBtn", header, "\u203A", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetExpanded(false), 12, 24f, 22f, UiTheme.BorderSubtle);
 
             UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
 
             // Section 1: Starter Objectives
             RectTransform objHdr = UiFactory.CreateRow("ObjHdr", col, 6f);
-            Text objTitle = UiFactory.CreateLabel("ObjTitle", objHdr, "OBJECTIVES", 10, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text objTitle = UiFactory.CreateLabel("ObjTitle", objHdr, "OBJECTIVES", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(objTitle.gameObject, flexWidth: 1f, prefHeight: 18f);
-            _objectivesToggleBtn = UiFactory.CreateButton("ObjToggle", objHdr, "HIDE", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleObjectives, 9, 44f, 18f);
+            _objectivesToggleBtn = UiFactory.CreateButton("ObjToggle", objHdr, "Hide", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleObjectives, 9, 44f, 18f, Color.clear);
 
-            _objectivesContainer = UiFactory.CreateColumn("ObjectivesList", col, 4f);
+            _objectivesContainer = UiFactory.CreateColumn("ObjectivesList", col, 5f);
             _objectivesBody = _objectivesContainer.gameObject;
 
             UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
 
-            // Section 2: Active Tasks (scrollable, click to focus)
+            // Section 2: Active Tasks
             RectTransform taskHdr = UiFactory.CreateRow("TaskHdr", col, 6f);
-            Text taskTitle = UiFactory.CreateLabel("TaskTitle", taskHdr, "ACTIVE TASKS (CLICK)", 10, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text taskTitle = UiFactory.CreateLabel("TaskTitle", taskHdr, "ACTIVE TASKS", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(taskTitle.gameObject, flexWidth: 1f, prefHeight: 18f);
             _tasksHeaderCount = UiFactory.CreateLabel("Count", taskHdr, "0", 10, UiTheme.Info, TextAnchor.MiddleRight, FontStyle.Bold);
             UiFactory.SetLayout(_tasksHeaderCount.gameObject, minWidth: 24f, prefWidth: 28f, prefHeight: 18f);
 
-            RectTransform taskScroll = UiFactory.CreateScrollView("TasksScroll", col, out _tasksContainer, out _, 4f, new RectOffset(0, 2, 0, 2), true);
+            RectTransform taskScroll = UiFactory.CreateScrollView("TasksScroll", col, out _tasksContainer, out _, 5f, new RectOffset(0, 2, 0, 2), true);
             UiFactory.SetLayout(taskScroll.gameObject, flexHeight: 1f, minHeight: 120f);
 
             UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
 
             // Section 3: Compact 24h Shift Coverage Bar
-            Text covTitle = UiFactory.CreateLabel("CovTitle", col, "24H SHIFT COVERAGE", 10, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text covTitle = UiFactory.CreateLabel("CovTitle", col, "24H SHIFT COVERAGE", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(covTitle.gameObject, prefHeight: 14f);
             _coverageView = UiTheme.BuildShiftCoverageStrip("ShiftCoverage", col, 30f, 9f);
 
-            // Small restore chip when collapsed
+            // Restore pill when collapsed
             _collapsedToggleBtn = UiFactory.CreateButton(
                 "LiveSidebarRestore",
                 parent,
-                "OPS <<",
+                "\u2039 Ops",
                 UiTheme.BgPanelSolid,
                 UiTheme.Info,
                 () => SetExpanded(true),
-                10,
-                68f,
-                26f,
-                UiTheme.BorderAccent);
+                11,
+                64f,
+                28f,
+                UiTheme.BorderSubtle);
             RectTransform chipRt = _collapsedToggleBtn.GetComponent<RectTransform>();
             chipRt.anchorMin = new Vector2(1f, 1f);
             chipRt.anchorMax = new Vector2(1f, 1f);
             chipRt.pivot = new Vector2(1f, 1f);
-            chipRt.sizeDelta = new Vector2(68f, 26f);
-            chipRt.anchoredPosition = new Vector2(-10f, -(UiTheme.TopBarTotalHeight + 10f));
+            chipRt.sizeDelta = new Vector2(64f, 28f);
+            chipRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 10f));
             _collapsedToggleBtn.gameObject.SetActive(false);
         }
 
@@ -122,16 +126,16 @@ namespace Hotelium.Presentation.UI
 
         public void SetOverdraftVisible(bool overdraftVisible)
         {
-            float topOffset = UiTheme.TopBarTotalHeight + (overdraftVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f) + 8f;
+            float topOffset = UiTheme.TopBarTotalHeight + (overdraftVisible ? (UiTheme.OverdraftBannerHeight + 6f) : 0f) + 8f;
             if (_panelRt != null)
             {
-                _panelRt.offsetMax = new Vector2(-8f, -topOffset);
+                _panelRt.offsetMax = new Vector2(-12f, -topOffset);
             }
 
             if (_collapsedToggleBtn != null)
             {
                 RectTransform chipRt = _collapsedToggleBtn.GetComponent<RectTransform>();
-                chipRt.anchoredPosition = new Vector2(-10f, -topOffset - 2f);
+                chipRt.anchoredPosition = new Vector2(-12f, -topOffset - 2f);
             }
         }
 
@@ -161,7 +165,7 @@ namespace Hotelium.Presentation.UI
         {
             _objectivesExpanded = !_objectivesExpanded;
             _objectivesBody.SetActive(_objectivesExpanded);
-            UiFactory.SetButtonText(_objectivesToggleBtn, _objectivesExpanded ? "HIDE" : "SHOW");
+            UiFactory.SetButtonText(_objectivesToggleBtn, _objectivesExpanded ? "Hide" : "Show");
         }
 
         public void Refresh(IGameApplicationService game, bool force = false)
@@ -198,20 +202,19 @@ namespace Hotelium.Presentation.UI
                 sb.Append(o.Id).Append(o.IsCompleted ? '1' : '0').Append(Mathf.RoundToInt(o.Progress01 * 100f)).Append(';');
             }
 
-            // Auto-collapse once when all starter objectives finish.
             if (allDone && !_autoCollapsedObjectives)
             {
                 _autoCollapsedObjectives = true;
                 _objectivesExpanded = false;
                 _objectivesBody.SetActive(false);
-                UiFactory.SetButtonText(_objectivesToggleBtn, "DONE");
+                UiFactory.SetButtonText(_objectivesToggleBtn, "Done");
             }
             else if (!allDone && _autoCollapsedObjectives)
             {
                 _autoCollapsedObjectives = false;
                 _objectivesExpanded = true;
                 _objectivesBody.SetActive(true);
-                UiFactory.SetButtonText(_objectivesToggleBtn, "HIDE");
+                UiFactory.SetButtonText(_objectivesToggleBtn, "Hide");
             }
 
             string sig = sb.ToString();
@@ -221,7 +224,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.ClearChildren(_objectivesContainer);
             if (count == 0)
             {
-                Text empty = UiFactory.CreateLabel("Empty", _objectivesContainer, "No active objectives.", 10, UiTheme.TextMuted);
+                Text empty = UiFactory.CreateLabel("Empty", _objectivesContainer, "No active objectives.", UiTheme.FontCaption, UiTheme.TextMuted);
                 UiFactory.SetLayout(empty.gameObject, prefHeight: 16f);
                 return;
             }
@@ -229,24 +232,24 @@ namespace Hotelium.Presentation.UI
             for (int i = 0; i < count; i++)
             {
                 ObjectiveStatusDto o = objectives[i];
-                Color border = o.IsCompleted ? UiTheme.Success : UiTheme.BorderSubtle;
-                RectTransform card = UiFactory.CreateCard("Obj_" + i, _objectivesContainer, o.IsCompleted ? UiTheme.SuccessBg : UiTheme.BgCard, border, new RectOffset(6, 6, 4, 4), 2f);
+                Color border = o.IsCompleted ? UiTheme.Success : UiTheme.BorderCard;
+                RectTransform card = UiFactory.CreateCard("Obj_" + i, _objectivesContainer, o.IsCompleted ? UiTheme.SuccessBg : UiTheme.BgCard, border, new RectOffset(8, 8, 6, 6), 4f);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 4f);
-                Text name = UiFactory.CreateLabel("Name", top, o.Title, 10, o.IsCompleted ? UiTheme.Success : UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Text name = UiFactory.CreateLabel("Name", top, o.Title, 11, o.IsCompleted ? UiTheme.Success : UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 14f);
 
                 if (o.IsCompleted)
                 {
-                    UiFactory.CreateBadge("Done", top, "[DONE]", UiTheme.SuccessBtn, UiTheme.TextPrimary, 8, 13f);
+                    UiFactory.CreateBadge("Done", top, "DONE", UiTheme.SuccessBtn, UiTheme.TextPrimary, 8, 13f);
                 }
                 else
                 {
                     Text val = UiFactory.CreateLabel("Val", top, o.CurrentValue.ToString("0") + "/" + o.TargetValue.ToString("0"), 9, UiTheme.TextMuted, TextAnchor.MiddleRight);
-                    UiFactory.SetLayout(val.gameObject, minWidth: 38f, prefWidth: 44f, prefHeight: 14f);
+                    UiFactory.SetLayout(val.gameObject, minWidth: 34f, prefWidth: 40f, prefHeight: 14f);
                 }
 
-                UiFactory.CreateProgressBar("Bar", card, o.IsCompleted ? 1f : o.Progress01, o.IsCompleted ? UiTheme.Success : UiTheme.AccentPrimary, 4f);
+                UiFactory.CreateProgressBar("Bar", card, o.IsCompleted ? 1f : o.Progress01, o.IsCompleted ? UiTheme.Success : UiTheme.AccentPrimary, 5f);
             }
         }
 
@@ -272,7 +275,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.ClearChildren(_tasksContainer);
             if (count == 0)
             {
-                Text empty = UiFactory.CreateLabel("Empty", _tasksContainer, "All caught up - no active tasks.", 10, UiTheme.TextMuted, TextAnchor.MiddleCenter);
+                Text empty = UiFactory.CreateLabel("Empty", _tasksContainer, "All caught up.", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleCenter);
                 UiFactory.SetLayout(empty.gameObject, prefHeight: 24f);
                 return;
             }
@@ -285,7 +288,7 @@ namespace Hotelium.Presentation.UI
                 int ty = task.TargetTileY;
                 string roomLbl = string.IsNullOrEmpty(task.TargetRoomLabel) ? "Hotel" : task.TargetRoomLabel;
 
-                RectTransform card = UiFactory.CreateCard("Task_" + i, _tasksContainer, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(6, 6, 4, 4), 2f);
+                RectTransform card = UiFactory.CreateCard("Task_" + i, _tasksContainer, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(8, 8, 6, 6), 3f);
                 RectTransform rootCard = UiFactory.GetCardRoot(card);
                 var btn = rootCard.gameObject.AddComponent<Button>();
                 btn.targetGraphic = card.GetComponent<Image>();
@@ -295,17 +298,17 @@ namespace Hotelium.Presentation.UI
                 RectTransform top = UiFactory.CreateRow("Top", card, 4f);
                 UiFactory.CreateBadge("Role", top, UiTheme.FormatRoleShort(task.RequiredRole), UiTheme.GetRoleBgColor(task.RequiredRole), UiTheme.GetRoleColor(task.RequiredRole), 8, 14f);
 
-                Text lbl = UiFactory.CreateLabel("Lbl", top, UiTheme.FormatTaskType(task.Type) + " - " + roomLbl, 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Text lbl = UiFactory.CreateLabel("Lbl", top, UiTheme.FormatTaskType(task.Type) + " \u00B7 " + roomLbl, 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.SetLayout(lbl.gameObject, flexWidth: 1f, prefHeight: 14f);
 
                 Text mins = UiFactory.CreateLabel("Min", top, Mathf.CeilToInt(task.MinutesRemaining) + "m", 9, UiTheme.TextMuted, TextAnchor.MiddleRight);
                 UiFactory.SetLayout(mins.gameObject, minWidth: 24f, prefWidth: 28f, prefHeight: 14f);
 
                 string emp = string.IsNullOrEmpty(task.AssignedEmployeeName) ? "Unassigned" : task.AssignedEmployeeName;
-                Text empLbl = UiFactory.CreateLabel("Emp", card, emp, 9, string.IsNullOrEmpty(task.AssignedEmployeeName) ? UiTheme.Warning : UiTheme.TextSecondary);
-                UiFactory.SetLayout(empLbl.gameObject, prefHeight: 12f);
+                Text empLbl = UiFactory.CreateLabel("Emp", card, emp, 10, string.IsNullOrEmpty(task.AssignedEmployeeName) ? UiTheme.Warning : UiTheme.TextSecondary);
+                UiFactory.SetLayout(empLbl.gameObject, prefHeight: 13f);
 
-                UiFactory.CreateProgressBar("Prog", card, task.Progress01, UiTheme.GetRoleColor(task.RequiredRole), 4f);
+                UiFactory.CreateProgressBar("Prog", card, task.Progress01, UiTheme.GetRoleColor(task.RequiredRole), 5f);
             }
         }
     }

@@ -39,8 +39,8 @@ namespace Hotelium.Editor
             var cam = camGo.AddComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = RoomPalette.SkyDayColor;
-            cam.nearClipPlane = 0.2f;
-            cam.farClipPlane = 200f;
+            cam.nearClipPlane = 1.2f;
+            cam.farClipPlane = 180f;
             cam.fieldOfView = 38f;
             var camController = camGo.AddComponent<IsometricCameraController>();
 

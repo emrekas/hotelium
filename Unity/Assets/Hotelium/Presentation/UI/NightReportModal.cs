@@ -55,10 +55,10 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(740f, 560f);
+            modal.sizeDelta = new Vector2(760f, 580f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 10f, new RectOffset(16, 16, 14, 16));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
             UiFactory.Stretch(col);
 
             // Header with prev/next arrows and Close
@@ -68,10 +68,10 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(hIcon.gameObject, minWidth: 20f, minHeight: 20f, prefWidth: 20f, prefHeight: 20f);
 
             Text title = UiFactory.CreateLabel("Title", header, "NIGHT REPORT DIGEST", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 30f);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
 
             _btnPrev = UiFactory.CreateButton("PrevDay", header, "< Prev", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnPrevClicked, 11, 70f, 36f);
-            _dayTitle = UiFactory.CreateLabel("DayTitle", header, "Day -", UiTheme.FontSubtitle, UiTheme.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _dayTitle = UiFactory.CreateLabel("DayTitle", header, "Day -", 15, UiTheme.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.SetLayout(_dayTitle.gameObject, minWidth: 92f, prefWidth: 96f, prefHeight: 30f);
             _btnNext = UiFactory.CreateButton("NextDay", header, "Next >", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnNextClicked, 11, 70f, 36f);
 

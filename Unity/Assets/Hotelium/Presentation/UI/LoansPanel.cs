@@ -23,10 +23,10 @@ namespace Hotelium.Presentation.UI
             _root = root;
             UiFactory.Stretch(parent);
 
-            RectTransform col = UiFactory.CreateColumn("LoansRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
+            RectTransform col = UiFactory.CreateColumn("LoansRoot", parent, 10f, new RectOffset(14, 14, 12, 12));
             UiFactory.Stretch(col);
 
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 4f);
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 4f);
             _summaryLabel = UiFactory.CreateLabel("SummaryLabel", summaryCard, "Active Loans: 0/2  \u00B7  Total Debt: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_summaryLabel.gameObject, prefHeight: 20f);
 
@@ -114,8 +114,8 @@ namespace Hotelium.Presentation.UI
             RectTransform card = UiFactory.CreateCard("Loan_" + loan.Tier, _scrollContent, UiTheme.BgCard, UiTheme.BorderStrong, new RectOffset(10, 10, 8, 8), 5f);
 
             RectTransform top = UiFactory.CreateRow("Top", card, 6f);
-            Text name = UiFactory.CreateLabel("Name", top, UiTheme.FormatLoanTier(loan.Tier), UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 20f);
+            Text name = UiFactory.CreateLabel("Name", top, UiTheme.FormatLoanTier(loan.Tier), 15, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 22f);
             UiFactory.CreateBadge("Term", top, loan.RemainingMonths + "/" + loan.TermMonths + " mo", UiTheme.AccentSoft, UiTheme.Info, 10, 18f);
 
             Text details = UiFactory.CreateLabel(

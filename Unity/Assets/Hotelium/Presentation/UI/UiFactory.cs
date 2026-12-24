@@ -6,10 +6,9 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Reusable runtime uGUI widget builders featuring anti-aliased 9-slice rounded cards,
-    /// subtle depth/drop shadows, crisp outlines, glossy buttons with audio/scale juice,
-    /// rounded pills/progress bars, and flat procedural icons.
-    /// Zero prefabs required; uses Unity 6 built-in LegacyRuntime.ttf font.
+    /// Reusable runtime uGUI widget builders featuring obsidian-glass 9-slice rounded cards,
+    /// subtle top inner highlight lines, drop shadows, crisp borders, and Inter typography.
+    /// Zero prefabs required; loads Inter-Regular/Inter-Bold from Resources/Fonts with fallback.
     /// </summary>
     public static class UiFactory
     {
@@ -90,7 +89,28 @@ namespace Hotelium.Presentation.UI
             return shadow;
         }
 
-        public static RectTransform AddHeaderSheen(RectTransform fill, float heightPx = 22f, float alpha = 0.055f)
+        public static RectTransform AddInnerHighlight(RectTransform fill, float horizontalInset = 8f, float alpha = 0.07f)
+        {
+            if (fill == null) return null;
+            RectTransform line = CreateRect("InnerHighlight", fill);
+            line.anchorMin = new Vector2(0f, 1f);
+            line.anchorMax = new Vector2(1f, 1f);
+            line.pivot = new Vector2(0.5f, 1f);
+            line.offsetMin = new Vector2(horizontalInset, -2f);
+            line.offsetMax = new Vector2(-horizontalInset, -1f);
+
+            var img = line.gameObject.AddComponent<Image>();
+            img.sprite = UiTheme.GetWhiteSprite();
+            img.type = Image.Type.Simple;
+            img.color = new Color(1f, 1f, 1f, alpha);
+            img.raycastTarget = false;
+
+            var le = line.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+            return line;
+        }
+
+        public static RectTransform AddHeaderSheen(RectTransform fill, float heightPx = 22f, float alpha = 0.045f)
         {
             if (fill == null) return null;
             RectTransform sheen = CreateRect("HeaderSheen", fill);
@@ -206,7 +226,8 @@ namespace Hotelium.Presentation.UI
 
             if (dropShadow || r >= 8)
             {
-                AddHeaderSheen(inner, 20f, dropShadow ? 0.06f : 0.04f);
+                AddHeaderSheen(inner, 22f, dropShadow ? 0.045f : 0.025f);
+                AddInnerHighlight(inner, Mathf.Max(6f, r * 0.7f), UiTheme.InnerHighlight.a);
             }
 
             return outer;
@@ -243,19 +264,20 @@ namespace Hotelium.Presentation.UI
         {
             const int radius = 8;
             RectTransform outer = CreateRect(name, parent);
-            AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), borderColor ?? UiTheme.BorderSubtle, true);
+            AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), borderColor ?? UiTheme.BorderCard, true);
 
             RectTransform inner = CreateRect("Fill", outer);
             Stretch(inner, 1f, 1f, 1f, 1f);
             AddSlicedImage(inner.gameObject, UiSprites.RoundedCard(radius - 1), bgColor ?? UiTheme.BgCard, true);
 
-            AddHeaderSheen(inner, 16f, 0.038f);
+            AddHeaderSheen(inner, 14f, 0.025f);
+            AddInnerHighlight(inner, 7f, 0.055f);
             if (accentStripeColor.HasValue)
             {
                 AddAccentStripe(inner, accentStripeColor.Value, leftSide: true, thickness: 3f, inset: 5f);
             }
 
-            RectOffset pad = padding ?? new RectOffset(8, 8, 6, 6);
+            RectOffset pad = padding ?? new RectOffset(12, 12, 10, 10);
             if (accentStripeColor.HasValue && pad.left < 11)
             {
                 pad = new RectOffset(11, pad.right, pad.top, pad.bottom);
@@ -315,9 +337,8 @@ namespace Hotelium.Presentation.UI
         {
             RectTransform rt = CreateRect(name, parent);
             var label = rt.gameObject.AddComponent<Text>();
-            label.font = UiTheme.GetFont();
+            UiTheme.ApplyFont(label, fontStyle);
             label.fontSize = fontSize;
-            label.fontStyle = fontStyle;
             label.color = color ?? UiTheme.TextPrimary;
             label.alignment = alignment;
             label.text = text ?? string.Empty;
@@ -326,10 +347,9 @@ namespace Hotelium.Presentation.UI
             label.supportRichText = false;
             label.raycastTarget = raycastTarget;
 
-            // Subtle 1px drop shadow on bold titles/headers/KPIs so labels pop cleanly.
-            if (fontStyle == FontStyle.Bold && fontSize >= 13)
+            if (fontStyle == FontStyle.Bold && fontSize >= 15)
             {
-                AddTextShadow(label, 0.45f);
+                AddTextShadow(label, 0.35f);
             }
 
             return label;
@@ -488,7 +508,7 @@ namespace Hotelium.Presentation.UI
 
                 Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
                 Stretch(label.rectTransform, 4f, 3f, 4f, iconSize + 5f);
-                AddTextShadow(label, 0.40f);
+                if (fontSize >= 14) AddTextShadow(label, 0.30f);
             }
             else if (icon != null)
             {
@@ -501,13 +521,13 @@ namespace Hotelium.Presentation.UI
 
                 Text label = CreateLabel("Label", contentRow, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
                 SetLayout(label.gameObject, prefHeight: Mathf.Max(12f, height - 2f));
-                AddTextShadow(label, 0.40f);
+                if (fontSize >= 14) AddTextShadow(label, 0.30f);
             }
             else
             {
                 Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
                 Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
-                AddTextShadow(label, 0.40f);
+                if (fontSize >= 14) AddTextShadow(label, 0.30f);
             }
 
             var le = outer.gameObject.AddComponent<LayoutElement>();

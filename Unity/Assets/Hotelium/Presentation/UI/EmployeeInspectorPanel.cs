@@ -47,18 +47,18 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("EmployeeInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f, true, 10, true);
+            _panelRt = UiFactory.CreatePanel("EmployeeInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f, true, 12, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
-            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 344f);
-            _panelRt.anchoredPosition = new Vector2(12f, UiTheme.BottomTotalHeight + UiTheme.EventTickerExpandedHeight + 16f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 356f);
+            _panelRt.anchoredPosition = new Vector2(12f, 12f + UiTheme.EventTickerExpandedHeight + 8f);
             _panelGo = _panelRt.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             var vlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(10, 10, 8, 10);
-            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(12, 12, 10, 12);
+            vlg.spacing = 7f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -67,10 +67,10 @@ namespace Hotelium.Presentation.UI
 
             // Header
             RectTransform header = UiFactory.CreateRow("Header", fill, 6f);
-            _nameLabel = UiFactory.CreateLabel("Name", header, "Employee", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_nameLabel.gameObject, flexWidth: 1f, prefHeight: 22f);
-            _roleBadge = UiFactory.CreateBadge("RoleBadge", header, "REC", UiTheme.InfoBg, UiTheme.Info, 9, 18f);
-            UiFactory.CreateButton("Close", header, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCloseClicked, 11, 24f, 22f);
+            _nameLabel = UiFactory.CreateLabel("Name", header, "Employee", 16, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_nameLabel.gameObject, flexWidth: 1f, prefHeight: 24f);
+            _roleBadge = UiFactory.CreateBadge("RoleBadge", header, "REC", UiTheme.InfoBg, UiTheme.Info, 9, 19f);
+            UiFactory.CreateButton("Close", header, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCloseClicked, 11, 24f, 24f);
 
             RectTransform subRow = UiFactory.CreateRow("SubRow", fill, 6f);
             _stateBadge = UiFactory.CreateBadge("StateBadge", subRow, "Idle", UiTheme.AccentSoft, UiTheme.TextPrimary, 9, 18f);

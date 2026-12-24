@@ -8,9 +8,8 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Compact bottom-left live scrolling event ticker (Mad Games Tycoon 2 style).
-    /// Reads the latest 6 formatted messages from <see cref="IGameApplicationService.GetEventLog"/>
-    /// with category tinting and collapsible toggle.
+    /// Ultra-sleek collapsible bottom-left live event ticker (310x108px, zero overlap with centered dock).
+    /// Reads latest formatted messages from <see cref="IGameApplicationService.GetEventLog"/>.
     /// </summary>
     public sealed class EventTickerView : MonoBehaviour
     {
@@ -37,22 +36,22 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, new Color(0.090f, 0.125f, 0.173f, 0.92f), UiTheme.BorderAccent, 1f, true, 10, true);
+            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 12, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
             _panelRt.sizeDelta = new Vector2(UiTheme.EventTickerWidth, UiTheme.EventTickerExpandedHeight);
-            _panelRt.anchoredPosition = new Vector2(12f, UiTheme.BottomTotalHeight + 8f);
+            _panelRt.anchoredPosition = new Vector2(12f, 12f);
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             RectTransform col = UiFactory.CreateColumn("Layout", fill, 0f);
             UiFactory.Stretch(col);
 
-            // Header bar (24px)
-            RectTransform header = UiFactory.CreatePanel("Header", col, UiTheme.BgPanelHeader, null);
-            UiFactory.SetLayout(header.gameObject, minHeight: 24f, prefHeight: 24f);
+            // Header bar (26px)
+            RectTransform header = UiFactory.CreatePanel("Header", col, UiTheme.BgPanelHeader, null, 0f, false, 10, false);
+            UiFactory.SetLayout(header.gameObject, minHeight: 26f, prefHeight: 26f);
             var hlg = header.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(8, 4, 2, 2);
+            hlg.padding = new RectOffset(10, 6, 2, 2);
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
@@ -61,26 +60,26 @@ namespace Hotelium.Presentation.UI
 
             RectTransform dot = UiFactory.CreateRect("LiveDot", header);
             UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, UiTheme.Success, false);
-            UiFactory.SetLayout(dot.gameObject, minWidth: 7f, minHeight: 7f, prefWidth: 7f, prefHeight: 7f);
+            UiFactory.SetLayout(dot.gameObject, minWidth: 6f, minHeight: 6f, prefWidth: 6f, prefHeight: 6f);
 
             Text title = UiFactory.CreateLabel("Title", header, "LIVE LOG", 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 18f);
 
-            _latestCountLabel = UiFactory.CreateLabel("Count", header, string.Empty, 10, UiTheme.TextMuted, TextAnchor.MiddleRight);
-            UiFactory.SetLayout(_latestCountLabel.gameObject, minWidth: 42f, prefWidth: 50f, prefHeight: 20f);
+            _latestCountLabel = UiFactory.CreateLabel("Count", header, string.Empty, 9, UiTheme.TextMuted, TextAnchor.MiddleRight);
+            UiFactory.SetLayout(_latestCountLabel.gameObject, minWidth: 36f, prefWidth: 42f, prefHeight: 18f);
 
-            _toggleBtn = UiFactory.CreateButton("Toggle", header, "v", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleExpanded, 10, 24f, 18f);
+            _toggleBtn = UiFactory.CreateButton("Toggle", header, "v", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleExpanded, 9, 22f, 18f, Color.clear);
 
-            // Event body (newest on top, up to 6 rows)
+            // Body (newest on top, up to 4 readable lines)
             RectTransform body = UiFactory.CreateRect("Body", col);
             UiFactory.SetLayout(body.gameObject, flexHeight: 1f);
             _bodyGo = body.gameObject;
 
             RectTransform mask = UiFactory.CreateRect("Mask", body);
-            UiFactory.Stretch(mask, 6f, 4f, 6f, 4f);
+            UiFactory.Stretch(mask, 8f, 6f, 8f, 4f);
             mask.gameObject.AddComponent<RectMask2D>();
 
-            _linesContainer = UiFactory.CreateColumn("Lines", mask, 2f);
+            _linesContainer = UiFactory.CreateColumn("Lines", mask, 3f);
             UiFactory.Stretch(_linesContainer);
         }
 
@@ -99,7 +98,7 @@ namespace Hotelium.Presentation.UI
                 return;
             }
 
-            IReadOnlyList<EventLogEntryDto> entries = game.GetEventLog(6);
+            IReadOnlyList<EventLogEntryDto> entries = game.GetEventLog(5);
             int count = entries != null ? entries.Count : 0;
             long topSeq = count > 0 ? entries[count - 1].SequenceId : -1;
 
@@ -115,15 +114,14 @@ namespace Hotelium.Presentation.UI
             UiFactory.ClearChildren(_linesContainer);
             if (count == 0)
             {
-                Text empty = UiFactory.CreateLabel("Empty", _linesContainer, "Waiting for hotel events...", 11, UiTheme.TextMuted);
-                UiFactory.SetLayout(empty.gameObject, prefHeight: 18f);
+                Text empty = UiFactory.CreateLabel("Empty", _linesContainer, "Waiting for hotel events...", 10, UiTheme.TextMuted);
+                UiFactory.SetLayout(empty.gameObject, prefHeight: 16f);
                 return;
             }
 
-            // Determine chronological order safely: show newest at top.
             bool ascending = count >= 2 && entries[0].SequenceId < entries[count - 1].SequenceId;
             int shown = 0;
-            for (int i = 0; i < count && shown < 6; i++)
+            for (int i = 0; i < count && shown < 4; i++)
             {
                 int idx = ascending ? (count - 1 - i) : i;
                 EventLogEntryDto e = entries[idx];
@@ -138,12 +136,12 @@ namespace Hotelium.Presentation.UI
 
                 string stamp = "D" + e.DayNumber + " " + UiTheme.FormatMinutes((int)(e.TotalGameMinutes % 1440));
                 Text ts = UiFactory.CreateLabel("Ts", row, stamp, 9, UiTheme.TextMuted, TextAnchor.MiddleLeft);
-                UiFactory.SetLayout(ts.gameObject, minWidth: 50f, prefWidth: 52f, prefHeight: 14f);
+                UiFactory.SetLayout(ts.gameObject, minWidth: 46f, prefWidth: 48f, prefHeight: 14f);
 
                 string text = string.IsNullOrEmpty(e.Message) ? e.EventType : e.Message;
-                if (text.Length > 48)
+                if (text.Length > 36)
                 {
-                    text = text.Substring(0, 45) + "...";
+                    text = text.Substring(0, 34) + "..";
                 }
 
                 Text msg = UiFactory.CreateLabel("Msg", row, text, 10, msgColor, TextAnchor.MiddleLeft);
@@ -166,10 +164,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetButtonText(_toggleBtn, _isExpanded ? "v" : "^");
 
             Action<float> handler = OnHeightChanged;
-            if (handler != null)
-            {
-                handler(CurrentHeight);
-            }
+            if (handler != null) handler(CurrentHeight);
         }
 
         private static Color ClassifyEventColor(string eventType, string message)

@@ -66,6 +66,12 @@ namespace Hotelium.Editor
                 data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(DefaultPostProcessDataPath);
             }
 
+            // Switch to Forward+ (clustered light loop) so >8 point lights never pop or flicker while panning.
+            var rendererSo = new SerializedObject(data);
+            SetInt(rendererSo, "m_RenderingMode", (int)RenderingMode.ForwardPlus);
+            SetInt(rendererSo, "m_DepthPrimingMode", (int)DepthPrimingMode.Disabled);
+            rendererSo.ApplyModifiedPropertiesWithoutUndo();
+
             ResourceReloader.ReloadAllNullIn(data, UniversalRenderPipelineAsset.packagePath);
             EditorUtility.SetDirty(data);
             return data;
@@ -84,6 +90,8 @@ namespace Hotelium.Editor
             asset.mainLightShadowmapResolution = 2048;
             asset.shadowDistance = 48f;
             asset.shadowCascadeCount = 2;
+            asset.shadowDepthBias = 1.5f;
+            asset.shadowNormalBias = 1.5f;
             asset.msaaSampleCount = 4;
 
             // supportsMainLightShadows, supportsSoftShadows, softShadowQuality & additional light settings have internal setters in URP 17.7.
@@ -96,6 +104,8 @@ namespace Hotelium.Editor
             SetInt(so, "m_MSAA", 4);
             SetFloat(so, "m_ShadowDistance", 48f);
             SetInt(so, "m_ShadowCascadeCount", 2);
+            SetFloat(so, "m_ShadowDepthBias", 1.5f);
+            SetFloat(so, "m_ShadowNormalBias", 1.5f);
             SetInt(so, "m_AdditionalLightsRenderingMode", (int)LightRenderingMode.PerPixel);
             SetInt(so, "m_AdditionalLightsPerObjectLimit", 8);
 
@@ -294,6 +304,8 @@ namespace Hotelium.Editor
                 mainCam.allowHDR = true;
                 mainCam.clearFlags = CameraClearFlags.Skybox;
                 mainCam.backgroundColor = RoomPalette.SkyDayColor;
+                mainCam.nearClipPlane = mainCam.orthographic ? -60f : 1.2f;
+                mainCam.farClipPlane = mainCam.orthographic ? 200f : 180f;
 
                 UniversalAdditionalCameraData camData = mainCam.GetComponent<UniversalAdditionalCameraData>();
                 if (camData == null)

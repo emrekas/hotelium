@@ -19,11 +19,24 @@ namespace Hotelium.Presentation.World
     {
         private const float WallHeight = 0.76f;
         private const float WallThickness = 0.095f;
+        private const float WallOuterInset = 0.008f;
         private const float WallCapHeight = 0.06f;
+        private const float WallCapInset = 0.004f;
         private const float BaseboardHeight = 0.08f;
         private const float BaseboardThickness = 0.025f;
+        private const float BaseboardInset = 0.004f;
+        private const float CornerEpsilon = 0.001f;
+        private const float SlabBottomY = 0.006f;
+        private const float CorridorTopY = 0.036f;
+        private const float RoomFloorTopY = 0.056f;
+        private const float RugBorderCenterY = 0.064f;
+        private const float RugBorderHeight = 0.008f;
+        private const float RugCenterY = 0.067f;
+        private const float RugHeight = 0.010f;
+        private const float DirtyOverlayY = 0.084f;
+        private const float OverlayPlateY = 0.092f;
         private const float BounceDuration = 0.28f;
-        private const float WallDuckHeight = 0.26f;
+        private const float WallDuckHeight = 0.32f;
         private const float WallDuckDotThreshold = 0.35f;
         private const float IncidentBeaconBaseY = 1.42f;
 
@@ -98,12 +111,42 @@ namespace Hotelium.Presentation.World
             }
         }
 
+        public void ResetForPool()
+        {
+            _bounceTimer = -1f;
+            if (_structureRoot != null)
+            {
+                _structureRoot.transform.localScale = Vector3.one;
+            }
+
+            for (int i = 0; i < _wallScaleY.Length; i++)
+            {
+                _wallScaleY[i] = 1f;
+            }
+
+            _wallsHidden = false;
+            _hasWarning = false;
+            _isOutOfOrder = false;
+            _activeIncidentId = null;
+            _activeIncidentType = null;
+            CurrentData = null;
+
+            if (_overlayPlate != null) _overlayPlate.SetActive(false);
+            if (_selectionRoot != null) _selectionRoot.SetActive(false);
+            if (_warningBeacon != null) _warningBeacon.SetActive(false);
+            if (_incidentBeaconRoot != null) _incidentBeaconRoot.SetActive(false);
+            if (_dirtyOverlay != null) _dirtyOverlay.SetActive(false);
+            if (_brokenSparksRoot != null) _brokenSparksRoot.SetActive(false);
+
+            ApplyWallScalesAndLabel();
+        }
+
         public void PlayBuildBounce()
         {
             _bounceTimer = 0f;
             if (_structureRoot != null)
             {
-                _structureRoot.transform.localScale = new Vector3(0.01f, 0.01f, 0.01f);
+                _structureRoot.transform.localScale = new Vector3(1f, 0.05f, 1f);
             }
         }
 
@@ -142,6 +185,11 @@ namespace Hotelium.Presentation.World
             if (_floorRenderer != null)
             {
                 _floorRenderer.sharedMaterial = RoomPalette.GetRoomFloorMaterial(room.Category);
+            }
+
+            if (_bounceTimer < 0f && _structureRoot != null && _structureRoot.transform.localScale != Vector3.one)
+            {
+                _structureRoot.transform.localScale = Vector3.one;
             }
 
             if (_labelMesh != null)
@@ -260,10 +308,7 @@ namespace Hotelium.Presentation.World
 
             if (_wallSidePivots != null)
             {
-                Vector3 roomCenter = transform.position + new Vector3(_roomWorldW * 0.5f, 0f, _roomWorldH * 0.5f);
-                float dx = roomCenter.x - focusPoint.x;
-                float dz = roomCenter.z - focusPoint.z;
-                bool nearFocus = (dx * dx + dz * dz) <= (duckRadius * duckRadius);
+                // Angle-only cutaway: no distance radius cutoff so walls never pop when panning the camera.
                 float lerpFactor = 1f - Mathf.Exp(-11f * Mathf.Max(0f, dt));
 
                 for (int s = 0; s < 4; s++)
@@ -273,7 +318,7 @@ namespace Hotelium.Presentation.World
                     {
                         target = 0f;
                     }
-                    else if (duckingEnabled && nearFocus && Vector3.Dot(SideInwardNormals[s], camHorizForward) > WallDuckDotThreshold)
+                    else if (duckingEnabled && Vector3.Dot(SideInwardNormals[s], camHorizForward) > WallDuckDotThreshold)
                     {
                         target = WallDuckHeight;
                     }
@@ -292,6 +337,12 @@ namespace Hotelium.Presentation.World
                         cur = target;
                     }
 
+                    // Never drop below WallDuckHeight unless user explicitly enabled WallsHidden.
+                    if (!wallsHidden && cur < WallDuckHeight)
+                    {
+                        cur = WallDuckHeight;
+                    }
+
                     _wallScaleY[s] = cur;
                 }
             }
@@ -307,8 +358,8 @@ namespace Hotelium.Presentation.World
                 {
                     Transform p = _wallSidePivots[s];
                     if (p == null) continue;
-                    float sy = _wallScaleY[s];
-                    bool show = sy > 0.015f;
+                    float sy = _wallsHidden ? _wallScaleY[s] : Mathf.Max(WallDuckHeight, _wallScaleY[s]);
+                    bool show = !_wallsHidden || sy > 0.015f;
                     if (p.gameObject.activeSelf != show)
                     {
                         p.gameObject.SetActive(show);
@@ -331,9 +382,11 @@ namespace Hotelium.Presentation.World
 
                 if (showLabel)
                 {
-                    float northScale = _wallSidePivots != null ? _wallScaleY[SideNorth] : 1f;
+                    float northScale = _wallSidePivots != null
+                        ? (_wallsHidden ? _wallScaleY[SideNorth] : Mathf.Max(WallDuckHeight, _wallScaleY[SideNorth]))
+                        : 1f;
                     Vector3 lp = _labelMesh.transform.localPosition;
-                    lp.y = 0.06f + (WallHeight + WallCapHeight) * northScale + 0.025f;
+                    lp.y = RoomFloorTopY + (WallHeight + WallCapHeight) * northScale + 0.032f;
                     _labelMesh.transform.localPosition = lp;
                 }
             }
@@ -478,7 +531,8 @@ namespace Hotelium.Presentation.World
         {
             if (_bounceTimer >= 0f && _structureRoot != null)
             {
-                _bounceTimer += Time.deltaTime;
+                // Use unscaledDeltaTime so rooms placed while paused never stall invisible at 0.05 scale.
+                _bounceTimer += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
                 float t = Mathf.Clamp01(_bounceTimer / BounceDuration);
                 float scale;
                 if (t < 0.65f)
@@ -681,17 +735,20 @@ namespace Hotelium.Presentation.World
             }
 
             _wallSidePivots = null;
+            _bounceTimer = -1f;
             _structureRoot = new GameObject("Structure");
             _structureRoot.transform.SetParent(transform, false);
+            _structureRoot.transform.localScale = Vector3.one;
 
             bool isCorridor = room.Category == RoomCategory.Corridor;
-            float floorThickness = isCorridor ? 0.042f : 0.06f;
+            float floorTopY = isCorridor ? CorridorTopY : RoomFloorTopY;
+            float floorThickness = floorTopY - SlabBottomY;
 
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "FloorSlab";
             floor.transform.SetParent(_structureRoot.transform, false);
-            floor.transform.localPosition = new Vector3(worldW * 0.5f, floorThickness * 0.5f, worldH * 0.5f);
-            floor.transform.localScale = new Vector3(worldW - 0.01f, floorThickness, worldH - 0.01f);
+            floor.transform.localPosition = new Vector3(worldW * 0.5f, SlabBottomY + floorThickness * 0.5f, worldH * 0.5f);
+            floor.transform.localScale = new Vector3(worldW - 0.012f, floorThickness, worldH - 0.012f);
             _floorRenderer = floor.GetComponent<Renderer>();
             _floorRenderer.sharedMaterial = RoomPalette.GetRoomFloorMaterial(room.Category);
             _floorRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -710,10 +767,10 @@ namespace Hotelium.Presentation.World
                     Light pt = lightGo.AddComponent<Light>();
                     pt.type = LightType.Point;
                     pt.color = new Color(1.0f, 0.86f, 0.58f, 1f);
-                    pt.range = Mathf.Max(6.5f, Mathf.Max(worldW, worldH) * 1.9f);
+                    pt.range = 5.0f;
                     pt.intensity = 0f;
                     pt.shadows = LightShadows.None;
-                    float maxInt = room.Category == RoomCategory.Reception ? 2.1f : 1.3f;
+                    float maxInt = room.Category == RoomCategory.Reception ? 1.8f : 1.15f;
                     if (room.Category == RoomCategory.Reception)
                     {
                         _receptionLight = pt;
@@ -723,7 +780,7 @@ namespace Hotelium.Presentation.World
                 }
             }
 
-            _dirtyOverlay = BuildDirtyDustOverlay(room, floorThickness, worldW, worldH);
+            _dirtyOverlay = BuildDirtyDustOverlay(room, floorTopY, worldW, worldH);
             _dirtyOverlay.SetActive(false);
 
             _brokenSparksRoot = BuildBrokenSparks(worldW, worldH, out _brokenSparks);
@@ -732,7 +789,7 @@ namespace Hotelium.Presentation.World
             _overlayPlate = GameObject.CreatePrimitive(PrimitiveType.Quad);
             _overlayPlate.name = "OverlayPlate";
             _overlayPlate.transform.SetParent(_structureRoot.transform, false);
-            _overlayPlate.transform.localPosition = new Vector3(worldW * 0.5f, floorThickness + 0.022f, worldH * 0.5f);
+            _overlayPlate.transform.localPosition = new Vector3(worldW * 0.5f, OverlayPlateY, worldH * 0.5f);
             _overlayPlate.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             _overlayPlate.transform.localScale = new Vector3(worldW - 0.06f, worldH - 0.06f, 1f);
             _overlayRenderer = _overlayPlate.GetComponent<Renderer>();
@@ -769,35 +826,63 @@ namespace Hotelium.Presentation.World
             {
                 var sideGo = new GameObject(SideNames[s]);
                 sideGo.transform.SetParent(wallsRoot.transform, false);
-                // Base pivot rests flush on top of the floor slab (y = 0.06) so ducking scales cleanly downward.
-                sideGo.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+                // Base pivot rests flush on top of the room floor slab (y = RoomFloorTopY) so ducking scales cleanly downward.
+                sideGo.transform.localPosition = new Vector3(0f, RoomFloorTopY, 0f);
                 _wallSidePivots[s] = sideGo.transform;
             }
 
+            float worldW = room.Width * tileSize;
+            float worldH = room.Height * tileSize;
             float y = WallHeight * 0.5f;
-            float capY = WallHeight + WallCapHeight * 0.5f;
-            float baseY = BaseboardHeight * 0.5f;
+            float capY = WallHeight + WallCapHeight * 0.5f + CornerEpsilon;
+            float capThickness = WallThickness - WallCapInset * 2f;
+            float baseY = BaseboardInset + BaseboardHeight * 0.5f;
+            float southZ = WallOuterInset + WallThickness * 0.5f;
+            float northZ = worldH - WallOuterInset - WallThickness * 0.5f;
+            float westX = WallOuterInset + WallThickness * 0.5f;
+            float eastX = worldW - WallOuterInset - WallThickness * 0.5f;
+            float innerBaseOffset = WallThickness + BaseboardThickness * 0.5f - 0.002f;
 
-            // South edge (local y = 0, outward dy = -1)
+            // South edge (local y = 0, outward dy = -1): spans full corner width inside WallOuterInset.
             for (int lx = 0; lx < room.Width; lx++)
             {
                 int wx = room.X + lx;
                 int wy = room.Y;
                 if (HasDoorOnEdge(room, wx, wy, 0, -1)) continue;
                 bool outer = hasRoomAt == null ? (room.Y == 0) : !hasRoomAt(wx, wy - 1);
-                bool addWindow = outer && (lx % 2 == 1 || room.Width == 2 && lx == 0);
+                bool addWindow = outer && (lx % 2 == 1 || (room.Width == 2 && lx == 0));
+
+                float x0 = lx == 0 ? WallOuterInset : lx * tileSize;
+                float x1 = lx == room.Width - 1 ? worldW - WallOuterInset : (lx + 1) * tileSize;
+                float cx = (x0 + x1) * 0.5f;
+                float segLen = Mathf.Max(0.05f, x1 - x0);
+
+                float capX0 = lx == 0 ? x0 + WallCapInset : x0;
+                float capX1 = lx == room.Width - 1 ? x1 - WallCapInset : x1;
+                float capLen = Mathf.Max(0.04f, capX1 - capX0);
+                float capCx = (capX0 + capX1) * 0.5f;
+
+                float bX0 = lx == 0
+                    ? (HasDoorOnEdge(room, room.X, room.Y, -1, 0) ? x0 + BaseboardInset : WallOuterInset + WallThickness + BaseboardInset)
+                    : x0;
+                float bX1 = lx == room.Width - 1
+                    ? (HasDoorOnEdge(room, room.X + room.Width - 1, room.Y, 1, 0) ? x1 - BaseboardInset : worldW - WallOuterInset - WallThickness - BaseboardInset)
+                    : x1;
+                float baseLen = Mathf.Max(0.04f, bX1 - bX0);
+                float baseCx = (bX0 + bX1) * 0.5f;
+
                 CreateWallSegment(_wallSidePivots[SideSouth],
-                    new Vector3((lx + 0.5f) * tileSize, y, WallThickness * 0.5f),
-                    new Vector3(tileSize, WallHeight, WallThickness),
-                    new Vector3((lx + 0.5f) * tileSize, capY, WallThickness * 0.5f),
-                    new Vector3(tileSize + 0.01f, WallCapHeight, WallThickness + 0.02f),
-                    new Vector3((lx + 0.5f) * tileSize, baseY, WallThickness + BaseboardThickness * 0.45f),
-                    new Vector3(tileSize, BaseboardHeight, BaseboardThickness),
+                    new Vector3(cx, y, southZ),
+                    new Vector3(segLen, WallHeight, WallThickness),
+                    new Vector3(capCx, capY, southZ),
+                    new Vector3(capLen, WallCapHeight, capThickness),
+                    new Vector3(baseCx, baseY, WallOuterInset + innerBaseOffset),
+                    new Vector3(baseLen, BaseboardHeight, BaseboardThickness),
                     wallMat, capMat, trimMat,
-                    addWindow, true, 0f, windowGlassMat);
+                    addWindow, 0f, windowGlassMat);
             }
 
-            // North edge (local y = Height - 1, outward dy = +1)
+            // North edge (local y = Height - 1, outward dy = +1): spans full corner width inside WallOuterInset.
             for (int lx = 0; lx < room.Width; lx++)
             {
                 int wx = room.X + lx;
@@ -805,18 +890,38 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, 0, 1)) continue;
                 bool outer = hasRoomAt == null ? false : !hasRoomAt(wx, wy + 1);
                 bool addWindow = outer && (lx % 2 == 1 || (room.Width == 2 && lx == 0));
+
+                float x0 = lx == 0 ? WallOuterInset : lx * tileSize;
+                float x1 = lx == room.Width - 1 ? worldW - WallOuterInset : (lx + 1) * tileSize;
+                float cx = (x0 + x1) * 0.5f;
+                float segLen = Mathf.Max(0.05f, x1 - x0);
+
+                float capX0 = lx == 0 ? x0 + WallCapInset : x0;
+                float capX1 = lx == room.Width - 1 ? x1 - WallCapInset : x1;
+                float capLen = Mathf.Max(0.04f, capX1 - capX0);
+                float capCx = (capX0 + capX1) * 0.5f;
+
+                float bX0 = lx == 0
+                    ? (HasDoorOnEdge(room, room.X, room.Y + room.Height - 1, -1, 0) ? x0 + BaseboardInset : WallOuterInset + WallThickness + BaseboardInset)
+                    : x0;
+                float bX1 = lx == room.Width - 1
+                    ? (HasDoorOnEdge(room, room.X + room.Width - 1, room.Y + room.Height - 1, 1, 0) ? x1 - BaseboardInset : worldW - WallOuterInset - WallThickness - BaseboardInset)
+                    : x1;
+                float baseLen = Mathf.Max(0.04f, bX1 - bX0);
+                float baseCx = (bX0 + bX1) * 0.5f;
+
                 CreateWallSegment(_wallSidePivots[SideNorth],
-                    new Vector3((lx + 0.5f) * tileSize, y, room.Height * tileSize - WallThickness * 0.5f),
-                    new Vector3(tileSize, WallHeight, WallThickness),
-                    new Vector3((lx + 0.5f) * tileSize, capY, room.Height * tileSize - WallThickness * 0.5f),
-                    new Vector3(tileSize + 0.01f, WallCapHeight, WallThickness + 0.02f),
-                    new Vector3((lx + 0.5f) * tileSize, baseY, room.Height * tileSize - WallThickness - BaseboardThickness * 0.45f),
-                    new Vector3(tileSize, BaseboardHeight, BaseboardThickness),
+                    new Vector3(cx, y, northZ),
+                    new Vector3(segLen, WallHeight, WallThickness),
+                    new Vector3(capCx, capY, northZ),
+                    new Vector3(capLen, WallCapHeight, capThickness),
+                    new Vector3(baseCx, baseY, worldH - WallOuterInset - innerBaseOffset),
+                    new Vector3(baseLen, BaseboardHeight, BaseboardThickness),
                     wallMat, capMat, trimMat,
-                    addWindow, true, 180f, windowGlassMat);
+                    addWindow, 180f, windowGlassMat);
             }
 
-            // West edge (local x = 0, outward dx = -1)
+            // West edge (local x = 0, outward dx = -1): trimmed strictly inside North/South wall thickness.
             for (int ly = 0; ly < room.Height; ly++)
             {
                 int wx = room.X;
@@ -824,18 +929,36 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, -1, 0)) continue;
                 bool outer = hasRoomAt == null ? (room.X == 0) : !hasRoomAt(wx - 1, wy);
                 bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
+
+                bool hasSouthWall = ly == 0 && !HasDoorOnEdge(room, room.X, room.Y, 0, -1);
+                bool hasNorthWall = ly == room.Height - 1 && !HasDoorOnEdge(room, room.X, room.Y + room.Height - 1, 0, 1);
+                float z0 = ly == 0 ? (hasSouthWall ? WallOuterInset + WallThickness + CornerEpsilon : WallOuterInset) : ly * tileSize;
+                float z1 = ly == room.Height - 1 ? (hasNorthWall ? worldH - WallOuterInset - WallThickness - CornerEpsilon : worldH - WallOuterInset) : (ly + 1) * tileSize;
+                float cz = (z0 + z1) * 0.5f;
+                float segLen = Mathf.Max(0.05f, z1 - z0);
+
+                float capZ0 = ly == 0 ? z0 + WallCapInset : z0;
+                float capZ1 = ly == room.Height - 1 ? z1 - WallCapInset : z1;
+                float capLen = Mathf.Max(0.04f, capZ1 - capZ0);
+                float capCz = (capZ0 + capZ1) * 0.5f;
+
+                float bZ0 = ly == 0 ? (hasSouthWall ? WallOuterInset + WallThickness + BaseboardThickness + BaseboardInset : z0 + BaseboardInset) : z0;
+                float bZ1 = ly == room.Height - 1 ? (hasNorthWall ? worldH - WallOuterInset - WallThickness - BaseboardThickness - BaseboardInset : z1 - BaseboardInset) : z1;
+                float baseLen = Mathf.Max(0.04f, bZ1 - bZ0);
+                float baseCz = (bZ0 + bZ1) * 0.5f;
+
                 CreateWallSegment(_wallSidePivots[SideWest],
-                    new Vector3(WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
-                    new Vector3(WallThickness, WallHeight, tileSize),
-                    new Vector3(WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
-                    new Vector3(WallThickness + 0.02f, WallCapHeight, tileSize + 0.01f),
-                    new Vector3(WallThickness + BaseboardThickness * 0.45f, baseY, (ly + 0.5f) * tileSize),
-                    new Vector3(BaseboardThickness, BaseboardHeight, tileSize),
+                    new Vector3(westX, y, cz),
+                    new Vector3(WallThickness, WallHeight, segLen),
+                    new Vector3(westX, capY, capCz),
+                    new Vector3(capThickness, WallCapHeight, capLen),
+                    new Vector3(WallOuterInset + innerBaseOffset, baseY, baseCz),
+                    new Vector3(BaseboardThickness, BaseboardHeight, baseLen),
                     wallMat, capMat, trimMat,
-                    addWindow, false, 90f, windowGlassMat);
+                    addWindow, 90f, windowGlassMat);
             }
 
-            // East edge (local x = Width - 1, outward dx = +1)
+            // East edge (local x = Width - 1, outward dx = +1): trimmed strictly inside North/South wall thickness.
             for (int ly = 0; ly < room.Height; ly++)
             {
                 int wx = room.X + room.Width - 1;
@@ -843,15 +966,33 @@ namespace Hotelium.Presentation.World
                 if (HasDoorOnEdge(room, wx, wy, 1, 0)) continue;
                 bool outer = hasRoomAt == null ? false : !hasRoomAt(wx + 1, wy);
                 bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
+
+                bool hasSouthWall = ly == 0 && !HasDoorOnEdge(room, room.X + room.Width - 1, room.Y, 0, -1);
+                bool hasNorthWall = ly == room.Height - 1 && !HasDoorOnEdge(room, room.X + room.Width - 1, room.Y + room.Height - 1, 0, 1);
+                float z0 = ly == 0 ? (hasSouthWall ? WallOuterInset + WallThickness + CornerEpsilon : WallOuterInset) : ly * tileSize;
+                float z1 = ly == room.Height - 1 ? (hasNorthWall ? worldH - WallOuterInset - WallThickness - CornerEpsilon : worldH - WallOuterInset) : (ly + 1) * tileSize;
+                float cz = (z0 + z1) * 0.5f;
+                float segLen = Mathf.Max(0.05f, z1 - z0);
+
+                float capZ0 = ly == 0 ? z0 + WallCapInset : z0;
+                float capZ1 = ly == room.Height - 1 ? z1 - WallCapInset : z1;
+                float capLen = Mathf.Max(0.04f, capZ1 - capZ0);
+                float capCz = (capZ0 + capZ1) * 0.5f;
+
+                float bZ0 = ly == 0 ? (hasSouthWall ? WallOuterInset + WallThickness + BaseboardThickness + BaseboardInset : z0 + BaseboardInset) : z0;
+                float bZ1 = ly == room.Height - 1 ? (hasNorthWall ? worldH - WallOuterInset - WallThickness - BaseboardThickness - BaseboardInset : z1 - BaseboardInset) : z1;
+                float baseLen = Mathf.Max(0.04f, bZ1 - bZ0);
+                float baseCz = (bZ0 + bZ1) * 0.5f;
+
                 CreateWallSegment(_wallSidePivots[SideEast],
-                    new Vector3(room.Width * tileSize - WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
-                    new Vector3(WallThickness, WallHeight, tileSize),
-                    new Vector3(room.Width * tileSize - WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
-                    new Vector3(WallThickness + 0.02f, WallCapHeight, tileSize + 0.01f),
-                    new Vector3(room.Width * tileSize - WallThickness - BaseboardThickness * 0.45f, baseY, (ly + 0.5f) * tileSize),
-                    new Vector3(BaseboardThickness, BaseboardHeight, tileSize),
+                    new Vector3(eastX, y, cz),
+                    new Vector3(WallThickness, WallHeight, segLen),
+                    new Vector3(eastX, capY, capCz),
+                    new Vector3(capThickness, WallCapHeight, capLen),
+                    new Vector3(worldW - WallOuterInset - innerBaseOffset, baseY, baseCz),
+                    new Vector3(BaseboardThickness, BaseboardHeight, baseLen),
                     wallMat, capMat, trimMat,
-                    addWindow, false, -90f, windowGlassMat);
+                    addWindow, -90f, windowGlassMat);
             }
         }
 
@@ -861,7 +1002,7 @@ namespace Hotelium.Presentation.World
             Vector3 capPos, Vector3 capScale,
             Vector3 basePos, Vector3 baseScale,
             Material wallMat, Material capMat, Material trimMat,
-            bool addWindow, bool alongX, float yawDegrees, Material glassMat)
+            bool addWindow, float yawDegrees, Material glassMat)
         {
             CreateBox(parent, "Wall", bodyPos, bodyScale, wallMat);
             CreateBox(parent, "WallCap", capPos, capScale, capMat);
@@ -872,24 +1013,24 @@ namespace Hotelium.Presentation.World
                 return;
             }
 
-            // Recessed double-sided framed window cutting visually across outer wall face
+            // Recessed double-sided framed window protruding cleanly (+0.012m glass, +0.022m frame) off wall face.
             var win = new GameObject("Window");
             win.transform.SetParent(parent, false);
             win.transform.localPosition = new Vector3(bodyPos.x, WallHeight * 0.56f, bodyPos.z);
             win.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
 
-            float frameDepth = (alongX ? bodyScale.z : bodyScale.x) + 0.024f;
-            float glassDepth = (alongX ? bodyScale.z : bodyScale.x) + 0.006f;
+            float glassDepth = WallThickness + 0.024f;
+            float frameDepth = WallThickness + 0.044f;
 
             // Glass pane (cool sky-tinted by day, warm amber glow at dusk/night)
             CreateBox(win.transform, "WindowGlass", Vector3.zero, new Vector3(0.50f, 0.36f, glassDepth), glassMat);
             // Mullion cross + dark walnut outer frame + protruding sill
-            CreateBox(win.transform, "MullionV", Vector3.zero, new Vector3(0.032f, 0.36f, frameDepth + 0.008f), trimMat);
-            CreateBox(win.transform, "MullionH", Vector3.zero, new Vector3(0.50f, 0.03f, frameDepth + 0.008f), trimMat);
+            CreateBox(win.transform, "MullionV", Vector3.zero, new Vector3(0.032f, 0.36f, frameDepth + 0.012f), trimMat);
+            CreateBox(win.transform, "MullionH", Vector3.zero, new Vector3(0.50f, 0.03f, frameDepth + 0.012f), trimMat);
             CreateBox(win.transform, "FrameTop", new Vector3(0f, 0.195f, 0f), new Vector3(0.58f, 0.042f, frameDepth), trimMat);
-            CreateBox(win.transform, "FrameBot", new Vector3(0f, -0.195f, 0f), new Vector3(0.62f, 0.048f, frameDepth + 0.038f), trimMat);
-            CreateBox(win.transform, "FrameL", new Vector3(-0.27f, 0f, 0f), new Vector3(0.045f, 0.38f, frameDepth), trimMat);
-            CreateBox(win.transform, "FrameR", new Vector3(0.27f, 0f, 0f), new Vector3(0.045f, 0.38f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameBot", new Vector3(0f, -0.195f, 0f), new Vector3(0.62f, 0.048f, frameDepth + 0.044f), trimMat);
+            CreateBox(win.transform, "FrameL", new Vector3(-0.27f, 0.0015f, 0f), new Vector3(0.045f, 0.345f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameR", new Vector3(0.27f, 0.0015f, 0f), new Vector3(0.045f, 0.345f, frameDepth), trimMat);
         }
 
         private void BuildFurnitureProps(PlacedRoomDto room, float tileSize, float worldW, float worldH)
@@ -949,8 +1090,8 @@ namespace Hotelium.Presentation.World
             float deskW = Mathf.Min(hasMarble ? 2.4f : 2.0f, worldW * 0.62f);
 
             // Welcome mat right in front of the desk
-            CreatePropBox(parent, "WelcomeMatBorder", new Vector3(cx, 0.068f, cz - 0.54f), new Vector3(deskW * 0.72f, 0.014f, 0.44f), RoomPalette.BrassColor);
-            CreatePropBox(parent, "WelcomeMat", new Vector3(cx, 0.072f, cz - 0.54f), new Vector3(deskW * 0.66f, 0.014f, 0.36f), RoomPalette.AwningRedColor);
+            CreatePropBox(parent, "WelcomeMatBorder", new Vector3(cx, RugBorderCenterY, cz - 0.54f), new Vector3(deskW * 0.72f, RugBorderHeight, 0.44f), RoomPalette.BrassColor);
+            CreatePropBox(parent, "WelcomeMat", new Vector3(cx, RugCenterY, cz - 0.54f), new Vector3(deskW * 0.66f, RugHeight, 0.36f), RoomPalette.AwningRedColor);
 
             // Contact shadow disc under front desk
             RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.064f, cz), deskW * 0.60f, 0.52f, 0.24f);
@@ -1004,10 +1145,10 @@ namespace Hotelium.Presentation.World
             }
 
             // Potted monstera/palm plant welcoming guests in the lobby corner
-            BuildPottedPlant(parent, new Vector3(worldW - 0.48f, 0.06f, worldH - 0.52f), 1.05f);
+            BuildPottedPlant(parent, new Vector3(worldW - 0.48f, RoomFloorTopY, worldH - 0.52f), 1.05f);
             if (worldW >= 3.5f)
             {
-                BuildPottedPlant(parent, new Vector3(0.48f, 0.06f, worldH - 0.52f), 0.90f);
+                BuildPottedPlant(parent, new Vector3(0.48f, RoomFloorTopY, worldH - 0.52f), 0.90f);
             }
 
             int rackCount = Mathf.Min(2, GetCount(counts, "reception_luggage_rack"));
@@ -1114,12 +1255,12 @@ namespace Hotelium.Presentation.World
             Material lampShadeMat,
             float worldW)
         {
-            // Woven area rug under bed extending past both sides & foot
-            CreatePropBox(parent, "RugBorder", new Vector3(cx, 0.066f, cz - 0.14f), new Vector3(bedW + 0.78f, 0.012f, bedL + 0.42f), Color.Lerp(accent, RoomPalette.LobbyMarbleColor, 0.65f));
-            CreatePropBox(parent, "AreaRug", new Vector3(cx, 0.070f, cz - 0.14f), new Vector3(bedW + 0.62f, 0.012f, bedL + 0.26f), Color.Lerp(accent, RoomPalette.ExteriorWallColor, 0.50f));
+            // Woven area rug under bed extending past both sides & foot (top = 0.072, thickness = 0.010)
+            CreatePropBox(parent, "RugBorder", new Vector3(cx, RugBorderCenterY, cz - 0.14f), new Vector3(bedW + 0.78f, RugBorderHeight, bedL + 0.42f), Color.Lerp(accent, RoomPalette.LobbyMarbleColor, 0.65f));
+            CreatePropBox(parent, "AreaRug", new Vector3(cx, RugCenterY, cz - 0.14f), new Vector3(bedW + 0.62f, RugHeight, bedL + 0.26f), Color.Lerp(accent, RoomPalette.ExteriorWallColor, 0.50f));
 
             // Grounded soft contact shadow
-            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.074f, cz), bedW * 0.58f, bedL * 0.56f, 0.26f);
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.075f, cz), bedW * 0.58f, bedL * 0.56f, 0.26f);
 
             // Framed wooden platform + 4 corner feet
             Color woodDark = RoomPalette.WallTrimColor;
@@ -1342,12 +1483,12 @@ namespace Hotelium.Presentation.World
             float sofaZ = worldH * 0.40f;
             float sofaW = Mathf.Min(1.50f, worldW * 0.50f);
 
-            // Woven lounge rug under sofa & coffee table
-            CreatePropBox(parent, "LoungeRugBorder", new Vector3(sofaX, 0.066f, sofaZ + 0.26f), new Vector3(sofaW + 0.50f, 0.012f, 1.46f), RoomPalette.Hex("#3E5B4F"));
-            CreatePropBox(parent, "LoungeRug", new Vector3(sofaX, 0.070f, sofaZ + 0.26f), new Vector3(sofaW + 0.34f, 0.012f, 1.30f), RoomPalette.WarmEquatorColor);
+            // Woven lounge rug under sofa & coffee table (top = 0.072, thickness = 0.010)
+            CreatePropBox(parent, "LoungeRugBorder", new Vector3(sofaX, RugBorderCenterY, sofaZ + 0.26f), new Vector3(sofaW + 0.50f, RugBorderHeight, 1.46f), RoomPalette.Hex("#3E5B4F"));
+            CreatePropBox(parent, "LoungeRug", new Vector3(sofaX, RugCenterY, sofaZ + 0.26f), new Vector3(sofaW + 0.34f, RugHeight, 1.30f), RoomPalette.WarmEquatorColor);
 
             // Plump multi-cushion sofa with armrests & legs
-            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.074f, sofaZ), sofaW * 0.56f, 0.36f, 0.24f);
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.075f, sofaZ), sofaW * 0.56f, 0.36f, 0.24f);
             Color sofaColor = RoomPalette.Hex("#3B6A56");
             Color cushionColor = RoomPalette.Hex("#4D826B");
             CreatePropBox(parent, "SofaPlinth", new Vector3(sofaX, 0.14f, sofaZ), new Vector3(sofaW, 0.12f, 0.56f), RoomPalette.WallTrimColor);
@@ -1373,7 +1514,7 @@ namespace Hotelium.Presentation.World
 
             // Coffee table with legs + ceramic mug + small magazine
             float tz = sofaZ + 0.62f;
-            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.074f, tz), 0.48f, 0.28f, 0.20f);
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.075f, tz), 0.48f, 0.28f, 0.20f);
             CreatePropBox(parent, "CoffeeTableTop", new Vector3(sofaX, 0.25f, tz), new Vector3(0.86f, 0.05f, 0.44f), RoomPalette.Hex("#8B6240"));
             for (int lx = -1; lx <= 1; lx += 2)
             {
@@ -1387,7 +1528,7 @@ namespace Hotelium.Presentation.World
             CreatePropBox(parent, "Magazine", new Vector3(sofaX + 0.16f, 0.285f, tz - 0.02f), new Vector3(0.24f, 0.02f, 0.18f), RoomPalette.AccentGoldColor);
 
             // Potted plant in lounge corner
-            BuildPottedPlant(parent, new Vector3(0.46f, 0.06f, 0.46f), 0.85f);
+            BuildPottedPlant(parent, new Vector3(0.46f, RoomFloorTopY, 0.46f), 0.85f);
 
             int lockers = Mathf.Min(2, GetCount(counts, "staff_locker_basic"));
             for (int i = 0; i < lockers; i++)
@@ -1515,7 +1656,7 @@ namespace Hotelium.Presentation.World
 
         private static void BuildPottedPlant(Transform parent, Vector3 floorPos, float scale)
         {
-            RoomPalette.CreateSoftShadowDisc(parent, floorPos + new Vector3(0f, 0.004f, 0f), 0.24f * scale, 0.24f * scale, 0.24f);
+            RoomPalette.CreateSoftShadowDisc(parent, floorPos + new Vector3(0f, 0.008f, 0f), 0.24f * scale, 0.24f * scale, 0.24f);
 
             // Terracotta pot + rim + soil
             CreatePropCylinder(parent, "TerracottaPot", floorPos + new Vector3(0f, 0.13f * scale, 0f), new Vector3(0.24f * scale, 0.13f * scale, 0.24f * scale), RoomPalette.Hex("#C26A48"));
@@ -1572,7 +1713,7 @@ namespace Hotelium.Presentation.World
                 var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 q.name = "DustPatch_" + i;
                 q.transform.SetParent(root.transform, false);
-                q.transform.localPosition = new Vector3(rx, floorThickness + 0.014f + i * 0.0005f, rz);
+                q.transform.localPosition = new Vector3(rx, DirtyOverlayY + i * 0.0008f, rz);
                 q.transform.localRotation = Quaternion.Euler(90f, (seed + i * 47) % 360, 0f);
                 q.transform.localScale = new Vector3(sz * 1.4f, sz, 1f);
                 q.GetComponent<Renderer>().sharedMaterial = dustMat;
@@ -1624,7 +1765,7 @@ namespace Hotelium.Presentation.World
             var labelGo = new GameObject("RoomLabel");
             labelGo.transform.SetParent(_structureRoot.transform, false);
             // Crisp blueprint-style room tag centered cleanly along the dark slate north wall cap (zero wall/window/door clipping).
-            labelGo.transform.localPosition = new Vector3(worldW * 0.5f, 0.06f + WallHeight + WallCapHeight + 0.025f, worldH - WallThickness * 0.5f);
+            labelGo.transform.localPosition = new Vector3(worldW * 0.5f, RoomFloorTopY + WallHeight + WallCapHeight + 0.032f, worldH - WallOuterInset - WallThickness * 0.5f);
             labelGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
             _labelMesh = labelGo.AddComponent<TextMesh>();

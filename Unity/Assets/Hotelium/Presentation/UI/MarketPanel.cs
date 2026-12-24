@@ -55,22 +55,22 @@ namespace Hotelium.Presentation.UI
             _root = root;
             UiFactory.Stretch(parent);
 
-            RectTransform col = UiFactory.CreateColumn("MarketRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
+            RectTransform col = UiFactory.CreateColumn("MarketRoot", parent, 10f, new RectOffset(14, 14, 12, 12));
             UiFactory.Stretch(col);
 
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 4f);
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 4f);
             _demandSummaryLabel = UiFactory.CreateLabel("DemandSummary", summaryCard, "Turned Away: 0 today / 0 total", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_demandSummaryLabel.gameObject, prefHeight: 20f);
 
             // Weather / Weekend / Upcoming Holiday Events strip
-            RectTransform forecastCard = UiFactory.CreateCard("ForecastStrip", col, UiTheme.BgCardAlt, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 3f);
+            RectTransform forecastCard = UiFactory.CreateCard("ForecastStrip", col, UiTheme.BgCardAlt, UiTheme.BorderCard, new RectOffset(12, 12, 8, 8), 3f);
             RectTransform fcTop = UiFactory.CreateRow("FcTop", forecastCard, 6f);
             _forecastBadge = UiFactory.CreateBadge("FcBadge", fcTop, "SUN", UiTheme.BgCard, UiTheme.AccentGold, 10, 19f, UiIcons.WeatherSun);
             _forecastEventsLabel = UiFactory.CreateLabel("FcEvents", fcTop, "No upcoming holiday events", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Normal, wrap: true);
             UiFactory.SetLayout(_forecastEventsLabel.gameObject, flexWidth: 1f, minHeight: 18f);
 
             // Booking Channel Mix card (Direct vs OTA slider)
-            RectTransform channelCard = UiFactory.CreateCard("ChannelMixCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 6, 6), 4f);
+            RectTransform channelCard = UiFactory.CreateCard("ChannelMixCard", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 5f);
             RectTransform chTop = UiFactory.CreateRow("ChTop", channelCard, 6f);
             Text chHdr = UiFactory.CreateLabel("ChHdr", chTop, "BOOKING CHANNEL MIX", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(chHdr.gameObject, flexWidth: 1f, prefHeight: 16f);

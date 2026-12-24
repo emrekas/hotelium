@@ -202,9 +202,9 @@ namespace Hotelium.Presentation.World
             }
             else if (_visualState == GuestVisualState.InRoomActive)
             {
-                // Standing cleanly beside the bed on top of the floor slab facing the room.
+                // Standing cleanly beside the bed on top of the floor slab (0.056) facing the room.
                 bodyX = -0.72f;
-                bodyY = 0.06f + Mathf.Abs(Mathf.Sin(Time.time * 2.8f + _bobPhase)) * 0.02f;
+                bodyY = 0.056f + Mathf.Abs(Mathf.Sin(Time.time * 2.8f + _bobPhase)) * 0.02f;
                 legAngle = 0f;
                 armL = breathe * 3.5f;
                 armR = -breathe * 3.5f;

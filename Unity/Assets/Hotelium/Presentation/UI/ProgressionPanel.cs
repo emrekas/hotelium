@@ -23,10 +23,10 @@ namespace Hotelium.Presentation.UI
             _root = root;
             UiFactory.Stretch(parent);
 
-            RectTransform col = UiFactory.CreateColumn("ProgressionRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
+            RectTransform col = UiFactory.CreateColumn("ProgressionRoot", parent, 10f, new RectOffset(14, 14, 12, 12));
             UiFactory.Stretch(col);
 
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 8f, horizontal: true, accentStripeColor: UiTheme.AccentGold);
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 10, 10), 10f, horizontal: true, accentStripeColor: UiTheme.AccentGold);
             RectTransform trophyIcon = UiFactory.CreateRect("TrophyIcon", summaryCard);
             UiFactory.AddIconImage(trophyIcon.gameObject, UiIcons.Trophy, UiTheme.AccentGold, false);
             UiFactory.SetLayout(trophyIcon.gameObject, minWidth: 26f, minHeight: 26f, prefWidth: 26f, prefHeight: 26f);
@@ -78,8 +78,8 @@ namespace Hotelium.Presentation.UI
                 RectTransform card = UiFactory.CreateCard("Tier_" + t.Tier, _scrollContent, bg, border, new RectOffset(10, 10, 8, 8), 4f, horizontal: false, accentStripeColor: stripe);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 6f);
-                Text title = UiFactory.CreateLabel("Title", top, UiTheme.FormatTierName(t.Tier), UiTheme.FontSubtitle, t.IsUnlocked ? UiTheme.TextPrimary : UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
-                UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
+                Text title = UiFactory.CreateLabel("Title", top, UiTheme.FormatTierName(t.Tier), 15, t.IsUnlocked ? UiTheme.TextPrimary : UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 22f);
 
                 if (isCurrent)
                 {

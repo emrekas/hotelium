@@ -4,6 +4,7 @@ using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
 using Hotelium.Domain.Building;
 using Hotelium.Domain.Common;
+using Hotelium.Presentation.Bootstrap;
 using Hotelium.Presentation.Build;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,14 +12,35 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Bottom dock housing Select, operational room blueprints, dynamic Guest RoomType buttons
-    /// (with base rates & lock badges), Demolish, Rotate/Door controls, and live ghost readout.
+    /// Sleek centered floating bottom dock (58px tall, 12px margin from bottom) with
+    /// icon+label category buttons (Build, Finance [F1], Market [F2], Loans [F3], Staff [F4],
+    /// Reviews [F5], Goals [F6]), active gold/blue bottom pill indicators, alert dots,
+    /// and a collapsible floating Build Tray directly above the dock.
     /// </summary>
     public sealed class BottomBuildBarView : MonoBehaviour
     {
         private HoteliumUiRoot _root;
-        private Text _ghostReadoutLabel;
 
+        // Floating Dock buttons
+        private Button _btnBuildToggle;
+        private Image _buildIndicator;
+        private Image _buildActiveDot;
+        private Button[] _tabButtons = Array.Empty<Button>();
+        private Image[] _tabIndicators = Array.Empty<Image>();
+        private Image[] _tabAlertDots = Array.Empty<Image>();
+        private readonly ManagementTab[] _dockTabs =
+        {
+            ManagementTab.Finance,
+            ManagementTab.Market,
+            ManagementTab.Loans,
+            ManagementTab.Staff,
+            ManagementTab.Reviews,
+            ManagementTab.Progression
+        };
+
+        // Collapsible Floating Build Tray
+        private GameObject _buildTrayGo;
+        private Text _ghostReadoutLabel;
         private Button _btnSelect;
         private Button _btnCorridor;
         private Button _btnReception;
@@ -31,15 +53,22 @@ namespace Hotelium.Presentation.UI
         private Button _btnRedo;
         private Button _btnBlueprints;
 
+        // Blueprints popup
         private RectTransform _blueprintsPopupRt;
         private RectTransform _blueprintsContent;
         private string _lastBlueprintsSig = string.Empty;
 
-        public bool IsBlueprintsOpen { get { return _blueprintsPopupRt != null && _blueprintsPopupRt.gameObject.activeSelf; } }
-
+        // Dynamic guest room types
         private Transform _roomTypesContainer;
         private readonly List<RoomTypeButtonEntry> _roomTypeButtons = new List<RoomTypeButtonEntry>();
         private string _lastRoomTypesSignature = string.Empty;
+
+        private bool _buildTrayOpen;
+
+        public event Action<bool> OnBuildTrayChanged;
+
+        public bool IsBuildTrayOpen { get { return _buildTrayOpen; } }
+        public bool IsBlueprintsOpen { get { return _blueprintsPopupRt != null && _blueprintsPopupRt.gameObject.activeSelf; } }
 
         private sealed class RoomTypeButtonEntry
         {
@@ -52,79 +81,207 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            RectTransform dockRoot = UiFactory.CreateRect("BottomBuildBar", parent);
-            dockRoot.anchorMin = new Vector2(0f, 0f);
-            dockRoot.anchorMax = new Vector2(1f, 0f);
-            dockRoot.pivot = new Vector2(0.5f, 0f);
-            dockRoot.sizeDelta = new Vector2(0f, UiTheme.BottomTotalHeight);
-            dockRoot.anchoredPosition = Vector2.zero;
+            BuildFloatingDock(parent);
+            BuildFloatingBuildTray(parent);
+            BuildBlueprintsPopup(parent);
+        }
 
-            // Live hint & ghost status strip above dock
-            RectTransform hintPanel = UiFactory.CreatePanel("HintStrip", dockRoot, UiTheme.BgOverlayStrip, UiTheme.BorderSubtle, 1f, true, 4, false);
-            hintPanel.anchorMin = new Vector2(0f, 1f);
-            hintPanel.anchorMax = new Vector2(1f, 1f);
-            hintPanel.pivot = new Vector2(0.5f, 1f);
-            hintPanel.sizeDelta = new Vector2(0f, UiTheme.BottomHintHeight);
-            hintPanel.anchoredPosition = Vector2.zero;
+        private void BuildFloatingDock(RectTransform parent)
+        {
+            RectTransform dock = UiFactory.CreatePanel("BottomFloatingDock", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 14, true);
+            dock.anchorMin = new Vector2(0.5f, 0f);
+            dock.anchorMax = new Vector2(0.5f, 0f);
+            dock.pivot = new Vector2(0.5f, 0f);
+            dock.anchoredPosition = new Vector2(0f, UiTheme.BottomMargin);
+            dock.sizeDelta = new Vector2(880f, UiTheme.BottomDockHeight);
 
-            RectTransform hintFill = UiFactory.GetPanelFill(hintPanel);
-            var hintHlg = hintFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hintHlg.padding = new RectOffset(14, 14, 0, 0);
-            hintHlg.spacing = 12f;
-            hintHlg.childAlignment = TextAnchor.MiddleLeft;
-            hintHlg.childControlWidth = true;
-            hintHlg.childControlHeight = true;
-            hintHlg.childForceExpandWidth = false;
-            hintHlg.childForceExpandHeight = true;
+            var dockCsf = dock.gameObject.AddComponent<ContentSizeFitter>();
+            dockCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            dockCsf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
-            Text hintText = UiFactory.CreateLabel(
-                "ControlsHint",
-                hintFill,
-                "LMB: Select / Drag Build  \u00B7  RMB / MMB: Pan  \u00B7  Q/E: Rotate Cam  \u00B7  R: Rotate Room  \u00B7  Tab: Door Side  \u00B7  Space: Pause",
-                UiTheme.FontCaption,
-                UiTheme.TextMuted);
-            UiFactory.SetLayout(hintText.gameObject, flexWidth: 1f);
+            var outerVlg = dock.gameObject.AddComponent<HorizontalLayoutGroup>();
+            outerVlg.padding = new RectOffset(1, 1, 1, 1);
+            outerVlg.childControlWidth = true;
+            outerVlg.childControlHeight = true;
+            outerVlg.childForceExpandWidth = false;
+            outerVlg.childForceExpandHeight = true;
 
-            _ghostReadoutLabel = UiFactory.CreateLabel(
-                "GhostReadout",
-                hintFill,
-                string.Empty,
-                UiTheme.FontSmall,
-                UiTheme.Info,
-                TextAnchor.MiddleRight,
-                FontStyle.Bold);
-            UiFactory.SetLayout(_ghostReadoutLabel.gameObject, minWidth: 320f, prefWidth: 460f);
-
-            // Main build bar (bottom 70px)
-            RectTransform mainPanel = UiFactory.CreatePanel("BuildButtons", dockRoot, UiTheme.BgPanelSolid, UiTheme.BorderSubtle, 1f, true, 4, false);
-            mainPanel.anchorMin = new Vector2(0f, 0f);
-            mainPanel.anchorMax = new Vector2(1f, 0f);
-            mainPanel.pivot = new Vector2(0.5f, 0f);
-            mainPanel.sizeDelta = new Vector2(0f, UiTheme.BottomBarHeight);
-            mainPanel.anchoredPosition = Vector2.zero;
-
-            RectTransform mainFill = UiFactory.GetPanelFill(mainPanel);
-            var hlg = mainFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(10, 10, 6, 6);
+            RectTransform fill = UiFactory.GetPanelFill(dock);
+            var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(8, 8, 6, 6);
             hlg.spacing = 6f;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // Core tools with crisp flat procedural icons
-            _btnSelect = UiFactory.CreateButton("Tool_Select", mainFill, "Select\n[Esc]", UiIcons.Select, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSelectClicked, 10, 74f, 56f, null, FontStyle.Bold, 17f);
-            _btnCorridor = UiFactory.CreateButton("Tool_Corridor", mainFill, "Corridor\n1\u00D71", UiIcons.Corridor, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Corridor), 10, 82f, 56f, null, FontStyle.Bold, 17f);
-            _btnReception = UiFactory.CreateButton("Tool_Reception", mainFill, "Reception\n3\u00D73", UiIcons.Desk, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Reception), 10, 88f, 56f, null, FontStyle.Bold, 17f);
-            _btnHousekeeping = UiFactory.CreateButton("Tool_HK", mainFill, "Housekeep\n2\u00D73", UiIcons.Broom, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.HousekeepingRoom), 10, 90f, 56f, null, FontStyle.Bold, 17f);
-            _btnStaffRoom = UiFactory.CreateButton("Tool_Staff", mainFill, "Staff Rm\n3\u00D73", UiIcons.Coffee, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.StaffRoom), 10, 84f, 56f, null, FontStyle.Bold, 17f);
+            // Build Drawer Toggle
+            _btnBuildToggle = CreateDockButton(fill, "Dock_Build", "Build", "B", UiIcons.Building, UiTheme.AccentGold, ToggleBuildTray, 98f, out _buildIndicator, out _buildActiveDot);
 
-            UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
+            UiFactory.CreateDivider(fill, UiTheme.BorderSubtle, 1f, false);
 
-            // Dynamic scrollable horizontal guest room types container
-            RectTransform rtScrollRoot = UiFactory.CreateRect("RoomTypesScroll", mainFill);
-            UiFactory.SetLayout(rtScrollRoot.gameObject, flexWidth: 1f, minWidth: 260f, prefHeight: 54f);
+            var labels = new[] { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals" };
+            var keys = new[] { "F1", "F2", "F3", "F4", "F5", "F6" };
+            var icons = new[]
+            {
+                UiIcons.Chart,
+                UiIcons.Megaphone,
+                UiIcons.Bank,
+                UiIcons.Staff,
+                UiIcons.Reviews,
+                UiIcons.Trophy
+            };
+
+            _tabButtons = new Button[_dockTabs.Length];
+            _tabIndicators = new Image[_dockTabs.Length];
+            _tabAlertDots = new Image[_dockTabs.Length];
+
+            for (int i = 0; i < _dockTabs.Length; i++)
+            {
+                ManagementTab tab = _dockTabs[i];
+                _tabButtons[i] = CreateDockButton(
+                    fill,
+                    "Dock_" + tab,
+                    labels[i],
+                    keys[i],
+                    icons[i],
+                    UiTheme.Info,
+                    () =>
+                    {
+                        CloseBuildTray();
+                        _root.ToggleManagementTab(tab);
+                    },
+                    108f,
+                    out _tabIndicators[i],
+                    out _tabAlertDots[i]);
+            }
+        }
+
+        private static Button CreateDockButton(
+            Transform parent,
+            string name,
+            string label,
+            string keyHint,
+            Sprite icon,
+            Color activeIndicatorColor,
+            UnityEngine.Events.UnityAction onClick,
+            float width,
+            out Image bottomPill,
+            out Image alertDot)
+        {
+            Button btn = UiFactory.CreateButton(
+                name,
+                parent,
+                label,
+                icon,
+                UiTheme.BtnNeutral,
+                UiTheme.TextSecondary,
+                onClick,
+                12,
+                width,
+                44f,
+                UiTheme.BorderSubtle,
+                FontStyle.Bold,
+                15f);
+
+            // Key hint micro chip top-left
+            if (!string.IsNullOrEmpty(keyHint))
+            {
+                Text keyLbl = UiFactory.CreateLabel("KeyHint", btn.transform, keyHint, 8, UiTheme.TextMuted, TextAnchor.UpperLeft, FontStyle.Bold);
+                var keyLe = keyLbl.gameObject.AddComponent<LayoutElement>();
+                keyLe.ignoreLayout = true;
+                keyLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+                keyLbl.rectTransform.anchorMax = new Vector2(0f, 1f);
+                keyLbl.rectTransform.pivot = new Vector2(0f, 1f);
+                keyLbl.rectTransform.sizeDelta = new Vector2(26f, 12f);
+                keyLbl.rectTransform.anchoredPosition = new Vector2(5f, -2f);
+            }
+
+            // Active pill indicator on bottom edge
+            RectTransform pill = UiFactory.CreateRect("ActivePill", btn.transform);
+            pill.anchorMin = new Vector2(0.5f, 0f);
+            pill.anchorMax = new Vector2(0.5f, 0f);
+            pill.pivot = new Vector2(0.5f, 0f);
+            pill.sizeDelta = new Vector2(34f, 3f);
+            pill.anchoredPosition = new Vector2(0f, 2f);
+            bottomPill = UiFactory.AddSlicedImage(pill.gameObject, UiSprites.Pill(2), activeIndicatorColor, false);
+            var pillLe = pill.gameObject.AddComponent<LayoutElement>();
+            pillLe.ignoreLayout = true;
+            pill.gameObject.SetActive(false);
+
+            // Alert dot top-right
+            RectTransform dot = UiFactory.CreateRect("AlertDot", btn.transform);
+            dot.anchorMin = new Vector2(1f, 1f);
+            dot.anchorMax = new Vector2(1f, 1f);
+            dot.pivot = new Vector2(1f, 1f);
+            dot.sizeDelta = new Vector2(8f, 8f);
+            dot.anchoredPosition = new Vector2(-4f, -4f);
+            alertDot = UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, UiTheme.Danger, false);
+            var dotLe = dot.gameObject.AddComponent<LayoutElement>();
+            dotLe.ignoreLayout = true;
+            dot.gameObject.SetActive(false);
+
+            return btn;
+        }
+
+        private void BuildFloatingBuildTray(RectTransform parent)
+        {
+            RectTransform tray = UiFactory.CreatePanel("FloatingBuildTray", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
+            tray.anchorMin = new Vector2(0.5f, 0f);
+            tray.anchorMax = new Vector2(0.5f, 0f);
+            tray.pivot = new Vector2(0.5f, 0f);
+            tray.sizeDelta = new Vector2(1140f, UiTheme.BuildTrayHeight);
+            tray.anchoredPosition = new Vector2(0f, UiTheme.BottomMargin + UiTheme.BottomDockHeight + 10f);
+            _buildTrayGo = tray.gameObject;
+
+            RectTransform fill = UiFactory.GetPanelFill(tray);
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 4f, new RectOffset(10, 10, 6, 8));
+            UiFactory.Stretch(col);
+
+            // Compact top hint + ghost readout bar
+            RectTransform topRow = UiFactory.CreateRow("HintRow", col, 10f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(topRow.gameObject, prefHeight: 20f);
+
+            Text hint = UiFactory.CreateLabel(
+                "Hint",
+                topRow,
+                "BUILD TOOLS  \u00B7  LMB Place / Drag  \u00B7  R Rotate  \u00B7  Tab Door  \u00B7  Esc Close",
+                10,
+                UiTheme.TextMuted,
+                TextAnchor.MiddleLeft,
+                FontStyle.Bold);
+            UiFactory.SetLayout(hint.gameObject, flexWidth: 1f, prefHeight: 18f);
+
+            _ghostReadoutLabel = UiFactory.CreateLabel(
+                "GhostReadout",
+                topRow,
+                string.Empty,
+                11,
+                UiTheme.Info,
+                TextAnchor.MiddleRight,
+                FontStyle.Bold);
+            UiFactory.SetLayout(_ghostReadoutLabel.gameObject, minWidth: 260f, prefWidth: 380f, prefHeight: 18f);
+
+            UiFactory.CreateButton("CloseTray", topRow, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseBuildTray, 10, 24f, 19f);
+
+            UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
+
+            // Tool button row
+            RectTransform mainRow = UiFactory.CreateRow("ToolRow", col, 5f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(mainRow.gameObject, flexHeight: 1f, prefHeight: 56f);
+
+            _btnSelect = UiFactory.CreateButton("Tool_Select", mainRow, "Select\n[Esc]", UiIcons.Select, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSelectClicked, 10, 68f, 54f, null, FontStyle.Bold, 16f);
+            _btnCorridor = UiFactory.CreateButton("Tool_Corridor", mainRow, "Corridor\n1\u00D71", UiIcons.Corridor, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Corridor), 10, 74f, 54f, null, FontStyle.Bold, 16f);
+            _btnReception = UiFactory.CreateButton("Tool_Reception", mainRow, "Reception\n3\u00D73", UiIcons.Desk, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Reception), 10, 78f, 54f, null, FontStyle.Bold, 16f);
+            _btnHousekeeping = UiFactory.CreateButton("Tool_HK", mainRow, "HK\n2\u00D73", UiIcons.Broom, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.HousekeepingRoom), 10, 64f, 54f, null, FontStyle.Bold, 16f);
+            _btnStaffRoom = UiFactory.CreateButton("Tool_Staff", mainRow, "Staff Rm\n3\u00D73", UiIcons.Coffee, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.StaffRoom), 10, 74f, 54f, null, FontStyle.Bold, 16f);
+
+            UiFactory.CreateDivider(mainRow, UiTheme.BorderStrong, 1f, false);
+
+            // Scrollable guest room types
+            RectTransform rtScrollRoot = UiFactory.CreateRect("RoomTypesScroll", mainRow);
+            UiFactory.SetLayout(rtScrollRoot.gameObject, flexWidth: 1f, minWidth: 220f, prefHeight: 54f);
             var sr = rtScrollRoot.gameObject.AddComponent<ScrollRect>();
             sr.horizontal = true;
             sr.vertical = false;
@@ -143,7 +300,7 @@ namespace Hotelium.Presentation.UI
             content.offsetMax = Vector2.zero;
 
             var rtHlg = content.gameObject.AddComponent<HorizontalLayoutGroup>();
-            rtHlg.spacing = 6f;
+            rtHlg.spacing = 5f;
             rtHlg.childAlignment = TextAnchor.MiddleLeft;
             rtHlg.childControlWidth = true;
             rtHlg.childControlHeight = true;
@@ -158,31 +315,29 @@ namespace Hotelium.Presentation.UI
             sr.content = content;
             _roomTypesContainer = content;
 
-            UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
+            UiFactory.CreateDivider(mainRow, UiTheme.BorderStrong, 1f, false);
 
-            // Right utility actions (Undo/Redo + Blueprints + Rotate/Door/Demolish)
-            _btnUndo = UiFactory.CreateButton("Tool_Undo", mainFill, "Undo\n[C+Z]", UiIcons.Undo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnUndoClicked, 10, 62f, 56f, null, FontStyle.Bold, 16f);
-            _btnRedo = UiFactory.CreateButton("Tool_Redo", mainFill, "Redo\n[C+Y]", UiIcons.Redo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRedoClicked, 10, 62f, 56f, null, FontStyle.Bold, 16f);
-            _btnBlueprints = UiFactory.CreateButton("Tool_Blueprints", mainFill, "Blueprints\n[0]", UiIcons.Blueprint, UiTheme.BtnNeutral, UiTheme.Info, ToggleBlueprintsPopup, 10, 82f, 56f, null, FontStyle.Bold, 16f);
-            UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
-            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainFill, "Rotate\n[R]", UiIcons.Rotate, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 10, 64f, 56f, null, FontStyle.Bold, 17f);
-            _btnDoor = UiFactory.CreateButton("Tool_Door", mainFill, "Door\n[Tab]", UiIcons.Door, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 10, 62f, 56f, null, FontStyle.Bold, 17f);
-            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainFill, "Demolish\n50% Ref.", UiIcons.Trash, UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 10, 82f, 56f, UiTheme.Danger, FontStyle.Bold, 17f);
+            _btnUndo = UiFactory.CreateButton("Tool_Undo", mainRow, "Undo\n[C+Z]", UiIcons.Undo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnUndoClicked, 10, 56f, 54f, null, FontStyle.Bold, 15f);
+            _btnRedo = UiFactory.CreateButton("Tool_Redo", mainRow, "Redo\n[C+Y]", UiIcons.Redo, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRedoClicked, 10, 56f, 54f, null, FontStyle.Bold, 15f);
+            _btnBlueprints = UiFactory.CreateButton("Tool_Blueprints", mainRow, "Plans\n[0]", UiIcons.Blueprint, UiTheme.BtnNeutral, UiTheme.Info, ToggleBlueprintsPopup, 10, 62f, 54f, null, FontStyle.Bold, 15f);
+            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainRow, "Rotate\n[R]", UiIcons.Rotate, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 10, 58f, 54f, null, FontStyle.Bold, 15f);
+            _btnDoor = UiFactory.CreateButton("Tool_Door", mainRow, "Door\n[Tab]", UiIcons.Door, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 10, 56f, 54f, null, FontStyle.Bold, 15f);
+            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainRow, "Demol.\n50%", UiIcons.Trash, UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 10, 64f, 54f, UiTheme.Danger, FontStyle.Bold, 15f);
 
-            BuildBlueprintsPopup(parent);
+            _buildTrayGo.SetActive(false);
         }
 
         private void BuildBlueprintsPopup(RectTransform canvasParent)
         {
-            _blueprintsPopupRt = UiFactory.CreatePanel("BlueprintsPopup", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 10, true);
-            _blueprintsPopupRt.anchorMin = new Vector2(1f, 0f);
-            _blueprintsPopupRt.anchorMax = new Vector2(1f, 0f);
+            _blueprintsPopupRt = UiFactory.CreatePanel("BlueprintsPopup", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
+            _blueprintsPopupRt.anchorMin = new Vector2(0.5f, 0f);
+            _blueprintsPopupRt.anchorMax = new Vector2(0.5f, 0f);
             _blueprintsPopupRt.pivot = new Vector2(1f, 0f);
             _blueprintsPopupRt.sizeDelta = new Vector2(340f, 300f);
-            _blueprintsPopupRt.anchoredPosition = new Vector2(-18f, UiTheme.BottomTotalHeight + 8f);
+            _blueprintsPopupRt.anchoredPosition = new Vector2(560f, UiTheme.BottomMargin + UiTheme.BottomDockHeight + UiTheme.BuildTrayHeight + 18f);
 
             RectTransform fill = UiFactory.GetPanelFill(_blueprintsPopupRt);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 6f, new RectOffset(10, 10, 8, 10));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 6f, new RectOffset(12, 12, 10, 12));
             UiFactory.Stretch(col);
 
             RectTransform hdr = UiFactory.CreateRow("Header", col, 6f);
@@ -198,6 +353,44 @@ namespace Hotelium.Presentation.UI
             _blueprintsPopupRt.gameObject.SetActive(false);
         }
 
+        private void Update()
+        {
+            if (!SimulationHost.IsTextInputFocused() && Input.GetKeyDown(KeyCode.B))
+            {
+                ToggleBuildTray();
+            }
+        }
+
+        public void ToggleBuildTray()
+        {
+            SetBuildTrayOpen(!_buildTrayOpen);
+        }
+
+        public void SetBuildTrayOpen(bool open)
+        {
+            if (_buildTrayOpen == open) return;
+            _buildTrayOpen = open;
+            if (_buildTrayGo != null)
+            {
+                _buildTrayGo.SetActive(_buildTrayOpen);
+                if (_buildTrayOpen) _buildTrayGo.transform.SetAsLastSibling();
+            }
+
+            if (!_buildTrayOpen)
+            {
+                CloseBlueprintsPopup();
+            }
+
+            UpdateBuildToggleStyle();
+            Action<bool> handler = OnBuildTrayChanged;
+            if (handler != null) handler(_buildTrayOpen);
+        }
+
+        public void CloseBuildTray()
+        {
+            SetBuildTrayOpen(false);
+        }
+
         public void CloseBlueprintsPopup()
         {
             if (_blueprintsPopupRt != null)
@@ -208,6 +401,14 @@ namespace Hotelium.Presentation.UI
 
         public void Refresh(IGameApplicationService game, BuildToolController buildTool)
         {
+            Refresh(game, buildTool, ManagementTab.None);
+        }
+
+        public void Refresh(IGameApplicationService game, BuildToolController buildTool, ManagementTab activeTab)
+        {
+            UpdateDockTabs(activeTab, game);
+            UpdateBuildToggleStyle();
+
             if (game == null || !game.HasActiveGame)
             {
                 if (_roomTypeButtons.Count > 0)
@@ -219,7 +420,8 @@ namespace Hotelium.Presentation.UI
 
                 if (_btnUndo != null) _btnUndo.interactable = false;
                 if (_btnRedo != null) _btnRedo.interactable = false;
-                if (_btnBlueprints != null) UiFactory.SetButtonText(_btnBlueprints, "Blueprints\n[0]");
+                if (_btnBlueprints != null) UiFactory.SetButtonText(_btnBlueprints, "Plans\n[0]");
+                if (_buildActiveDot != null) _buildActiveDot.gameObject.SetActive(false);
                 return;
             }
 
@@ -229,7 +431,15 @@ namespace Hotelium.Presentation.UI
             RebuildRoomTypesIfChanged(types, sym);
             UpdateToolHighlights(buildTool);
 
-            // Undo / Redo live bind
+            bool toolActive = buildTool != null && buildTool.CurrentMode != BuildToolMode.Select;
+            if (_buildActiveDot != null)
+            {
+                _buildActiveDot.color = (buildTool != null && buildTool.CurrentMode == BuildToolMode.Demolish)
+                    ? UiTheme.Danger
+                    : UiTheme.AccentGold;
+                _buildActiveDot.gameObject.SetActive(toolActive);
+            }
+
             if (_btnUndo != null)
             {
                 _btnUndo.interactable = game.CanUndo;
@@ -237,7 +447,7 @@ namespace Hotelium.Presentation.UI
                     _btnUndo,
                     game.CanUndo ? UiTheme.BtnNeutral : UiTheme.BtnDisabled,
                     game.CanUndo ? UiTheme.TextPrimary : UiTheme.TextDisabled,
-                    game.CanUndo ? UiTheme.BorderSubtle : UiTheme.BorderSubtle);
+                    UiTheme.BorderSubtle);
             }
 
             if (_btnRedo != null)
@@ -247,14 +457,14 @@ namespace Hotelium.Presentation.UI
                     _btnRedo,
                     game.CanRedo ? UiTheme.BtnNeutral : UiTheme.BtnDisabled,
                     game.CanRedo ? UiTheme.TextPrimary : UiTheme.TextDisabled,
-                    game.CanRedo ? UiTheme.BorderSubtle : UiTheme.BorderSubtle);
+                    UiTheme.BorderSubtle);
             }
 
             IReadOnlyList<RoomBlueprintDto> templates = game.GetRoomTemplates();
             int tmplCount = templates != null ? templates.Count : 0;
             if (_btnBlueprints != null)
             {
-                UiFactory.SetButtonText(_btnBlueprints, "Blueprints\n[" + tmplCount + "]");
+                UiFactory.SetButtonText(_btnBlueprints, "Plans\n[" + tmplCount + "]");
             }
 
             if (IsBlueprintsOpen)
@@ -283,6 +493,92 @@ namespace Hotelium.Presentation.UI
             }
         }
 
+        private void UpdateBuildToggleStyle()
+        {
+            if (_btnBuildToggle == null) return;
+            UiFactory.SetButtonStyle(
+                _btnBuildToggle,
+                _buildTrayOpen ? UiTheme.AccentActive : UiTheme.BtnNeutral,
+                _buildTrayOpen ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                _buildTrayOpen ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
+            UiFactory.SetButtonIcon(_btnBuildToggle, UiIcons.Building, _buildTrayOpen ? UiTheme.AccentGold : UiTheme.TextSecondary);
+            if (_buildIndicator != null) _buildIndicator.gameObject.SetActive(_buildTrayOpen);
+        }
+
+        private void UpdateDockTabs(ManagementTab activeTab, IGameApplicationService game)
+        {
+            bool overdraft = false;
+            bool turnedAway = false;
+            bool lowMorale = false;
+            bool brokenRoom = false;
+
+            if (game != null && game.HasActiveGame)
+            {
+                KpiSummaryDto kpi = game.GetKpiSummary();
+                overdraft = kpi.IsOverdraft;
+                turnedAway = kpi.TurnedAwayToday > 0;
+
+                IReadOnlyList<AgentProxyDto> agents = game.GetAgentsView();
+                if (agents != null)
+                {
+                    for (int i = 0; i < agents.Count; i++)
+                    {
+                        if (agents[i].LowMoraleWarning || (agents[i].State != EmployeeState.Resigned && agents[i].Morale < 30f))
+                        {
+                            lowMorale = true;
+                            break;
+                        }
+                    }
+                }
+
+                FloorGridReadModel grid = game.GetGridView();
+                if (grid != null && grid.Rooms != null)
+                {
+                    for (int i = 0; i < grid.Rooms.Count; i++)
+                    {
+                        PlacedRoomDto r = grid.Rooms[i];
+                        if (r.Maintenance.HasValue && r.Maintenance.Value != MaintenanceState.None)
+                        {
+                            brokenRoom = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < _tabButtons.Length && i < _dockTabs.Length; i++)
+            {
+                bool active = activeTab == _dockTabs[i];
+                UiFactory.SetButtonStyle(
+                    _tabButtons[i],
+                    active ? UiTheme.AccentActive : UiTheme.BtnNeutral,
+                    active ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                    active ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
+                UiFactory.SetButtonIcon(_tabButtons[i], null, active ? UiTheme.AccentGold : UiTheme.TextSecondary);
+                if (i < _tabIndicators.Length && _tabIndicators[i] != null)
+                {
+                    _tabIndicators[i].color = active ? UiTheme.AccentGold : UiTheme.AccentPrimary;
+                    _tabIndicators[i].gameObject.SetActive(active);
+                }
+
+                if (i < _tabAlertDots.Length && _tabAlertDots[i] != null)
+                {
+                    bool showDot = false;
+                    Color dotCol = UiTheme.Danger;
+                    switch (_dockTabs[i])
+                    {
+                        case ManagementTab.Finance: showDot = overdraft; dotCol = UiTheme.Danger; break;
+                        case ManagementTab.Market: showDot = turnedAway; dotCol = UiTheme.Warning; break;
+                        case ManagementTab.Loans: showDot = overdraft; dotCol = UiTheme.Warning; break;
+                        case ManagementTab.Staff: showDot = lowMorale || brokenRoom; dotCol = lowMorale ? UiTheme.Danger : UiTheme.Warning; break;
+                    }
+
+                    _tabAlertDots[i].color = dotCol;
+                    _tabAlertDots[i].gameObject.SetActive(showDot);
+                }
+            }
+        }
+
         private void RebuildRoomTypesIfChanged(IReadOnlyList<RoomTypeViewDto> types, string sym)
         {
             var sigBuilder = new System.Text.StringBuilder();
@@ -301,10 +597,7 @@ namespace Hotelium.Presentation.UI
             }
 
             string sig = sigBuilder.ToString();
-            if (sig == _lastRoomTypesSignature)
-            {
-                return;
-            }
+            if (sig == _lastRoomTypesSignature) return;
 
             _lastRoomTypesSignature = sig;
             UiFactory.ClearChildren(_roomTypesContainer);
@@ -314,9 +607,9 @@ namespace Hotelium.Presentation.UI
             for (int i = 0; i < types.Count; i++)
             {
                 RoomTypeViewDto rt = types[i];
-                string shortName = rt.Name.Length > 14 ? rt.Name.Substring(0, 14) : rt.Name;
+                string shortName = rt.Name.Length > 13 ? rt.Name.Substring(0, 13) : rt.Name;
                 string line2 = rt.IsUnlocked
-                    ? UiTheme.FormatMoney(rt.BaseNightlyPrice, sym) + "/n \u00B7 " + rt.PlacedUnitCount + "/" + rt.TotalUnits
+                    ? UiTheme.FormatMoney(rt.BaseNightlyPrice, sym) + " \u00B7 " + rt.PlacedUnitCount + "/" + rt.TotalUnits
                     : "LOCKED (" + UiTheme.FormatTierShort(rt.UnlockTier) + ")";
 
                 RoomTypeId capturedId = rt.Id;
@@ -329,11 +622,11 @@ namespace Hotelium.Presentation.UI
                     rt.IsUnlocked ? UiTheme.TextPrimary : UiTheme.TextDisabled,
                     () => OnPlaceRoomTypeClicked(capturedId),
                     10,
-                    130f,
-                    56f,
+                    124f,
+                    54f,
                     UiTheme.BorderSubtle,
                     FontStyle.Bold,
-                    17f);
+                    15f);
 
                 btn.interactable = rt.IsUnlocked;
                 _roomTypeButtons.Add(new RoomTypeButtonEntry
@@ -434,18 +727,12 @@ namespace Hotelium.Presentation.UI
 
         private void OnRotateClicked()
         {
-            if (_root.BuildTool != null)
-            {
-                _root.BuildTool.RotateOrientation();
-            }
+            if (_root.BuildTool != null) _root.BuildTool.RotateOrientation();
         }
 
         private void OnCycleDoorClicked()
         {
-            if (_root.BuildTool != null)
-            {
-                _root.BuildTool.CycleDoorSide();
-            }
+            if (_root.BuildTool != null) _root.BuildTool.CycleDoorSide();
         }
 
         private void OnUndoClicked()
@@ -511,7 +798,7 @@ namespace Hotelium.Presentation.UI
             for (int i = 0; i < templates.Count; i++)
             {
                 RoomBlueprintDto bp = templates[i];
-                RectTransform card = UiFactory.CreateCard("Bp_" + i, _blueprintsContent, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(8, 8, 6, 6), 4f);
+                RectTransform card = UiFactory.CreateCard("Bp_" + i, _blueprintsContent, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(10, 10, 8, 8), 4f);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 5f);
                 Text nameLbl = UiFactory.CreateLabel("Name", top, bp.Name, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -533,7 +820,7 @@ namespace Hotelium.Presentation.UI
                         CloseBlueprintsPopup();
                         _root.ShowToast("Placing blueprint '" + bpName + "' (R rotate, Esc cancel).", ToastSeverity.Info, 3.0f);
                     }
-                }, 10, 0f, 24f, UiTheme.Success);
+                }, 10, 0f, 26f, UiTheme.Success);
                 UiFactory.SetLayout(placeBtn.gameObject, flexWidth: 1f);
 
                 UiFactory.CreateButton("Del", btnRow, "Delete", UiTheme.DangerBg, UiTheme.Danger, () =>
@@ -547,7 +834,7 @@ namespace Hotelium.Presentation.UI
                         _lastBlueprintsSig = string.Empty;
                         _root.NotifyStateChanged();
                     }
-                }, 10, 62f, 24f, UiTheme.Danger);
+                }, 10, 62f, 26f, UiTheme.Danger);
             }
         }
     }

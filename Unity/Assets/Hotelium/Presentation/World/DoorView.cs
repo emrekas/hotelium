@@ -56,42 +56,42 @@ namespace Hotelium.Presentation.World
             _geometryRoot = new GameObject("DoorGeometry").transform;
             _geometryRoot.SetParent(transform, false);
 
-            // Threshold strip tinted green/red for connectivity clarity.
+            // Threshold strip tinted green/red for connectivity clarity (world y = 0.040..0.062, above corridor 0.036 and room 0.056).
             var threshold = GameObject.CreatePrimitive(PrimitiveType.Cube);
             threshold.name = "DoorThreshold";
             threshold.transform.SetParent(_geometryRoot, false);
-            threshold.transform.localPosition = new Vector3(0f, 0.025f, 0f);
-            threshold.transform.localScale = new Vector3(0.70f, 0.05f, 0.22f);
+            threshold.transform.localPosition = new Vector3(0f, 0.011f, 0f);
+            threshold.transform.localScale = new Vector3(0.70f, 0.022f, 0.22f);
             _statusPanelRenderer = threshold.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(threshold.GetComponent<Collider>());
 
-            // Side jambs framing the carved doorway.
+            // Side jambs framing the carved doorway (world y = 0.062..0.722, zero overlap with threshold or lintel).
             var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
             left.name = "DoorJamb_L";
             left.transform.SetParent(_geometryRoot, false);
-            left.transform.localPosition = new Vector3(-0.34f, 0.36f, 0f);
-            left.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
+            left.transform.localPosition = new Vector3(-0.34f, 0.352f, 0f);
+            left.transform.localScale = new Vector3(0.08f, 0.66f, 0.16f);
             _frameLeftRenderer = left.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(left.GetComponent<Collider>());
 
             var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
             right.name = "DoorJamb_R";
             right.transform.SetParent(_geometryRoot, false);
-            right.transform.localPosition = new Vector3(0.34f, 0.36f, 0f);
-            right.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
+            right.transform.localPosition = new Vector3(0.34f, 0.352f, 0f);
+            right.transform.localScale = new Vector3(0.08f, 0.66f, 0.16f);
             _frameRightRenderer = right.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(right.GetComponent<Collider>());
 
-            // Top lintel header bar.
+            // Top lintel header bar resting cleanly atop jambs (world y = 0.722..0.790).
             var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
             lintel.name = "DoorLintel";
             lintel.transform.SetParent(_geometryRoot, false);
-            lintel.transform.localPosition = new Vector3(0f, 0.70f, 0f);
-            lintel.transform.localScale = new Vector3(0.76f, 0.08f, 0.17f);
+            lintel.transform.localPosition = new Vector3(0f, 0.716f, 0f);
+            lintel.transform.localScale = new Vector3(0.76f, 0.068f, 0.18f);
             _lintelRenderer = lintel.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(lintel.GetComponent<Collider>());
 
-            // Hinged door leaf + tiny brass knob.
+            // Hinged door leaf + tiny brass knob (world y = 0.068..0.716, clears threshold cleanly).
             _hingePivot = new GameObject("DoorHinge").transform;
             _hingePivot.SetParent(_geometryRoot, false);
             _hingePivot.localPosition = new Vector3(-0.29f, 0f, 0f);
@@ -99,8 +99,8 @@ namespace Hotelium.Presentation.World
             var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
             leaf.name = "DoorLeaf";
             leaf.transform.SetParent(_hingePivot, false);
-            leaf.transform.localPosition = new Vector3(0.29f, 0.35f, 0f);
-            leaf.transform.localScale = new Vector3(0.56f, 0.62f, 0.05f);
+            leaf.transform.localPosition = new Vector3(0.29f, 0.352f, 0f);
+            leaf.transform.localScale = new Vector3(0.56f, 0.648f, 0.05f);
             _leafRenderer = leaf.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(leaf.GetComponent<Collider>());
 

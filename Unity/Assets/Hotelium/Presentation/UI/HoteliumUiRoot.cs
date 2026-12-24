@@ -217,6 +217,13 @@ namespace Hotelium.Presentation.UI
 
             _bottomBar = gameObject.AddComponent<BottomBuildBarView>();
             _bottomBar.Initialize(this, _canvasRoot);
+            _bottomBar.OnBuildTrayChanged += open =>
+            {
+                if (open && _activeTab != ManagementTab.None)
+                {
+                    CloseDrawer();
+                }
+            };
 
             // Live Ticker (bottom-left above build dock)
             _eventTicker = gameObject.AddComponent<EventTickerView>();
@@ -270,27 +277,27 @@ namespace Hotelium.Presentation.UI
 
         private void BuildManagementDrawer(RectTransform parent)
         {
-            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f, true, 10, true);
+            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f, true, 12, true);
             drawer.anchorMin = new Vector2(1f, 0f);
             drawer.anchorMax = new Vector2(1f, 1f);
             drawer.pivot = new Vector2(1f, 0.5f);
-            drawer.offsetMin = new Vector2(-UiTheme.DrawerWidth, UiTheme.BottomTotalHeight + 4f);
-            drawer.offsetMax = new Vector2(0f, -UiTheme.TopBarTotalHeight - 2f);
+            drawer.offsetMin = new Vector2(-(UiTheme.DrawerWidth + 12f), UiTheme.BottomBarHeight + 8f);
+            drawer.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
             _drawerGo = drawer.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(drawer);
 
-            // Header bar (38px)
-            RectTransform header = UiFactory.CreatePanel("Header", fill, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f, true, 8, false);
+            // Header bar (46px)
+            RectTransform header = UiFactory.CreatePanel("Header", fill, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f, true, 10, false);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.sizeDelta = new Vector2(0f, 38f);
+            header.sizeDelta = new Vector2(0f, 46f);
             header.anchoredPosition = Vector2.zero;
 
             RectTransform hFill = UiFactory.GetPanelFill(header);
             var hlg = hFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(12, 8, 4, 4);
+            hlg.padding = new RectOffset(16, 10, 6, 6);
             hlg.spacing = 8f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
@@ -298,12 +305,12 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
 
             _drawerTitle = UiFactory.CreateLabel("Title", hFill, "FINANCE", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_drawerTitle.gameObject, flexWidth: 1f);
-            UiFactory.CreateButton("CloseDrawer", hFill, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseDrawer, 11, 28f, 26f);
+            UiFactory.SetLayout(_drawerTitle.gameObject, flexWidth: 1f, prefHeight: 28f);
+            UiFactory.CreateButton("CloseDrawer", hFill, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseDrawer, 11, 30f, 28f);
 
             // Tab body container
             _drawerTabPanes = UiFactory.CreateRect("TabPanes", fill);
-            UiFactory.Stretch(_drawerTabPanes, 0f, 0f, 0f, 38f);
+            UiFactory.Stretch(_drawerTabPanes, 0f, 0f, 0f, 46f);
 
             RectTransform finPane = UiFactory.CreateRect("FinancePane", _drawerTabPanes);
             _financePanel = gameObject.AddComponent<FinancePanel>();
@@ -339,6 +346,9 @@ namespace Hotelium.Presentation.UI
                 CloseDrawer();
                 return;
             }
+
+            if (_topBar != null) _topBar.CloseToolsPopover();
+            if (_bottomBar != null && _bottomBar.IsBuildTrayOpen) _bottomBar.CloseBuildTray();
 
             _activeTab = tab;
             _drawerGo.SetActive(true);
@@ -381,6 +391,7 @@ namespace Hotelium.Presentation.UI
             }
 
             _topBar.Refresh(Game, _activeTab, CurrentOverlayMode());
+            if (_bottomBar != null) _bottomBar.Refresh(Game, _buildTool, _activeTab);
         }
 
         public void CloseDrawer()
@@ -394,6 +405,7 @@ namespace Hotelium.Presentation.UI
             if (_liveSidebar != null) _liveSidebar.SetSuppressedByDrawer(false);
             UpdateOverlayPositions();
             _topBar.Refresh(Game, _activeTab, CurrentOverlayMode());
+            if (_bottomBar != null) _bottomBar.Refresh(Game, _buildTool, _activeTab);
         }
 
         public void OpenEmployeeInspector(EmployeeId employeeId)
@@ -604,7 +616,7 @@ namespace Hotelium.Presentation.UI
             IGameApplicationService game = Game;
 
             _topBar.Refresh(game, _activeTab, CurrentOverlayMode());
-            _bottomBar.Refresh(game, _buildTool);
+            _bottomBar.Refresh(game, _buildTool, _activeTab);
             _eventTicker.Refresh(game);
             _eventBanner.PollState(game);
             _liveSidebar.Refresh(game);
@@ -694,7 +706,7 @@ namespace Hotelium.Presentation.UI
 
             // Position bottom-left contextual inspectors directly above EventTickerView
             float tickerH = _eventTicker != null ? _eventTicker.CurrentHeight : UiTheme.EventTickerExpandedHeight;
-            float inspectorBottom = UiTheme.BottomTotalHeight + 8f + tickerH + 8f;
+            float inspectorBottom = 12f + tickerH + 8f;
             if (_roomInspector != null) _roomInspector.SetBottomOffset(inspectorBottom);
             if (_employeeInspector != null) _employeeInspector.SetBottomOffset(inspectorBottom);
             if (_guestInspector != null) _guestInspector.SetBottomOffset(inspectorBottom);
@@ -710,6 +722,12 @@ namespace Hotelium.Presentation.UI
 
         private void HandleEscapePressed()
         {
+            if (_topBar != null && _topBar.IsToolsOpen)
+            {
+                _topBar.CloseToolsPopover();
+                return;
+            }
+
             if (_creditsModal != null && _creditsModal.IsOpen)
             {
                 _creditsModal.Close();
@@ -737,6 +755,12 @@ namespace Hotelium.Presentation.UI
             if (_bottomBar != null && _bottomBar.IsBlueprintsOpen)
             {
                 _bottomBar.CloseBlueprintsPopup();
+                return;
+            }
+
+            if (_bottomBar != null && _bottomBar.IsBuildTrayOpen)
+            {
+                _bottomBar.CloseBuildTray();
                 return;
             }
 
@@ -819,7 +843,15 @@ namespace Hotelium.Presentation.UI
 
         private void HandleBuildModeChanged(BuildToolMode mode)
         {
-            _bottomBar.Refresh(Game, _buildTool);
+            if (_bottomBar != null)
+            {
+                if (mode != BuildToolMode.Select && !_bottomBar.IsBuildTrayOpen)
+                {
+                    _bottomBar.SetBuildTrayOpen(true);
+                }
+
+                _bottomBar.Refresh(Game, _buildTool, _activeTab);
+            }
         }
 
         private void HandleBuildCommandFeedback(CommandResult result)

@@ -75,12 +75,12 @@ namespace Hotelium.Presentation.World
                 RoomPalette.SafeDestroy(collider);
             }
 
-            // Low architectural foundation slab grounding the building into the lawn.
+            // Low architectural foundation slab grounding the building into the lawn (top = -0.012, strictly below -0.010).
             var plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
             plinth.name = "FoundationPlinth";
             plinth.transform.SetParent(_gridRoot.transform, false);
-            plinth.transform.localPosition = new Vector3(worldW * 0.5f, -0.055f, worldH * 0.5f);
-            plinth.transform.localScale = new Vector3(worldW + 0.36f, 0.095f, worldH + 0.36f);
+            plinth.transform.localPosition = new Vector3(worldW * 0.5f, -0.062f, worldH * 0.5f);
+            plinth.transform.localScale = new Vector3(worldW + 0.36f, 0.100f, worldH + 0.36f);
             plinth.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
             RoomPalette.SafeDestroy(plinth.GetComponent<Collider>());
         }
@@ -88,8 +88,8 @@ namespace Hotelium.Presentation.World
         private void BuildBorderFrame(float worldW, float worldH, float tileSize)
         {
             float thickness = Mathf.Max(0.18f, tileSize * 0.18f);
-            float height = 0.14f;
-            float y = 0.045f;
+            float height = 0.12f;
+            float y = 0.050f;
             Material curbMat = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
             Material capMat = RoomPalette.GetOpaque(RoomPalette.Hex("#B8B0A2"));
 
@@ -98,10 +98,11 @@ namespace Hotelium.Presentation.World
             CreateBar("Border_West", new Vector3(-thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), curbMat);
             CreateBar("Border_East", new Vector3(worldW + thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), curbMat);
 
-            // Soft stone perimeter coping cap + corner capstones framing the buildable hotel plot.
-            CreateBar("Cap_North", new Vector3(worldW * 0.5f, y + height * 0.52f, worldH + thickness * 0.5f), new Vector3(worldW + thickness * 2.2f, 0.035f, thickness + 0.06f), capMat);
-            CreateBar("Cap_West", new Vector3(-thickness * 0.5f, y + height * 0.52f, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH + thickness * 0.2f), capMat);
-            CreateBar("Cap_East", new Vector3(worldW + thickness * 0.5f, y + height * 0.52f, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH + thickness * 0.2f), capMat);
+            // Soft stone perimeter coping cap + corner capstones framing the buildable hotel plot (strictly stacked, zero coplanar sides).
+            float capY = y + height * 0.5f + 0.0175f;
+            CreateBar("Cap_North", new Vector3(worldW * 0.5f, capY, worldH + thickness * 0.5f), new Vector3(worldW + thickness * 2.15f, 0.035f, thickness + 0.06f), capMat);
+            CreateBar("Cap_West", new Vector3(-thickness * 0.5f, capY, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH - 0.02f), capMat);
+            CreateBar("Cap_East", new Vector3(worldW + thickness * 0.5f, capY, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH - 0.02f), capMat);
 
             float[] cx = { -thickness * 0.5f, worldW + thickness * 0.5f };
             float[] cz = { -thickness * 0.5f, worldH + thickness * 0.5f };
@@ -109,7 +110,7 @@ namespace Hotelium.Presentation.World
             {
                 for (int iz = 0; iz < cz.Length; iz++)
                 {
-                    CreateBar("CornerCap", new Vector3(cx[ix], y + height * 0.62f, cz[iz]), new Vector3(thickness + 0.14f, 0.07f, thickness + 0.14f), capMat);
+                    CreateBar("CornerCap", new Vector3(cx[ix], y + height * 0.5f + 0.03f, cz[iz]), new Vector3(thickness + 0.14f, 0.06f, thickness + 0.14f), capMat);
                 }
             }
         }
@@ -119,7 +120,7 @@ namespace Hotelium.Presentation.World
             var markerRoot = new GameObject("EntranceMarker");
             markerRoot.transform.SetParent(_gridRoot.transform, false);
 
-            Vector3 tileCenter = new Vector3((ex + 0.5f) * tileSize, 0.025f, (ey + 0.5f) * tileSize);
+            Vector3 tileCenter = new Vector3((ex + 0.5f) * tileSize, 0f, (ey + 0.5f) * tileSize);
 
             Vector3 outward = Vector3.back;
             if (ey == 0) outward = Vector3.back;
@@ -127,34 +128,34 @@ namespace Hotelium.Presentation.World
             else if (ex == 0) outward = Vector3.left;
             else if (ex == width - 1) outward = Vector3.right;
 
-            // Crisp golden-bordered welcome mat right on entrance threshold
+            // Crisp golden welcome threshold sitting cleanly above corridor (0.036) and patio (0.000), below door threshold (0.062).
             var tileStrip = GameObject.CreatePrimitive(PrimitiveType.Cube);
             tileStrip.name = "EntranceThreshold";
             tileStrip.transform.SetParent(markerRoot.transform, false);
-            tileStrip.transform.localPosition = tileCenter + outward * (tileSize * 0.42f);
+            tileStrip.transform.localPosition = tileCenter + outward * (tileSize * 0.42f) + Vector3.up * 0.050f;
             tileStrip.transform.localScale = outward.z != 0f
-                ? new Vector3(tileSize * 0.92f, 0.055f, tileSize * 0.24f)
-                : new Vector3(tileSize * 0.24f, 0.055f, tileSize * 0.92f);
+                ? new Vector3(tileSize * 0.90f, 0.016f, tileSize * 0.22f)
+                : new Vector3(tileSize * 0.22f, 0.016f, tileSize * 0.90f);
             tileStrip.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.EntranceColor);
             RoomPalette.SafeDestroy(tileStrip.GetComponent<Collider>());
 
-            // Flat threshold label resting cleanly on the entrance carpet, never projecting across the taxi roof.
+            // Place ENTRANCE label out on the red carpet apron south of the awning overhang so TextMesh never clips/bleeds through the striped awning.
             var labelGo = new GameObject("EntranceLabel");
             labelGo.transform.SetParent(markerRoot.transform, false);
             labelGo.transform.localPosition = new Vector3(
-                tileCenter.x + outward.x * 0.15f,
-                0.065f,
-                tileCenter.z + outward.z * 0.15f);
+                tileCenter.x + outward.x * (tileSize * 2.18f),
+                0.032f,
+                tileCenter.z + outward.z * (tileSize * 2.18f));
             labelGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var textMesh = labelGo.AddComponent<TextMesh>();
             textMesh.text = "ENTRANCE";
             textMesh.font = RoomPalette.GetBuiltinFont();
             textMesh.fontSize = 36;
-            textMesh.characterSize = 0.046f;
+            textMesh.characterSize = 0.036f;
             textMesh.fontStyle = FontStyle.Bold;
             textMesh.alignment = TextAlignment.Center;
             textMesh.anchor = TextAnchor.MiddleCenter;
-            textMesh.color = RoomPalette.Hex("#3A3532");
+            textMesh.color = RoomPalette.Hex("#FFF2C2");
         }
 
         private void CreateBar(string name, Vector3 pos, Vector3 scale, Material mat)

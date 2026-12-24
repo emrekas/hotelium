@@ -65,8 +65,8 @@ namespace Hotelium.Presentation.UI
             _containerRt.anchorMin = new Vector2(1f, 1f);
             _containerRt.anchorMax = new Vector2(1f, 1f);
             _containerRt.pivot = new Vector2(1f, 1f);
-            _containerRt.sizeDelta = new Vector2(364f, 440f);
-            _containerRt.anchoredPosition = new Vector2(-(UiTheme.LiveSidebarWidth + 16f), -(UiTheme.TopBarTotalHeight + 10f));
+            _containerRt.sizeDelta = new Vector2(360f, 440f);
+            _containerRt.anchoredPosition = new Vector2(-(UiTheme.LiveSidebarWidth + 24f), -(UiTheme.TopBarTotalHeight + 10f));
 
             var vlg = _containerRt.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 6f;
@@ -86,16 +86,16 @@ namespace Hotelium.Presentation.UI
 
             if (drawerOpen)
             {
-                rightOffset = -(UiTheme.DrawerWidth + 14f);
+                rightOffset = -(UiTheme.DrawerWidth + 24f);
             }
             else if (sidebarExpanded)
             {
-                rightOffset = -(UiTheme.LiveSidebarWidth + 16f);
+                rightOffset = -(UiTheme.LiveSidebarWidth + 24f);
             }
             else
             {
                 rightOffset = -14f;
-                topY -= 32f;
+                topY -= 36f;
             }
 
             _containerRt.anchoredPosition = new Vector2(rightOffset, topY);
@@ -364,7 +364,7 @@ namespace Hotelium.Presentation.UI
             Sprite icon;
             ResolveVisualStyle(item, out bg, out accent, out icon);
 
-            RectTransform card = UiFactory.CreateCard("Notif_" + item.Key, _containerRt, bg, accent, new RectOffset(10, 8, 7, 7), 4f, false, accent);
+            RectTransform card = UiFactory.CreateCard("Notif_" + item.Key, _containerRt, bg, accent, new RectOffset(12, 10, 9, 9), 5f, false, accent);
 
             // Header row: icon + title + Jump/Action + Dismiss (X)
             RectTransform top = UiFactory.CreateRow("Top", card, 5f, TextAnchor.MiddleLeft);

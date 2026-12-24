@@ -50,7 +50,7 @@ namespace Hotelium.Presentation.World
             }
 
             _carRoot.SetActive(true);
-            _carRoot.transform.position = worldPos;
+            _carRoot.transform.position = new Vector3(worldPos.x, -0.060f, worldPos.z);
             _currentX = worldPos.x;
             _state = TaxiState.Paused;
         }
@@ -81,13 +81,13 @@ namespace Hotelium.Presentation.World
                         _state = TaxiState.Approaching;
                         _currentX = spawnX;
                         _carRoot.SetActive(true);
-                        _carRoot.transform.position = new Vector3(_currentX, 0f, laneZ);
+                        _carRoot.transform.position = new Vector3(_currentX, -0.060f, laneZ);
                     }
                     break;
 
                 case TaxiState.Approaching:
                     _currentX = Mathf.MoveTowards(_currentX, bayX, speed * Time.deltaTime);
-                    _carRoot.transform.position = new Vector3(_currentX, 0f, laneZ);
+                    _carRoot.transform.position = new Vector3(_currentX, -0.060f, laneZ);
                     if (Mathf.Abs(_currentX - bayX) < 0.05f)
                     {
                         _state = TaxiState.Paused;
@@ -109,7 +109,7 @@ namespace Hotelium.Presentation.World
 
                 case TaxiState.Departing:
                     _currentX += speed * 1.15f * Time.deltaTime;
-                    _carRoot.transform.position = new Vector3(_currentX, 0f, laneZ);
+                    _carRoot.transform.position = new Vector3(_currentX, -0.060f, laneZ);
                     if (_currentX >= exitX)
                     {
                         _state = TaxiState.Hidden;
@@ -123,6 +123,8 @@ namespace Hotelium.Presentation.World
         private void BuildTaxiModel()
         {
             _carRoot = new GameObject("YellowTaxi");
+            // Lower sedan chassis onto asphalt (-0.060) so wheels rest flush without floating.
+            _carRoot.transform.localPosition = new Vector3(0f, -0.060f, 0f);
             _carRoot.transform.SetParent(transform, false);
 
             Material yellow = RoomPalette.GetOpaque(RoomPalette.AccentGoldColor);
@@ -133,8 +135,8 @@ namespace Hotelium.Presentation.World
             Material glass = RoomPalette.GetOpaque(RoomPalette.Hex("#4B6E8A"));
             Material chrome = RoomPalette.GetOpaque(RoomPalette.Hex("#D0D7DE"));
 
-            // Soft grounded contact shadow disc underneath the sedan (above asphalt -0.050)
-            RoomPalette.CreateSoftShadowDisc(_carRoot.transform, new Vector3(0f, -0.045f, 0f), 1.38f, 0.72f, 0.34f);
+            // Soft grounded contact shadow disc underneath the sedan (_carRoot sits at y=-0.060, so local +0.018 => world -0.042 above dashes -0.046).
+            RoomPalette.CreateSoftShadowDisc(_carRoot.transform, new Vector3(0f, 0.018f, 0f), 1.38f, 0.72f, 0.34f);
 
             // Lower sedan chassis body (slightly tapered waist + hood + trunk)
             CreateBox("ChassisCore", new Vector3(0f, 0.31f, 0f), new Vector3(2.26f, 0.34f, 1.06f), yellow);

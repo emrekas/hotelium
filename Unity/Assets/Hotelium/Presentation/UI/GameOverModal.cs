@@ -30,19 +30,19 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(540f, 390f);
+            modal.sizeDelta = new Vector2(560f, 410f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(22, 22, 20, 20));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 14f, new RectOffset(26, 26, 22, 22));
             UiFactory.Stretch(col);
 
-            Text title = UiFactory.CreateLabel("Title", col, "BANKRUPTCY \u2014 GAME OVER", 22, UiTheme.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, prefHeight: 32f);
+            Text title = UiFactory.CreateLabel("Title", col, "BANKRUPTCY \u2014 GAME OVER", UiTheme.FontTitle, UiTheme.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.SetLayout(title.gameObject, prefHeight: 34f);
 
             UiFactory.CreateDivider(col, UiTheme.Danger);
 
-            _reasonLabel = UiFactory.CreateLabel("Reason", col, string.Empty, UiTheme.FontSubtitle, UiTheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold, wrap: true);
-            UiFactory.SetLayout(_reasonLabel.gameObject, prefHeight: 42f);
+            _reasonLabel = UiFactory.CreateLabel("Reason", col, string.Empty, 15, UiTheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold, wrap: true);
+            UiFactory.SetLayout(_reasonLabel.gameObject, prefHeight: 44f);
 
             RectTransform statsCard = UiFactory.CreateCard("StatsCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(14, 14, 10, 10), 4f);
             _statsLabel = UiFactory.CreateLabel("Stats", statsCard, string.Empty, UiTheme.FontBody, UiTheme.TextPrimary, TextAnchor.MiddleCenter, wrap: true);

@@ -13,10 +13,11 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Always-visible top KPI &amp; speed bar plus management tab strip, audio settings popover,
-    /// and overdraft banner. Features rounded 9-slice styling, flat procedural icons,
-    /// active-tab underline indicators, animated cash counter, floating cash delta popups,
-    /// and alert badge dots (overdraft / low morale / broken room / turnaways).
+    /// Single sleek 56px floating top bar (Big Ambitions x Mad Games Tycoon 2):
+    /// Left: Hotel Name + Star pill + Tier + Weather/Event chip.
+    /// Center: 5 crisp KPI cards (Cash + P&amp;L arrow, Occupancy %, ADR / RevPAR, Prestige PP, Guests / Staff).
+    /// Right: Day/Clock, compact Speed pills, Incident alert chip, Night Report icon, and Quick Tools popover.
+    /// Leaves &gt;85% of the screen open for the 3D hotel viewport.
     /// </summary>
     public sealed class TopKpiBarView : MonoBehaviour
     {
@@ -33,58 +34,61 @@ namespace Hotelium.Presentation.UI
 
         private HoteliumUiRoot _root;
 
+        // Left identity cluster
         private Text _hotelNameLabel;
-        private Text _hotelMetaLabel;
         private RectTransform _tierBadge;
-        private Text _starRepValue;
+        private RectTransform _starBadge;
+        private RectTransform _weatherChip;
 
+        // Center 5 KPI pills
         private RectTransform _cashContainer;
         private Text _cashValue;
-        private RectTransform _overdraftChip;
-        private Text _guestsValue;
-        private Text _staffValue;
-        private RectTransform _prestigeBadge;
-        private RectTransform _weatherChip;
-        private Text _occValue;
-        private Text _adrValue;
-        private Text _revParValue;
-        private Text _profitValue;
         private Image _profitArrowImg;
-        private Text _roomsValue;
-        private Text _dayTimeValue;
+        private Text _profitDeltaText;
+        private RectTransform _overdraftChip;
+        private Text _occValue;
+        private Text _adrRevParValue;
+        private Text _prestigeValue;
+        private Text _guestsStaffValue;
 
+        // Right cluster
+        private Text _dayLabel;
+        private Text _clockValue;
         private Button _btnPause;
         private Button _btn1x;
         private Button _btn2x;
         private Button _btn4x;
-
-        private Button[] _tabButtons = Array.Empty<Button>();
-        private Image[] _tabUnderlines = Array.Empty<Image>();
-        private Image[] _tabAlertDots = Array.Empty<Image>();
-        private Image _overlayAlertDot;
         private Button _btnIncidents;
         private Button _btnNightReport;
+        private Button _btnTools;
+        private Image _toolsAlertDot;
+
+        // Quick Tools Dropdown Popover
+        private RectTransform _toolsPopoverRt;
         private Button _btnAutoPlace;
         private Button _btnExpandGrid;
-        private Button _btnOverlay;
         private Button _btnWalls;
         private Button _btnLabels;
-        private Button _btnProperties;
-        private Button _btnSaves;
-        private Button _btnCredits;
-        private bool _wallsVisible = true;
-        private bool _labelsVisible = true;
-
-        // Audio popover state
-        private Button _btnAudio;
-        private RectTransform _audioPopoverRt;
+        private Button[] _overlayButtons = Array.Empty<Button>();
+        private OverlayMode[] _overlayModes =
+        {
+            OverlayMode.None,
+            OverlayMode.Quality,
+            OverlayMode.RoomCondition,
+            OverlayMode.Occupancy,
+            OverlayMode.Connectivity,
+            OverlayMode.Maintenance
+        };
         private Button _btnMuteToggle;
         private Slider _musicSlider;
         private Slider _sfxSlider;
         private Text _musicValueLabel;
         private Text _sfxValueLabel;
+        private bool _wallsVisible = true;
+        private bool _labelsVisible = true;
         private HoteliumAudioManager _subscribedAudio;
 
+        // Overdraft warning strip (shown only when cash < 0)
         private GameObject _overdraftBanner;
         private Text _overdraftBannerText;
 
@@ -98,213 +102,146 @@ namespace Hotelium.Presentation.UI
         private readonly List<FloatingDelta> _floatingDeltas = new List<FloatingDelta>();
 
         public bool IsOverdraftBannerVisible { get { return _overdraftBanner != null && _overdraftBanner.activeSelf; } }
+        public bool IsToolsOpen { get { return _toolsPopoverRt != null && _toolsPopoverRt.gameObject.activeSelf; } }
 
         public void Initialize(HoteliumUiRoot root, RectTransform parent)
         {
             _root = root;
 
-            RectTransform barRoot = UiFactory.CreateRect("TopKpiBar", parent);
-            barRoot.anchorMin = new Vector2(0f, 1f);
-            barRoot.anchorMax = new Vector2(1f, 1f);
-            barRoot.pivot = new Vector2(0.5f, 1f);
-            barRoot.sizeDelta = new Vector2(0f, UiTheme.TopBarTotalHeight);
-            barRoot.anchoredPosition = Vector2.zero;
+            // Floating 56px obsidian-glass pill bar (10px top margin, 12px side margins)
+            RectTransform barPanel = UiFactory.CreatePanel(
+                "TopKpiBar",
+                parent,
+                UiTheme.BgPanelDark,
+                UiTheme.BorderSubtle,
+                1f,
+                true,
+                12,
+                true);
+            barPanel.anchorMin = new Vector2(0f, 1f);
+            barPanel.anchorMax = new Vector2(1f, 1f);
+            barPanel.pivot = new Vector2(0.5f, 1f);
+            barPanel.offsetMin = new Vector2(12f, -(UiTheme.TopBarMargin + UiTheme.TopBarMainHeight));
+            barPanel.offsetMax = new Vector2(-12f, -UiTheme.TopBarMargin);
 
-            // Main KPI Row (top 52px)
-            RectTransform mainPanel = UiFactory.CreatePanel("MainRow", barRoot, UiTheme.BgPanelSolid, UiTheme.BorderSubtle, 1f, true, 4, false);
-            mainPanel.anchorMin = new Vector2(0f, 1f);
-            mainPanel.anchorMax = new Vector2(1f, 1f);
-            mainPanel.pivot = new Vector2(0.5f, 1f);
-            mainPanel.sizeDelta = new Vector2(0f, UiTheme.TopBarMainHeight);
-            mainPanel.anchoredPosition = Vector2.zero;
+            RectTransform fill = UiFactory.GetPanelFill(barPanel);
+            var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(14, 10, 6, 6);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
 
-            RectTransform mainFill = UiFactory.GetPanelFill(mainPanel);
-            var mainHlg = mainFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            mainHlg.padding = new RectOffset(12, 12, 4, 4);
-            mainHlg.spacing = 8f;
-            mainHlg.childAlignment = TextAnchor.MiddleLeft;
-            mainHlg.childControlWidth = true;
-            mainHlg.childControlHeight = true;
-            mainHlg.childForceExpandWidth = false;
-            mainHlg.childForceExpandHeight = true;
+            // --- LEFT CLUSTER: Identity + Star pill + Tier + Weather/Event chip ---
+            RectTransform idCluster = UiFactory.CreateColumn("IdentityCluster", fill, 2f);
+            UiFactory.SetLayout(idCluster.gameObject, minWidth: 224f, prefWidth: 266f);
 
-            // Hotel Identity block
-            RectTransform idBlock = UiFactory.CreateColumn("HotelIdentity", mainFill, 2f);
-            UiFactory.SetLayout(idBlock.gameObject, minWidth: 196f, prefWidth: 212f);
+            RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 6f, TextAnchor.MiddleLeft);
+            _hotelNameLabel = UiFactory.CreateLabel("HotelName", idTopRow, "Hotelium", 15, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_hotelNameLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
+            _tierBadge = UiFactory.CreateBadge("TierBadge", idTopRow, "T1", UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
 
-            RectTransform idTopRow = UiFactory.CreateRow("Top", idBlock, 5f);
-            _hotelNameLabel = UiFactory.CreateLabel("HotelName", idTopRow, "Hotelium", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_hotelNameLabel.gameObject, flexWidth: 1f, prefHeight: 22f);
-            _tierBadge = UiFactory.CreateBadge("TierBadge", idTopRow, "T1", UiTheme.AccentSoft, UiTheme.Info, 10, 19f, UiIcons.Trophy);
+            RectTransform idBotRow = UiFactory.CreateRow("Bot", idCluster, 5f, TextAnchor.MiddleLeft);
+            _starBadge = UiFactory.CreateBadge("StarBadge", idBotRow, "3.0 / 5", UiTheme.WarningBg, UiTheme.AccentGold, 10, 18f, UiIcons.Star);
+            _weatherChip = UiFactory.CreateBadge("WeatherChip", idBotRow, "SUN", UiTheme.BgCard, UiTheme.TextSecondary, 10, 18f, UiIcons.WeatherSun);
 
-            RectTransform idBotRow = UiFactory.CreateRow("Bot", idBlock, 4f);
-            _hotelMetaLabel = UiFactory.CreateLabel("Meta", idBotRow, "LocalDemo", UiTheme.FontCaption, UiTheme.TextMuted);
-            UiFactory.SetLayout(_hotelMetaLabel.gameObject, flexWidth: 1f, prefHeight: 16f);
+            // Flexible spacer centers the 5 KPI cards cleanly
+            RectTransform leftSpacer = UiFactory.CreateRect("LeftSpacer", fill);
+            UiFactory.SetLayout(leftSpacer.gameObject, flexWidth: 1f, minWidth: 4f);
 
-            RectTransform starIcon = UiFactory.CreateRect("StarIcon", idBotRow);
-            UiFactory.AddIconImage(starIcon.gameObject, UiIcons.Star, UiTheme.AccentGold, false);
-            UiFactory.SetLayout(starIcon.gameObject, minWidth: 12f, minHeight: 12f, prefWidth: 12f, prefHeight: 12f);
+            // --- CENTER CLUSTER: <= 5 crisp KPI pill cards ---
+            RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 6f, TextAnchor.MiddleCenter);
 
-            _starRepValue = UiFactory.CreateLabel("StarRep", idBotRow, "3.0/5 (50)", UiTheme.FontCaption, UiTheme.AccentGold, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.AddTextShadow(_starRepValue, 0.40f);
-            UiFactory.SetLayout(_starRepValue.gameObject, minWidth: 66f, prefHeight: 16f);
+            // 1. Cash (large bold Inter-Bold + P&L arrow/delta + OD chip)
+            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 198f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
+            RectTransform cashTop = UiFactory.CreateRow("Top", cashStack, 5f, TextAnchor.MiddleLeft);
+            Text cashMicro = UiFactory.CreateLabel("Lbl", cashTop, "CASH", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(cashMicro.gameObject, prefHeight: 12f);
+            RectTransform profitRow = UiFactory.CreateRow("ProfitMini", cashTop, 2f, TextAnchor.MiddleRight);
+            UiFactory.SetLayout(profitRow.gameObject, flexWidth: 1f, prefHeight: 12f);
+            RectTransform pArrowRt = UiFactory.CreateRect("Arrow", profitRow);
+            _profitArrowImg = UiFactory.AddIconImage(pArrowRt.gameObject, UiIcons.ArrowUp, UiTheme.Success, false);
+            UiFactory.SetLayout(pArrowRt.gameObject, minWidth: 8f, minHeight: 8f, prefWidth: 8f, prefHeight: 8f);
+            pArrowRt.gameObject.SetActive(false);
+            _profitDeltaText = UiFactory.CreateLabel("ProfitDelta", profitRow, string.Empty, 10, UiTheme.Success, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_profitDeltaText.gameObject, prefHeight: 12f);
 
-            UiFactory.CreateDivider(mainFill, UiTheme.BorderSubtle, 1f, false);
+            _cashValue = UiFactory.CreateLabel("Value", cashStack, "\u20AC0", UiTheme.FontKpiValue, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_cashValue.gameObject, prefHeight: 20f);
 
-            // KPI Metric Blocks with crisp procedural icons
-            _cashValue = CreateKpiMetric(mainFill, "CASH", "\u20AC0", 160f, out _cashContainer, UiIcons.Cash, UiTheme.AccentGold);
             _overdraftChip = UiFactory.CreateBadge("OverdraftChip", _cashContainer, "OD!", UiTheme.DangerBg, UiTheme.Danger, 8, 13f);
-            var odLe = _overdraftChip.GetComponent<LayoutElement>();
-            if (odLe == null) odLe = _overdraftChip.gameObject.AddComponent<LayoutElement>();
+            var odLe = _overdraftChip.GetComponent<LayoutElement>() ?? _overdraftChip.gameObject.AddComponent<LayoutElement>();
             odLe.ignoreLayout = true;
             _overdraftChip.anchorMin = new Vector2(1f, 1f);
             _overdraftChip.anchorMax = new Vector2(1f, 1f);
             _overdraftChip.pivot = new Vector2(1f, 1f);
-            _overdraftChip.sizeDelta = new Vector2(30f, 13f);
-            _overdraftChip.anchoredPosition = new Vector2(-2f, -2f);
+            _overdraftChip.sizeDelta = new Vector2(28f, 13f);
+            _overdraftChip.anchoredPosition = new Vector2(-4f, -3f);
             _overdraftChip.gameObject.SetActive(false);
 
-            // Live Guests & Staff icon pill badges
-            RectTransform liveCountCol = UiFactory.CreateColumn("LiveCounts", mainFill, 3f);
-            UiFactory.SetLayout(liveCountCol.gameObject, minWidth: 88f, prefWidth: 92f);
-            RectTransform guestBadge = UiFactory.CreateBadge("GuestBadge", liveCountCol, "0 guests", UiTheme.PurpleBg, UiTheme.Purple, 10, 20f, UiIcons.Guest);
-            _guestsValue = guestBadge.GetComponentInChildren<Text>();
-            RectTransform staffBadge = UiFactory.CreateBadge("StaffBadge", liveCountCol, "0 staff", UiTheme.InfoBg, UiTheme.Info, 10, 20f, UiIcons.Staff);
-            _staffValue = staffBadge.GetComponentInChildren<Text>();
+            // 2. Occupancy %
+            _occValue = CreateStandardKpiPill(kpiGroup, "OccPill", "OCCUPANCY", "0.0%", 114f, UiIcons.Bed, UiTheme.Info);
 
-            // Prestige Points & Weather/Weekend/Event chips
-            RectTransform ppWeatherCol = UiFactory.CreateColumn("ContextChips", mainFill, 3f);
-            UiFactory.SetLayout(ppWeatherCol.gameObject, minWidth: 118f, prefWidth: 130f);
-            _prestigeBadge = UiFactory.CreateBadge("PrestigeBadge", ppWeatherCol, "0 PP", new Color(0.22f, 0.17f, 0.05f, 0.96f), UiTheme.AccentGold, 10, 20f, UiIcons.Star);
-            _weatherChip = UiFactory.CreateBadge("WeatherChip", ppWeatherCol, "SUN", UiTheme.BgCard, UiTheme.TextSecondary, 10, 20f, UiIcons.WeatherSun);
+            // 3. ADR / RevPAR
+            _adrRevParValue = CreateStandardKpiPill(kpiGroup, "AdrRevParPill", "ADR / REVPAR", "\u20AC0 / \u20AC0", 156f, UiIcons.Chart, UiTheme.Success);
 
-            _occValue = CreateKpiMetric(mainFill, "OCCUPANCY", "0.0%", 102f, out _, UiIcons.Bed, UiTheme.Info);
-            _adrValue = CreateKpiMetric(mainFill, "ADR", "\u20AC0", 66f, out _);
-            _revParValue = CreateKpiMetric(mainFill, "REVPAR", "\u20AC0", 68f, out _);
+            // 4. Prestige (PP)
+            _prestigeValue = CreateStandardKpiPill(kpiGroup, "PrestigePill", "PRESTIGE", "0 PP", 104f, UiIcons.Star, UiTheme.AccentGold);
 
-            // Today P&L with shape/icon redundancy (triangle arrow up/down)
-            RectTransform profitContainer = UiFactory.CreateColumn("Kpi_PL", mainFill, 0f);
-            UiFactory.SetLayout(profitContainer.gameObject, minWidth: 108f, prefWidth: 114f);
-            Text profitHdr = UiFactory.CreateLabel("Label", profitContainer, "TODAY P&L", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(profitHdr.gameObject, prefHeight: 14f);
-            RectTransform profitRow = UiFactory.CreateRow("ValueRow", profitContainer, 4f, TextAnchor.MiddleLeft);
-            RectTransform pArrowRt = UiFactory.CreateRect("Arrow", profitRow);
-            _profitArrowImg = UiFactory.AddIconImage(pArrowRt.gameObject, UiIcons.ArrowUp, UiTheme.Success, false);
-            UiFactory.SetLayout(pArrowRt.gameObject, minWidth: 11f, minHeight: 11f, prefWidth: 11f, prefHeight: 11f);
-            pArrowRt.gameObject.SetActive(false);
-            _profitValue = UiFactory.CreateLabel("Value", profitRow, "\u20AC0", UiTheme.FontKpiValue, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.AddTextShadow(_profitValue, 0.45f);
-            UiFactory.SetLayout(_profitValue.gameObject, flexWidth: 1f, prefHeight: 22f);
+            // 5. Guests / Staff compact pill
+            _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 122f, UiIcons.Guest, UiTheme.Purple);
 
-            _roomsValue = CreateKpiMetric(mainFill, "ROOMS", "0/0", 88f, out _, UiIcons.Building, UiTheme.TextSecondary);
-            _dayTimeValue = CreateKpiMetric(mainFill, "DAY / TIME", "D1 07:00", 142f, out _, UiIcons.Clock, UiTheme.TextSecondary);
+            RectTransform rightSpacer = UiFactory.CreateRect("RightSpacer", fill);
+            UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 4f);
 
-            // Spacer
-            RectTransform spacer = UiFactory.CreateRect("Spacer", mainFill);
-            UiFactory.SetLayout(spacer.gameObject, flexWidth: 1f);
+            // --- RIGHT CLUSTER: Day/Clock + Speed pills + Incident chip + Report + Quick Tools ---
+            RectTransform clockStack = UiFactory.CreateColumn("ClockCluster", fill, 0f);
+            UiFactory.SetLayout(clockStack.gameObject, minWidth: 74f, prefWidth: 82f);
+            _dayLabel = UiFactory.CreateLabel("Day", clockStack, "DAY 1", 9, UiTheme.TextMuted, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_dayLabel.gameObject, prefHeight: 13f);
+            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 16, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_clockValue.gameObject, prefHeight: 21f);
 
-            UiFactory.CreateDivider(mainFill, UiTheme.BorderSubtle, 1f, false);
+            // Compact segmented speed control capsule
+            RectTransform speedCapsule = UiFactory.CreatePanel("SpeedCapsule", fill, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 8, false);
+            RectTransform speedFill = UiFactory.GetPanelFill(speedCapsule);
+            var speedHlg = speedFill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            speedHlg.padding = new RectOffset(3, 3, 3, 3);
+            speedHlg.spacing = 2f;
+            speedHlg.childAlignment = TextAnchor.MiddleCenter;
+            speedHlg.childControlWidth = true;
+            speedHlg.childControlHeight = true;
+            speedHlg.childForceExpandWidth = false;
+            speedHlg.childForceExpandHeight = true;
 
-            // Speed controls (40px crisp height) with Play / Pause / FF icons
-            RectTransform speedRow = UiFactory.CreateRow("SpeedControls", mainFill, 4f, TextAnchor.MiddleRight);
-            UiFactory.SetLayout(speedRow.gameObject, minWidth: 244f, prefWidth: 244f);
+            _btnPause = UiFactory.CreateButton("SpeedPause", speedFill, string.Empty, UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 11, 34f, 34f, Color.clear, FontStyle.Bold, 13f);
+            _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
+            _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
+            _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 36f, 34f, Color.clear, FontStyle.Bold);
 
-            _btnPause = UiFactory.CreateButton("SpeedPause", speedRow, "Pause", UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 11, 74f, 40f, null, FontStyle.Bold, 12f);
-            _btn1x = UiFactory.CreateButton("Speed1x", speedRow, "1x", UiIcons.Play, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 52f, 40f, null, FontStyle.Bold, 11f);
-            _btn2x = UiFactory.CreateButton("Speed2x", speedRow, "2x", UiIcons.FastForward, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 54f, 40f, null, FontStyle.Bold, 13f);
-            _btn4x = UiFactory.CreateButton("Speed4x", speedRow, "4x", UiIcons.FastForward, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 52f, 40f, null, FontStyle.Bold, 13f);
+            // Incident chip (calm when 0, glows coral when > 0)
+            _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 11, 52f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
 
-            // Sub toolbar row (40px)
-            RectTransform subPanel = UiFactory.CreatePanel("SubRow", barRoot, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f, true, 4, false);
-            subPanel.anchorMin = new Vector2(0f, 1f);
-            subPanel.anchorMax = new Vector2(1f, 1f);
-            subPanel.pivot = new Vector2(0.5f, 1f);
-            subPanel.sizeDelta = new Vector2(0f, UiTheme.TopBarSubHeight);
-            subPanel.anchoredPosition = new Vector2(0f, -UiTheme.TopBarMainHeight + 1f);
-
-            RectTransform subFill = UiFactory.GetPanelFill(subPanel);
-            var subHlg = subFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            subHlg.padding = new RectOffset(12, 12, 2, 2);
-            subHlg.spacing = 4f;
-            subHlg.childAlignment = TextAnchor.MiddleLeft;
-            subHlg.childControlWidth = true;
-            subHlg.childControlHeight = true;
-            subHlg.childForceExpandWidth = false;
-            subHlg.childForceExpandHeight = true;
-
-            // Drawer tabs (F1-F6) with procedural icons, active underline, and alert dots
-            var tabDefs = new[]
+            // Night Report icon button
+            _btnNightReport = UiFactory.CreateButton("NightReportBtn", fill, string.Empty, UiIcons.Report, UiTheme.BtnNeutral, UiTheme.Info, () =>
             {
-                new { Tab = ManagementTab.Finance, Label = "Finance [F1]", Icon = UiIcons.Chart },
-                new { Tab = ManagementTab.Market, Label = "Market [F2]", Icon = UiIcons.Megaphone },
-                new { Tab = ManagementTab.Loans, Label = "Loans [F3]", Icon = UiIcons.Bank },
-                new { Tab = ManagementTab.Staff, Label = "Staff [F4]", Icon = UiIcons.Staff },
-                new { Tab = ManagementTab.Reviews, Label = "Reviews [F5]", Icon = UiIcons.Reviews },
-                new { Tab = ManagementTab.Progression, Label = "Tiers [F6]", Icon = UiIcons.Trophy }
-            };
+                CloseToolsPopover();
+                _root.OpenNightReportModal();
+            }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
 
-            _tabButtons = new Button[tabDefs.Length];
-            _tabUnderlines = new Image[tabDefs.Length];
-            _tabAlertDots = new Image[tabDefs.Length];
-            for (int i = 0; i < tabDefs.Length; i++)
-            {
-                ManagementTab tab = tabDefs[i].Tab;
-                Button btn = UiFactory.CreateButton(
-                    "Tab_" + tab,
-                    subFill,
-                    tabDefs[i].Label,
-                    tabDefs[i].Icon,
-                    UiTheme.BtnNeutral,
-                    UiTheme.TextSecondary,
-                    () => _root.ToggleManagementTab(tab),
-                    11,
-                    108f,
-                    36f,
-                    null,
-                    FontStyle.Bold,
-                    12f);
-                _tabButtons[i] = btn;
-                _tabUnderlines[i] = CreateActiveUnderline(btn.transform, UiTheme.AccentGold);
-                _tabAlertDots[i] = CreateAlertDot(btn.transform, UiTheme.Danger);
-            }
+            // Quick Tools dropdown button
+            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.AccentSoft, UiTheme.TextPrimary, ToggleToolsPopover, 11, 78f, 38f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            _toolsAlertDot = CreateAlertDot(_btnTools.transform, UiTheme.Danger);
 
-            RectTransform subSpacer = UiFactory.CreateRect("Spacer", subFill);
-            UiFactory.SetLayout(subSpacer.gameObject, flexWidth: 1f);
-
-            // Incident alert button + Night Report digest button
-            _btnIncidents = UiFactory.CreateButton("IncidentAlert", subFill, "Inc: 0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnIncidentButtonClicked, 11, 78f, 36f, null, FontStyle.Bold, 13f);
-            _btnNightReport = UiFactory.CreateButton("NightReport", subFill, "Report", UiIcons.Report, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => _root.OpenNightReportModal(), 11, 78f, 36f, null, FontStyle.Bold, 13f);
-
-            UiFactory.CreateDivider(subFill, UiTheme.BorderSubtle, 1f, false);
-
-            // Quick utility buttons with icons
-            _btnAutoPlace = UiFactory.CreateButton("AutoPlace", subFill, "Auto-Place", UiIcons.AutoPlace, UiTheme.AccentSoft, UiTheme.TextPrimary, OnAutoPlaceClicked, 11, 98f, 36f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
-            _btnExpandGrid = UiFactory.CreateButton("ExpandGrid", subFill, "Expand", UiIcons.Expand, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnExpandGridClicked, 11, 122f, 36f, null, FontStyle.Bold, 12f);
-            _btnOverlay = UiFactory.CreateButton("OverlayCycle", subFill, "Overlay: None", UiIcons.Eye, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnCycleOverlayClicked, 11, 128f, 36f, null, FontStyle.Bold, 13f);
-            _overlayAlertDot = CreateAlertDot(_btnOverlay.transform, UiTheme.Danger);
-            _btnWalls = UiFactory.CreateButton("ToggleWalls", subFill, "W[0]", UiIcons.Walls, UiTheme.AccentSoft, UiTheme.Info, OnToggleWallsClicked, 10, 62f, 36f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
-            _btnLabels = UiFactory.CreateButton("ToggleLabels", subFill, "L[6]", UiIcons.Labels, UiTheme.AccentSoft, UiTheme.Info, OnToggleLabelsClicked, 10, 60f, 36f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
-
-            UiFactory.CreateDivider(subFill, UiTheme.BorderSubtle, 1f, false);
-
-            UiFactory.CreateButton("CamQ", subFill, "Q", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => RotateCamera(-1), 11, 30f, 36f);
-            UiFactory.CreateButton("CamE", subFill, "E", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => RotateCamera(1), 11, 30f, 36f);
-            UiFactory.CreateButton("CamReset", subFill, "Cam", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnResetCameraClicked, 11, 44f, 36f);
-
-            UiFactory.CreateDivider(subFill, UiTheme.BorderSubtle, 1f, false);
-
-            _btnProperties = UiFactory.CreateButton("Properties", subFill, "Props", UiIcons.Building, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => _root.OpenPropertyBrowser(), 11, 74f, 36f, null, FontStyle.Bold, 12f);
-            _btnSaves = UiFactory.CreateButton("Saves", subFill, "Saves", UiIcons.Save, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => _root.OpenSaveLoadModal(), 11, 72f, 36f, null, FontStyle.Bold, 12f);
-            _btnCredits = UiFactory.CreateButton("Credits", subFill, string.Empty, UiIcons.InfoCircle, UiTheme.BtnNeutral, UiTheme.Info, () => _root.OpenCreditsModal(), 11, 36f, 36f, null, FontStyle.Bold, 15f);
-            _btnAudio = UiFactory.CreateButton("AudioToggle", subFill, string.Empty, UiIcons.SoundOn, UiTheme.BtnNeutral, UiTheme.TextPrimary, ToggleAudioPopover, 11, 36f, 36f, null, FontStyle.Bold, 15f);
-
-            // Slim Overdraft Warning Banner just below sub row
-            RectTransform bannerPanel = UiFactory.CreatePanel("OverdraftBanner", barRoot, UiTheme.DangerBg, UiTheme.Danger, 1f, true, 6, true);
-            bannerPanel.anchorMin = new Vector2(0f, 1f);
-            bannerPanel.anchorMax = new Vector2(1f, 1f);
+            // Slim Overdraft Warning Banner just below floating top bar
+            RectTransform bannerPanel = UiFactory.CreatePanel("OverdraftBanner", parent, UiTheme.DangerBg, UiTheme.Danger, 1f, true, 8, true);
+            bannerPanel.anchorMin = new Vector2(0.5f, 1f);
+            bannerPanel.anchorMax = new Vector2(0.5f, 1f);
             bannerPanel.pivot = new Vector2(0.5f, 1f);
-            bannerPanel.sizeDelta = new Vector2(0f, UiTheme.OverdraftBannerHeight);
-            bannerPanel.anchoredPosition = new Vector2(0f, -UiTheme.TopBarTotalHeight - 2f);
+            bannerPanel.sizeDelta = new Vector2(820f, UiTheme.OverdraftBannerHeight);
+            bannerPanel.anchoredPosition = new Vector2(0f, -(UiTheme.TopBarTotalHeight + 4f));
             _overdraftBanner = bannerPanel.gameObject;
 
             RectTransform bannerFill = UiFactory.GetPanelFill(bannerPanel);
@@ -316,55 +253,212 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(warnIcon.gameObject, minWidth: 14f, minHeight: 14f, prefWidth: 14f, prefHeight: 14f);
 
             _overdraftBannerText = UiFactory.CreateLabel("Text", bannerRow, string.Empty, UiTheme.FontSmall, UiTheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiFactory.AddTextShadow(_overdraftBannerText, 0.45f);
             _overdraftBanner.SetActive(false);
 
-            BuildAudioPopover(parent);
+            BuildToolsPopover(parent);
             SyncAudioUi();
         }
 
-        private void BuildAudioPopover(RectTransform canvasParent)
+        private void BuildToolsPopover(RectTransform canvasParent)
         {
-            _audioPopoverRt = UiFactory.CreatePanel("AudioPopover", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 10, true);
-            _audioPopoverRt.anchorMin = new Vector2(1f, 1f);
-            _audioPopoverRt.anchorMax = new Vector2(1f, 1f);
-            _audioPopoverRt.pivot = new Vector2(1f, 1f);
-            _audioPopoverRt.sizeDelta = new Vector2(256f, 148f);
-            _audioPopoverRt.anchoredPosition = new Vector2(-14f, -(UiTheme.TopBarTotalHeight + 6f));
+            _toolsPopoverRt = UiFactory.CreatePanel("QuickToolsPopover", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
+            _toolsPopoverRt.anchorMin = new Vector2(1f, 1f);
+            _toolsPopoverRt.anchorMax = new Vector2(1f, 1f);
+            _toolsPopoverRt.pivot = new Vector2(1f, 1f);
+            _toolsPopoverRt.sizeDelta = new Vector2(316f, 456f);
+            _toolsPopoverRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 6f));
 
-            RectTransform fill = UiFactory.GetPanelFill(_audioPopoverRt);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 8f, new RectOffset(12, 12, 10, 12));
+            RectTransform fill = UiFactory.GetPanelFill(_toolsPopoverRt);
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 7f, new RectOffset(12, 12, 10, 12));
             UiFactory.Stretch(col);
 
-            // Header row
-            RectTransform header = UiFactory.CreateRow("Header", col, 6f);
-            Text title = UiFactory.CreateLabel("Title", header, "AUDIO SETTINGS", 11, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.AddTextShadow(title, 0.40f);
+            // Header
+            RectTransform hdr = UiFactory.CreateRow("Header", col, 6f);
+            Text title = UiFactory.CreateLabel("Title", hdr, "QUICK TOOLS", 11, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
-            UiFactory.CreateButton("Close", header, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseAudioPopover, 10, 24f, 22f);
+            UiFactory.CreateButton("Close", hdr, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseToolsPopover, 10, 24f, 22f);
 
             UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
 
-            // Music slider row
+            // Hotel Layout section
+            AddPopoverSectionLabel(col, "LAYOUT & GRID");
+            RectTransform layoutRow = UiFactory.CreateRow("LayoutRow", col, 6f);
+            _btnAutoPlace = UiFactory.CreateButton("AutoPlace", layoutRow, "Auto-Place", UiIcons.AutoPlace, UiTheme.AccentSoft, UiTheme.TextPrimary, OnAutoPlaceClicked, 11, 0f, 32f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            UiFactory.SetLayout(_btnAutoPlace.gameObject, flexWidth: 1f);
+            _btnExpandGrid = UiFactory.CreateButton("ExpandGrid", layoutRow, "Expand", UiIcons.Expand, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnExpandGridClicked, 11, 0f, 32f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
+            UiFactory.SetLayout(_btnExpandGrid.gameObject, flexWidth: 1.15f);
+
+            // Visibility toggles
+            AddPopoverSectionLabel(col, "DISPLAY");
+            RectTransform visRow = UiFactory.CreateRow("VisRow", col, 6f);
+            _btnWalls = UiFactory.CreateButton("ToggleWalls", visRow, "Walls [0]", UiIcons.Walls, UiTheme.AccentSoft, UiTheme.Info, OnToggleWallsClicked, 11, 0f, 30f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            UiFactory.SetLayout(_btnWalls.gameObject, flexWidth: 1f);
+            _btnLabels = UiFactory.CreateButton("ToggleLabels", visRow, "Labels [6]", UiIcons.Labels, UiTheme.AccentSoft, UiTheme.Info, OnToggleLabelsClicked, 11, 0f, 30f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            UiFactory.SetLayout(_btnLabels.gameObject, flexWidth: 1f);
+
+            // Overlays segmented grid (2 rows x 3 buttons)
+            AddPopoverSectionLabel(col, "DATA OVERLAYS");
+            string[] overlayLabels = { "None", "Quality", "Dirt/Cond", "Occupancy", "Connect", "Maint" };
+            _overlayButtons = new Button[_overlayModes.Length];
+
+            RectTransform ovRow1 = UiFactory.CreateRow("OvRow1", col, 5f);
+            RectTransform ovRow2 = UiFactory.CreateRow("OvRow2", col, 5f);
+            for (int i = 0; i < _overlayModes.Length; i++)
+            {
+                OverlayMode captured = _overlayModes[i];
+                RectTransform row = i < 3 ? ovRow1 : ovRow2;
+                Button btn = UiFactory.CreateButton("Ov_" + captured, row, overlayLabels[i], UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetOverlayMode(captured), 10, 0f, 28f, UiTheme.BorderSubtle);
+                UiFactory.SetLayout(btn.gameObject, flexWidth: 1f);
+                _overlayButtons[i] = btn;
+            }
+
+            // Camera row
+            AddPopoverSectionLabel(col, "CAMERA");
+            RectTransform camRow = UiFactory.CreateRow("CamRow", col, 5f);
+            Button btnQ = UiFactory.CreateButton("CamQ", camRow, "Q  -45\u00B0", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => RotateCamera(-1), 10, 0f, 28f);
+            UiFactory.SetLayout(btnQ.gameObject, flexWidth: 1f);
+            Button btnE = UiFactory.CreateButton("CamE", camRow, "E  +45\u00B0", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => RotateCamera(1), 10, 0f, 28f);
+            UiFactory.SetLayout(btnE.gameObject, flexWidth: 1f);
+            Button btnReset = UiFactory.CreateButton("CamReset", camRow, "Reset", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnResetCameraClicked, 10, 0f, 28f);
+            UiFactory.SetLayout(btnReset.gameObject, flexWidth: 1f);
+
+            UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
+
+            // System buttons
+            AddPopoverSectionLabel(col, "SYSTEM");
+            RectTransform sysRow = UiFactory.CreateRow("SysRow", col, 5f);
+            Button btnProps = UiFactory.CreateButton("Properties", sysRow, "Properties", UiIcons.Building, UiTheme.BtnNeutral, UiTheme.TextPrimary, () =>
+            {
+                CloseToolsPopover();
+                _root.OpenPropertyBrowser();
+            }, 10, 0f, 32f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
+            UiFactory.SetLayout(btnProps.gameObject, flexWidth: 1.15f);
+
+            Button btnSaves = UiFactory.CreateButton("Saves", sysRow, "Saves", UiIcons.Save, UiTheme.BtnNeutral, UiTheme.TextPrimary, () =>
+            {
+                CloseToolsPopover();
+                _root.OpenSaveLoadModal();
+            }, 10, 0f, 32f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
+            UiFactory.SetLayout(btnSaves.gameObject, flexWidth: 0.9f);
+
+            Button btnCredits = UiFactory.CreateButton("Credits", sysRow, "Credits", UiIcons.InfoCircle, UiTheme.BtnNeutral, UiTheme.Info, () =>
+            {
+                CloseToolsPopover();
+                _root.OpenCreditsModal();
+            }, 10, 0f, 32f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
+            UiFactory.SetLayout(btnCredits.gameObject, flexWidth: 0.95f);
+
+            UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
+
+            // Inline Audio Controls
+            RectTransform audioHdr = UiFactory.CreateRow("AudioHdr", col, 6f);
+            Text audioLbl = UiFactory.CreateLabel("Lbl", audioHdr, "AUDIO", 10, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(audioLbl.gameObject, flexWidth: 1f, prefHeight: 20f);
+            _btnMuteToggle = UiFactory.CreateButton("MuteToggle", audioHdr, "Mute", UiIcons.SoundOn, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnMuteToggleClicked, 10, 78f, 22f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
+
             RectTransform musicRow = UiFactory.CreateRow("MusicRow", col, 8f);
-            Text musicLbl = UiFactory.CreateLabel("Lbl", musicRow, "Music", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(musicLbl.gameObject, minWidth: 42f, prefWidth: 42f, prefHeight: 20f);
-            _musicSlider = UiFactory.CreateSlider("MusicSlider", musicRow, 0f, 1f, 0.7f, OnMusicSliderChanged, false, 20f);
+            Text musicLbl = UiFactory.CreateLabel("Lbl", musicRow, "Music", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(musicLbl.gameObject, minWidth: 40f, prefWidth: 42f, prefHeight: 18f);
+            _musicSlider = UiFactory.CreateSlider("MusicSlider", musicRow, 0f, 1f, 0.7f, OnMusicSliderChanged, false, 18f);
             _musicValueLabel = UiFactory.CreateLabel("Val", musicRow, "70%", UiTheme.FontCaption, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.SetLayout(_musicValueLabel.gameObject, minWidth: 36f, prefWidth: 36f, prefHeight: 20f);
+            UiFactory.SetLayout(_musicValueLabel.gameObject, minWidth: 34f, prefWidth: 36f, prefHeight: 18f);
 
-            // SFX slider row
             RectTransform sfxRow = UiFactory.CreateRow("SfxRow", col, 8f);
-            Text sfxLbl = UiFactory.CreateLabel("Lbl", sfxRow, "SFX", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(sfxLbl.gameObject, minWidth: 42f, prefWidth: 42f, prefHeight: 20f);
-            _sfxSlider = UiFactory.CreateSlider("SfxSlider", sfxRow, 0f, 1f, 0.8f, OnSfxSliderChanged, false, 20f);
+            Text sfxLbl = UiFactory.CreateLabel("Lbl", sfxRow, "SFX", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(sfxLbl.gameObject, minWidth: 40f, prefWidth: 42f, prefHeight: 18f);
+            _sfxSlider = UiFactory.CreateSlider("SfxSlider", sfxRow, 0f, 1f, 0.8f, OnSfxSliderChanged, false, 18f);
             _sfxValueLabel = UiFactory.CreateLabel("Val", sfxRow, "80%", UiTheme.FontCaption, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiFactory.SetLayout(_sfxValueLabel.gameObject, minWidth: 36f, prefWidth: 36f, prefHeight: 20f);
+            UiFactory.SetLayout(_sfxValueLabel.gameObject, minWidth: 34f, prefWidth: 36f, prefHeight: 18f);
 
-            // Mute toggle button
-            _btnMuteToggle = UiFactory.CreateButton("MuteToggle", col, "Mute Audio", UiIcons.SoundOn, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnMuteToggleClicked, 11, 0f, 26f, null, FontStyle.Bold, 14f);
+            _toolsPopoverRt.gameObject.SetActive(false);
+        }
 
-            _audioPopoverRt.gameObject.SetActive(false);
+        private static void AddPopoverSectionLabel(Transform parent, string text)
+        {
+            Text lbl = UiFactory.CreateLabel("Sec_" + text, parent, text, 9, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(lbl.gameObject, prefHeight: 13f);
+        }
+
+        private static RectTransform CreateKpiPill(Transform parent, string name, float width, Sprite icon, Color iconColor, out RectTransform stack)
+        {
+            RectTransform outer = UiFactory.CreatePanel(name, parent, UiTheme.BgCard, UiTheme.BorderCard, 1f, false, 9, false);
+            UiFactory.SetLayout(outer.gameObject, minWidth: width - 8f, prefWidth: width, prefHeight: 42f);
+
+            RectTransform fill = UiFactory.GetPanelFill(outer);
+            var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(9, 10, 4, 4);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            RectTransform iconChip = UiFactory.CreateRect("IconChip", fill);
+            UiFactory.AddSlicedImage(iconChip.gameObject, UiSprites.RoundedCard(6), new Color(iconColor.r, iconColor.g, iconColor.b, 0.14f), false);
+            UiFactory.SetLayout(iconChip.gameObject, minWidth: 26f, minHeight: 26f, prefWidth: 26f, prefHeight: 26f);
+
+            RectTransform iconRt = UiFactory.CreateRect("Icon", iconChip);
+            UiFactory.Stretch(iconRt, 6f, 6f, 6f, 6f);
+            UiFactory.AddIconImage(iconRt.gameObject, icon, iconColor, false);
+
+            stack = UiFactory.CreateColumn("Stack", fill, 0f);
+            UiFactory.SetLayout(stack.gameObject, flexWidth: 1f);
+            return outer;
+        }
+
+        private static Text CreateStandardKpiPill(Transform parent, string name, string microLabel, string initialValue, float width, Sprite icon, Color iconColor)
+        {
+            CreateKpiPill(parent, name, width, icon, iconColor, out RectTransform stack);
+            Text lbl = UiFactory.CreateLabel("Lbl", stack, microLabel, UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(lbl.gameObject, prefHeight: 12f);
+            Text val = UiFactory.CreateLabel("Value", stack, initialValue, UiTheme.FontKpiValue - 1, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(val.gameObject, prefHeight: 20f);
+            return val;
+        }
+
+        private static Image CreateAlertDot(Transform parent, Color color)
+        {
+            RectTransform dot = UiFactory.CreateRect("AlertDot", parent);
+            dot.anchorMin = new Vector2(1f, 1f);
+            dot.anchorMax = new Vector2(1f, 1f);
+            dot.pivot = new Vector2(1f, 1f);
+            dot.sizeDelta = new Vector2(8f, 8f);
+            dot.anchoredPosition = new Vector2(-3f, -3f);
+            Image img = UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, color, false);
+            var le = dot.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+            dot.gameObject.SetActive(false);
+            return img;
+        }
+
+        public void CloseToolsPopover()
+        {
+            if (_toolsPopoverRt != null)
+            {
+                _toolsPopoverRt.gameObject.SetActive(false);
+            }
+        }
+
+        private void ToggleToolsPopover()
+        {
+            if (_toolsPopoverRt == null) return;
+            bool next = !_toolsPopoverRt.gameObject.activeSelf;
+            _toolsPopoverRt.gameObject.SetActive(next);
+            if (next)
+            {
+                EnsureAudioSubscription();
+                SyncAudioUi();
+                UpdateToolsPopoverPosition();
+                _toolsPopoverRt.SetAsLastSibling();
+            }
+        }
+
+        private void UpdateToolsPopoverPosition()
+        {
+            if (_toolsPopoverRt == null) return;
+            float extraTop = IsOverdraftBannerVisible ? (UiTheme.OverdraftBannerHeight + 6f) : 0f;
+            _toolsPopoverRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + extraTop + 6f));
         }
 
         private void OnEnable()
@@ -398,176 +492,8 @@ namespace Hotelium.Presentation.UI
             }
         }
 
-        private void ToggleAudioPopover()
-        {
-            if (_audioPopoverRt == null) return;
-            bool next = !_audioPopoverRt.gameObject.activeSelf;
-            _audioPopoverRt.gameObject.SetActive(next);
-            if (next)
-            {
-                EnsureAudioSubscription();
-                SyncAudioUi();
-                UpdateAudioPopoverPosition();
-                _audioPopoverRt.SetAsLastSibling();
-            }
-        }
-
-        private void CloseAudioPopover()
-        {
-            if (_audioPopoverRt != null)
-            {
-                _audioPopoverRt.gameObject.SetActive(false);
-            }
-        }
-
-        private void UpdateAudioPopoverPosition()
-        {
-            if (_audioPopoverRt == null) return;
-            float extraTop = IsOverdraftBannerVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f;
-            _audioPopoverRt.anchoredPosition = new Vector2(-14f, -(UiTheme.TopBarTotalHeight + extraTop + 6f));
-        }
-
-        private void OnMusicSliderChanged(float value)
-        {
-            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
-            if (mgr != null)
-            {
-                mgr.SetMusicVolume(value);
-            }
-
-            if (_musicValueLabel != null)
-            {
-                _musicValueLabel.text = Mathf.RoundToInt(value * 100f) + "%";
-            }
-        }
-
-        private void OnSfxSliderChanged(float value)
-        {
-            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
-            if (mgr != null)
-            {
-                mgr.SetSfxVolume(value);
-            }
-
-            if (_sfxValueLabel != null)
-            {
-                _sfxValueLabel.text = Mathf.RoundToInt(value * 100f) + "%";
-            }
-        }
-
-        private void OnMuteToggleClicked()
-        {
-            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
-            if (mgr != null)
-            {
-                mgr.ToggleMute();
-            }
-
-            SyncAudioUi();
-        }
-
-        private void SyncAudioUi()
-        {
-            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
-            bool muted = mgr != null && mgr.Muted;
-            float music = mgr != null ? mgr.MusicVolume : 0.7f;
-            float sfx = mgr != null ? mgr.SfxVolume : 0.8f;
-
-            if (_btnAudio != null)
-            {
-                UiFactory.SetButtonStyle(
-                    _btnAudio,
-                    muted ? UiTheme.DangerBg : UiTheme.BtnNeutral,
-                    muted ? UiTheme.Danger : UiTheme.Info,
-                    muted ? UiTheme.Danger : UiTheme.BorderSubtle);
-                UiFactory.SetButtonIcon(_btnAudio, muted ? UiIcons.SoundOff : UiIcons.SoundOn, muted ? UiTheme.Danger : UiTheme.Info);
-            }
-
-            if (_musicSlider != null) _musicSlider.SetValueWithoutNotify(music);
-            if (_sfxSlider != null) _sfxSlider.SetValueWithoutNotify(sfx);
-            if (_musicValueLabel != null) _musicValueLabel.text = Mathf.RoundToInt(music * 100f) + "%";
-            if (_sfxValueLabel != null) _sfxValueLabel.text = Mathf.RoundToInt(sfx * 100f) + "%";
-
-            if (_btnMuteToggle != null)
-            {
-                UiFactory.SetButtonStyle(
-                    _btnMuteToggle,
-                    muted ? UiTheme.DangerBtn : UiTheme.BtnNeutral,
-                    muted ? UiTheme.TextPrimary : UiTheme.TextSecondary,
-                    muted ? UiTheme.Danger : UiTheme.BorderSubtle,
-                    muted ? "Unmute Audio" : "Mute Audio");
-                UiFactory.SetButtonIcon(_btnMuteToggle, muted ? UiIcons.SoundOff : UiIcons.SoundOn, muted ? UiTheme.TextPrimary : UiTheme.TextSecondary);
-            }
-        }
-
-        private static Image CreateActiveUnderline(Transform parent, Color color)
-        {
-            RectTransform bar = UiFactory.CreateRect("ActiveUnderline", parent);
-            bar.anchorMin = new Vector2(0f, 0f);
-            bar.anchorMax = new Vector2(1f, 0f);
-            bar.pivot = new Vector2(0.5f, 0f);
-            bar.offsetMin = new Vector2(6f, 1f);
-            bar.offsetMax = new Vector2(-6f, 4f);
-            Image img = UiFactory.AddSlicedImage(bar.gameObject, UiSprites.AccentStripe(2), color, false);
-            var le = bar.gameObject.AddComponent<LayoutElement>();
-            le.ignoreLayout = true;
-            bar.gameObject.SetActive(false);
-            return img;
-        }
-
-        private static Image CreateAlertDot(Transform parent, Color color)
-        {
-            RectTransform dot = UiFactory.CreateRect("AlertDot", parent);
-            dot.anchorMin = new Vector2(1f, 1f);
-            dot.anchorMax = new Vector2(1f, 1f);
-            dot.pivot = new Vector2(1f, 1f);
-            dot.sizeDelta = new Vector2(9f, 9f);
-            dot.anchoredPosition = new Vector2(-2f, -2f);
-            Image img = UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, color, false);
-            var le = dot.gameObject.AddComponent<LayoutElement>();
-            le.ignoreLayout = true;
-            dot.gameObject.SetActive(false);
-            return img;
-        }
-
-        private Text CreateKpiMetric(
-            Transform parent,
-            string label,
-            string initialValue,
-            float width,
-            out RectTransform container,
-            Sprite icon = null,
-            Color? iconColor = null)
-        {
-            container = UiFactory.CreateRow("Kpi_" + label, parent, 6f, TextAnchor.MiddleLeft);
-            UiFactory.SetLayout(container.gameObject, minWidth: width, prefWidth: width);
-
-            if (icon != null)
-            {
-                RectTransform iconBg = UiFactory.CreateRect("IconChip", container);
-                UiFactory.AddSlicedImage(iconBg.gameObject, UiSprites.RoundedCard(6), UiTheme.BgCard, false);
-                UiFactory.SetLayout(iconBg.gameObject, minWidth: 26f, minHeight: 26f, prefWidth: 26f, prefHeight: 26f);
-
-                RectTransform iconRt = UiFactory.CreateRect("Icon", iconBg);
-                UiFactory.Stretch(iconRt, 5f, 5f, 5f, 5f);
-                UiFactory.AddIconImage(iconRt.gameObject, icon, iconColor ?? UiTheme.TextSecondary, false);
-            }
-
-            RectTransform stack = UiFactory.CreateColumn("Stack", container, 0f);
-            UiFactory.SetLayout(stack.gameObject, flexWidth: 1f);
-
-            Text header = UiFactory.CreateLabel("Label", stack, label, UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(header.gameObject, prefHeight: 13f);
-
-            Text value = UiFactory.CreateLabel("Value", stack, initialValue, UiTheme.FontKpiValue, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.AddTextShadow(value, 0.45f);
-            UiFactory.SetLayout(value.gameObject, prefHeight: 20f);
-            return value;
-        }
-
         private void Update()
         {
-            // Smooth cash counter interpolation
             if (_hasCashBaseline && _cashValue != null)
             {
                 double target = (double)_targetCash;
@@ -587,7 +513,6 @@ namespace Hotelium.Presentation.UI
                 _cashValue.color = (_cashNegative || rounded < 0m) ? UiTheme.Danger : UiTheme.TextPrimary;
             }
 
-            // Animate floating cash delta popups
             for (int i = _floatingDeltas.Count - 1; i >= 0; i--)
             {
                 FloatingDelta d = _floatingDeltas[i];
@@ -611,48 +536,68 @@ namespace Hotelium.Presentation.UI
         {
             EnsureAudioSubscription();
             SyncAudioUi();
-            UpdateOverlayButton(overlayMode);
-            UpdateTabHighlights(activeTab);
+            UpdateOverlayButtons(overlayMode);
 
             if (game == null || !game.HasActiveGame)
             {
                 _hotelNameLabel.text = "No Active Property";
-                _hotelMetaLabel.text = "Open Properties to start";
+                UiFactory.SetBadgeText(_tierBadge, "--", UiTheme.BgCard, UiTheme.TextMuted);
+                UiFactory.SetBadgeText(_starBadge, "0.0 / 5", UiTheme.BgCard, UiTheme.TextMuted);
+                UiFactory.SetBadgeText(_weatherChip, "SUN", UiTheme.BgCard, UiTheme.TextMuted);
                 _cashValue.text = "\u2014";
-                _guestsValue.text = "0 guests";
-                _staffValue.text = "0 staff";
-                UiFactory.SetBadgeText(_prestigeBadge, "0 PP", new Color(0.22f, 0.17f, 0.05f, 0.96f), UiTheme.AccentGold);
-                UiFactory.SetBadgeText(_weatherChip, "SUN", UiTheme.BgCard, UiTheme.TextSecondary);
-                _occValue.text = "\u2014";
-                _adrValue.text = "\u2014";
-                _revParValue.text = "\u2014";
-                _profitValue.text = "\u2014";
+                _profitDeltaText.text = string.Empty;
                 if (_profitArrowImg != null) _profitArrowImg.gameObject.SetActive(false);
-                _roomsValue.text = "\u2014";
-                _dayTimeValue.text = "\u2014";
+                _occValue.text = "\u2014";
+                _adrRevParValue.text = "\u2014";
+                _prestigeValue.text = "\u2014";
+                _guestsStaffValue.text = "0 / 0";
+                _dayLabel.text = "DAY -";
+                _clockValue.text = "--:--";
                 _overdraftBanner.SetActive(false);
                 _overdraftChip.gameObject.SetActive(false);
-                _btnAutoPlace.interactable = false;
-                _btnExpandGrid.interactable = false;
-                _btnNightReport.interactable = false;
-                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.BtnNeutral, UiTheme.TextSecondary, UiTheme.BorderSubtle, "Inc: 0");
+                if (_btnAutoPlace != null) _btnAutoPlace.interactable = false;
+                if (_btnExpandGrid != null) _btnExpandGrid.interactable = false;
+                if (_btnNightReport != null) _btnNightReport.interactable = false;
+                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.BtnNeutral, UiTheme.TextMuted, UiTheme.BorderSubtle, "0");
+                if (_toolsAlertDot != null) _toolsAlertDot.gameObject.SetActive(false);
                 _hasCashBaseline = false;
-                ClearAlertDots();
-                UpdateAudioPopoverPosition();
+                UpdateToolsPopoverPosition();
                 return;
             }
 
             KpiSummaryDto kpi = game.GetKpiSummary();
             FloorGridReadModel grid = game.GetGridView();
             IReadOnlyList<GuestProxyDto> guests = game.GetGuestAgentsView();
-            IReadOnlyList<AgentProxyDto> agents = game.GetAgentsView();
             string sym = UiTheme.GetCurrencySymbol(kpi.CurrencyCode);
             _currencySymbol = sym;
 
+            // Left identity cluster
             _hotelNameLabel.text = string.IsNullOrEmpty(kpi.HotelName) ? kpi.ExternalCode : kpi.HotelName;
-            _hotelMetaLabel.text = string.IsNullOrEmpty(kpi.City) ? game.ActiveProviderName : (kpi.City + " \u00B7 " + game.ActiveProviderName);
-            UiFactory.SetBadgeText(_tierBadge, UiTheme.FormatTierShort(kpi.CurrentTier), UiTheme.AccentSoft, UiTheme.AccentGold);
-            _starRepValue.text = kpi.StarRating.ToString("0.0") + "/5 (" + kpi.ReputationScore.ToString("0") + ")";
+            UiFactory.SetBadgeText(_tierBadge, UiTheme.FormatTierShort(kpi.CurrentTier), UiTheme.AccentSoft, UiTheme.Info);
+            UiFactory.SetBadgeText(_starBadge, kpi.StarRating.ToString("0.0") + " / 5", UiTheme.WarningBg, UiTheme.AccentGold);
+
+            string weatherText = UiTheme.FormatWeatherShort(kpi.TodayWeather);
+            if (kpi.IsWeekend) weatherText += " \u00B7 WKND";
+            if (!string.IsNullOrEmpty(kpi.ActiveCalendarEvent))
+            {
+                string shortEv = kpi.ActiveCalendarEvent.Length > 8 ? kpi.ActiveCalendarEvent.Substring(0, 8) : kpi.ActiveCalendarEvent;
+                weatherText += " \u00B7 " + shortEv;
+            }
+
+            bool stormy = kpi.TodayWeather == WeatherCondition.Stormy || kpi.TodayWeather == WeatherCondition.Rainy;
+            Color wBg = !string.IsNullOrEmpty(kpi.ActiveCalendarEvent)
+                ? UiTheme.PurpleBg
+                : (kpi.IsWeekend ? UiTheme.SuccessBg : (stormy ? UiTheme.InfoBg : UiTheme.BgCard));
+            Color wFg = !string.IsNullOrEmpty(kpi.ActiveCalendarEvent)
+                ? UiTheme.Purple
+                : (kpi.IsWeekend ? UiTheme.Success : (stormy ? UiTheme.Info : UiTheme.TextSecondary));
+            UiFactory.SetBadgeText(_weatherChip, weatherText, wBg, wFg);
+            Transform wIconTf = _weatherChip.Find("Icon");
+            if (wIconTf != null)
+            {
+                Image wIcon = wIconTf.GetComponent<Image>();
+                if (wIcon != null) wIcon.sprite = UiTheme.GetWeatherIcon(kpi.TodayWeather);
+            }
 
             // Cash animation & floating delta popup
             string hotelKey = (kpi.ExternalCode ?? string.Empty) + "|" + (kpi.HotelName ?? string.Empty);
@@ -678,7 +623,26 @@ namespace Hotelium.Presentation.UI
             _cashValue.color = _cashNegative ? UiTheme.Danger : UiTheme.TextPrimary;
             _overdraftChip.gameObject.SetActive(kpi.IsOverdraft);
 
-            // Live guests & staff badges
+            // Today P&L compact delta inside Cash pill
+            Color profitColor = kpi.TodayOperatingProfit > 0m
+                ? UiTheme.Success
+                : (kpi.TodayOperatingProfit < 0m ? UiTheme.Danger : UiTheme.TextMuted);
+            _profitDeltaText.text = UiTheme.FormatMoney(kpi.TodayOperatingProfit, sym, includePlus: true);
+            _profitDeltaText.color = profitColor;
+            if (_profitArrowImg != null)
+            {
+                _profitArrowImg.gameObject.SetActive(kpi.TodayOperatingProfit != 0m);
+                _profitArrowImg.sprite = kpi.TodayOperatingProfit > 0m ? UiIcons.ArrowUp : UiIcons.ArrowDown;
+                _profitArrowImg.color = profitColor;
+            }
+
+            // Remaining 4 KPI pills
+            _occValue.text = kpi.OccupancyPercent.ToString("0.0") + "%";
+            _occValue.color = kpi.OccupancyPercent >= 70f ? UiTheme.Success : (kpi.OccupancyPercent >= 35f ? UiTheme.TextPrimary : UiTheme.Warning);
+
+            _adrRevParValue.text = UiTheme.FormatMoney(kpi.Adr, sym) + " / " + UiTheme.FormatMoney(kpi.RevPar, sym);
+            _prestigeValue.text = kpi.PrestigePoints + " PP";
+
             int activeGuests = 0;
             if (guests != null)
             {
@@ -691,96 +655,78 @@ namespace Hotelium.Presentation.UI
                 }
             }
 
-            _guestsValue.text = activeGuests + (activeGuests == 1 ? " guest" : " guests");
-            _staffValue.text = kpi.StaffCount + " staff";
+            _guestsStaffValue.text = activeGuests + " / " + kpi.StaffCount;
 
-            // Prestige Points & Weather / Weekend / Event chip
-            UiFactory.SetBadgeText(_prestigeBadge, kpi.PrestigePoints + " PP", new Color(0.22f, 0.17f, 0.05f, 0.96f), UiTheme.AccentGold);
-            string weatherText = UiTheme.FormatWeatherShort(kpi.TodayWeather);
-            if (kpi.IsWeekend) weatherText += " WKND";
-            if (!string.IsNullOrEmpty(kpi.ActiveCalendarEvent))
-            {
-                string shortEv = kpi.ActiveCalendarEvent.Length > 7 ? kpi.ActiveCalendarEvent.Substring(0, 7) : kpi.ActiveCalendarEvent;
-                weatherText += " " + shortEv;
-            }
-            bool stormy = kpi.TodayWeather == WeatherCondition.Stormy || kpi.TodayWeather == WeatherCondition.Rainy;
-            Color wBg = !string.IsNullOrEmpty(kpi.ActiveCalendarEvent)
-                ? UiTheme.PurpleBg
-                : (kpi.IsWeekend ? UiTheme.SuccessBg : (stormy ? UiTheme.InfoBg : UiTheme.BgCard));
-            Color wFg = !string.IsNullOrEmpty(kpi.ActiveCalendarEvent)
-                ? UiTheme.Purple
-                : (kpi.IsWeekend ? UiTheme.Success : (stormy ? UiTheme.Info : UiTheme.AccentGold));
-            UiFactory.SetBadgeText(_weatherChip, weatherText, wBg, wFg);
-            Transform wIconTf = _weatherChip.Find("Icon");
-            if (wIconTf != null)
-            {
-                Image wIcon = wIconTf.GetComponent<Image>();
-                if (wIcon != null) wIcon.sprite = UiTheme.GetWeatherIcon(kpi.TodayWeather);
-            }
+            // Day / Clock
+            _dayLabel.text = "DAY " + kpi.DayNumber;
+            _clockValue.text = kpi.FormattedTime;
 
-            _occValue.text = kpi.OccupancyPercent.ToString("0.0") + "%";
-            _adrValue.text = UiTheme.FormatMoney(kpi.Adr, sym);
-            _revParValue.text = UiTheme.FormatMoney(kpi.RevPar, sym);
+            UpdateSpeedButtons(kpi.SimulationSpeed);
 
-            _profitValue.text = UiTheme.FormatMoney(kpi.TodayOperatingProfit, sym, includePlus: true);
-            Color profitColor = kpi.TodayOperatingProfit > 0m
-                ? UiTheme.Success
-                : (kpi.TodayOperatingProfit < 0m ? UiTheme.Danger : UiTheme.TextPrimary);
-            _profitValue.color = profitColor;
-            if (_profitArrowImg != null)
-            {
-                _profitArrowImg.gameObject.SetActive(kpi.TodayOperatingProfit != 0m);
-                _profitArrowImg.sprite = kpi.TodayOperatingProfit > 0m ? UiIcons.ArrowUp : UiIcons.ArrowDown;
-                _profitArrowImg.color = profitColor;
-            }
-
-            // Incidents alert button (glows coral when active)
+            // Incident chip — quiet when 0, glows coral when > 0
             int incCount = kpi.ActiveIncidentCount;
             if (incCount > 0)
             {
-                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.DangerBtn, UiTheme.TextPrimary, UiTheme.Danger, "Inc: " + incCount + "!");
+                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.DangerBtn, UiTheme.TextPrimary, UiTheme.Danger, incCount + "!");
                 UiFactory.SetButtonIcon(_btnIncidents, UiIcons.AlertBell, UiTheme.TextPrimary);
             }
             else
             {
-                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.BtnNeutral, UiTheme.TextSecondary, UiTheme.BorderSubtle, "Inc: 0");
-                UiFactory.SetButtonIcon(_btnIncidents, UiIcons.AlertBell, UiTheme.TextSecondary);
+                UiFactory.SetButtonStyle(_btnIncidents, UiTheme.BtnNeutral, UiTheme.TextMuted, UiTheme.BorderSubtle, "0");
+                UiFactory.SetButtonIcon(_btnIncidents, UiIcons.AlertBell, UiTheme.TextMuted);
             }
 
             _btnNightReport.interactable = true;
 
-            _roomsValue.text = kpi.BookableRoomCount + "/" + kpi.TotalImportedUnits;
-            _dayTimeValue.text = "Day " + kpi.DayNumber + " \u00B7 " + kpi.FormattedTime;
-
-            UpdateSpeedButtons(kpi.SimulationSpeed);
-            UpdateAlertDots(kpi, grid, agents);
-
-            _btnAutoPlace.interactable = !kpi.IsBankrupt;
-            if (grid != null && grid.CanExpand)
+            // Quick Tools state & broken-room dot
+            bool brokenRoom = false;
+            if (grid != null && grid.Rooms != null)
             {
-                _btnExpandGrid.interactable = !kpi.IsBankrupt;
-                UiFactory.SetButtonText(_btnExpandGrid, "Expand (" + UiTheme.FormatMoney(grid.ExpandCost, sym) + ")");
-                UiFactory.SetButtonStyle(_btnExpandGrid, UiTheme.AccentSoft, UiTheme.TextPrimary, UiTheme.BorderAccent);
+                for (int i = 0; i < grid.Rooms.Count; i++)
+                {
+                    PlacedRoomDto r = grid.Rooms[i];
+                    if (r.Maintenance.HasValue && r.Maintenance.Value != MaintenanceState.None)
+                    {
+                        brokenRoom = true;
+                        break;
+                    }
+                }
             }
-            else
+
+            if (_toolsAlertDot != null)
             {
-                _btnExpandGrid.interactable = false;
-                UiFactory.SetButtonText(_btnExpandGrid, "Expand (T3)");
-                UiFactory.SetButtonStyle(_btnExpandGrid, UiTheme.BtnDisabled, UiTheme.TextDisabled, UiTheme.BorderSubtle);
+                _toolsAlertDot.gameObject.SetActive(brokenRoom);
+            }
+
+            if (_btnAutoPlace != null) _btnAutoPlace.interactable = !kpi.IsBankrupt;
+            if (_btnExpandGrid != null)
+            {
+                if (grid != null && grid.CanExpand)
+                {
+                    _btnExpandGrid.interactable = !kpi.IsBankrupt;
+                    UiFactory.SetButtonText(_btnExpandGrid, "Expand (" + UiTheme.FormatMoney(grid.ExpandCost, sym) + ")");
+                    UiFactory.SetButtonStyle(_btnExpandGrid, UiTheme.AccentSoft, UiTheme.TextPrimary, UiTheme.BorderAccent);
+                }
+                else
+                {
+                    _btnExpandGrid.interactable = false;
+                    UiFactory.SetButtonText(_btnExpandGrid, "Expand (T3)");
+                    UiFactory.SetButtonStyle(_btnExpandGrid, UiTheme.BtnDisabled, UiTheme.TextDisabled, UiTheme.BorderSubtle);
+                }
             }
 
             if (kpi.IsOverdraft && !kpi.IsBankrupt)
             {
                 _overdraftBanner.SetActive(true);
-                _overdraftBannerText.text = "OVERDRAFT WARNING (" + UiTheme.FormatMoney(kpi.CashBalance, sym) + ") \u2014 " +
-                                            kpi.OverdraftDaysRemaining + " day(s) before bankruptcy. Check Loans [F3], Pricing [F2], or Staff [F4].";
+                _overdraftBannerText.text = "OVERDRAFT (" + UiTheme.FormatMoney(kpi.CashBalance, sym) + ") \u2014 " +
+                                            kpi.OverdraftDaysRemaining + " day(s) left. Check Loans [F3] or Pricing [F2].";
             }
             else
             {
                 _overdraftBanner.SetActive(false);
             }
 
-            UpdateAudioPopoverPosition();
+            UpdateToolsPopoverPosition();
         }
 
         private void SpawnFloatingCashDelta(decimal delta, string sym)
@@ -796,23 +742,22 @@ namespace Hotelium.Presentation.UI
             Color col = delta > 0m ? UiTheme.Success : UiTheme.Danger;
             string text = UiTheme.FormatMoney(delta, sym, includePlus: true);
 
-            RectTransform row = UiFactory.CreateRow("CashDelta", _cashContainer, 4f, TextAnchor.MiddleRight);
+            RectTransform row = UiFactory.CreateRow("CashDelta", _cashContainer, 3f, TextAnchor.MiddleRight);
             var le = row.gameObject.AddComponent<LayoutElement>();
             le.ignoreLayout = true;
 
             row.anchorMin = new Vector2(1f, 0f);
             row.anchorMax = new Vector2(1f, 0f);
             row.pivot = new Vector2(1f, 1f);
-            row.sizeDelta = new Vector2(132f, 18f);
-            float stagger = _floatingDeltas.Count * 15f;
-            float startY = -4f - stagger;
+            row.sizeDelta = new Vector2(126f, 18f);
+            float startY = -5f - (_floatingDeltas.Count * 15f);
             row.anchoredPosition = new Vector2(0f, startY);
 
             RectTransform arrowRt = UiFactory.CreateRect("Arrow", row);
             Image arrowImg = UiFactory.AddIconImage(arrowRt.gameObject, delta > 0m ? UiIcons.ArrowUp : UiIcons.ArrowDown, col, false);
-            UiFactory.SetLayout(arrowRt.gameObject, minWidth: 10f, minHeight: 10f, prefWidth: 10f, prefHeight: 10f);
+            UiFactory.SetLayout(arrowRt.gameObject, minWidth: 9f, minHeight: 9f, prefWidth: 9f, prefHeight: 9f);
 
-            Text lbl = UiFactory.CreateLabel("Txt", row, text, 13, col, TextAnchor.MiddleRight, FontStyle.Bold);
+            Text lbl = UiFactory.CreateLabel("Txt", row, text, 12, col, TextAnchor.MiddleRight, FontStyle.Bold);
             UiFactory.AddTextShadow(lbl, 0.45f);
             UiFactory.SetLayout(lbl.gameObject, prefHeight: 18f);
 
@@ -828,66 +773,6 @@ namespace Hotelium.Presentation.UI
             });
         }
 
-        private void UpdateAlertDots(KpiSummaryDto kpi, FloorGridReadModel grid, IReadOnlyList<AgentProxyDto> agents)
-        {
-            bool lowMorale = false;
-            if (agents != null)
-            {
-                for (int i = 0; i < agents.Count; i++)
-                {
-                    if (agents[i].LowMoraleWarning || (agents[i].State != EmployeeState.Resigned && agents[i].Morale < 30f))
-                    {
-                        lowMorale = true;
-                        break;
-                    }
-                }
-            }
-
-            bool brokenRoom = false;
-            if (grid != null && grid.Rooms != null)
-            {
-                for (int i = 0; i < grid.Rooms.Count; i++)
-                {
-                    PlacedRoomDto r = grid.Rooms[i];
-                    if (r.Maintenance.HasValue && r.Maintenance.Value != MaintenanceState.None)
-                    {
-                        brokenRoom = true;
-                        break;
-                    }
-                }
-            }
-
-            SetDot(0, kpi.IsOverdraft, UiTheme.Danger);                                          // Finance
-            SetDot(1, kpi.TurnedAwayToday > 0, UiTheme.Warning);                                 // Market
-            SetDot(2, kpi.IsOverdraft, UiTheme.Warning);                                         // Loans
-            SetDot(3, lowMorale || brokenRoom, lowMorale ? UiTheme.Danger : UiTheme.Warning);    // Staff
-            SetDot(4, false, UiTheme.Info);                                                      // Reviews
-            SetDot(5, false, UiTheme.Purple);                                                    // Progression
-
-            if (_overlayAlertDot != null)
-            {
-                _overlayAlertDot.color = UiTheme.Danger;
-                _overlayAlertDot.gameObject.SetActive(brokenRoom);
-            }
-        }
-
-        private void ClearAlertDots()
-        {
-            for (int i = 0; i < _tabAlertDots.Length; i++)
-            {
-                if (_tabAlertDots[i] != null) _tabAlertDots[i].gameObject.SetActive(false);
-            }
-
-            if (_overlayAlertDot != null) _overlayAlertDot.gameObject.SetActive(false);
-        }
-
-        private void SetDot(int index, bool visible, Color color)
-        {
-            if (index < 0 || index >= _tabAlertDots.Length || _tabAlertDots[index] == null) return;
-            _tabAlertDots[index].color = color;
-            _tabAlertDots[index].gameObject.SetActive(visible);
-        }
-
         private void UpdateSpeedButtons(SimulationSpeed active)
         {
             HighlightSpeed(_btnPause, active == SimulationSpeed.Paused, UiTheme.WarningBtn, UiTheme.Warning);
@@ -898,63 +783,62 @@ namespace Hotelium.Presentation.UI
 
         private static void HighlightSpeed(Button btn, bool active, Color activeBg, Color activeBorder)
         {
+            if (btn == null) return;
             if (active)
             {
                 UiFactory.SetButtonStyle(btn, activeBg, UiTheme.TextPrimary, activeBorder);
             }
             else
             {
-                UiFactory.SetButtonStyle(btn, UiTheme.BtnNeutral, UiTheme.TextSecondary, UiTheme.BorderSubtle);
+                UiFactory.SetButtonStyle(btn, Color.clear, UiTheme.TextSecondary, Color.clear);
             }
         }
 
-        private void UpdateTabHighlights(ManagementTab activeTab)
+        private void UpdateOverlayButtons(OverlayMode mode)
         {
-            ManagementTab[] tabs =
+            for (int i = 0; i < _overlayButtons.Length && i < _overlayModes.Length; i++)
             {
-                ManagementTab.Finance,
-                ManagementTab.Market,
-                ManagementTab.Loans,
-                ManagementTab.Staff,
-                ManagementTab.Reviews,
-                ManagementTab.Progression
-            };
-
-            for (int i = 0; i < _tabButtons.Length && i < tabs.Length; i++)
-            {
-                bool active = activeTab == tabs[i];
+                bool active = _overlayModes[i] == mode;
                 UiFactory.SetButtonStyle(
-                    _tabButtons[i],
+                    _overlayButtons[i],
                     active ? UiTheme.AccentActive : UiTheme.BtnNeutral,
                     active ? UiTheme.TextPrimary : UiTheme.TextSecondary,
                     active ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
-                if (i < _tabUnderlines.Length && _tabUnderlines[i] != null)
-                {
-                    _tabUnderlines[i].gameObject.SetActive(active);
-                }
+            }
+
+            if (_btnTools != null)
+            {
+                bool hasOverlay = mode != OverlayMode.None;
+                UiFactory.SetButtonStyle(
+                    _btnTools,
+                    hasOverlay ? UiTheme.AccentActive : UiTheme.AccentSoft,
+                    UiTheme.TextPrimary,
+                    UiTheme.BorderAccent);
             }
         }
 
-        private void UpdateOverlayButton(OverlayMode mode)
+        private void SyncAudioUi()
         {
-            string label;
-            switch (mode)
-            {
-                case OverlayMode.Connectivity: label = "Overlay: Conn"; break;
-                case OverlayMode.RoomCondition: label = "Overlay: Cond"; break;
-                case OverlayMode.Occupancy: label = "Overlay: Occ"; break;
-                case OverlayMode.Maintenance: label = "Overlay: Maint"; break;
-                case OverlayMode.Quality: label = "Overlay: Qual"; break;
-                default: label = "Overlay: None"; break;
-            }
+            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
+            bool muted = mgr != null && mgr.Muted;
+            float music = mgr != null ? mgr.MusicVolume : 0.7f;
+            float sfx = mgr != null ? mgr.SfxVolume : 0.8f;
 
-            bool active = mode != OverlayMode.None;
-            UiFactory.SetButtonStyle(
-                _btnOverlay,
-                active ? UiTheme.AccentSoft : UiTheme.BtnNeutral,
-                active ? UiTheme.Info : UiTheme.TextPrimary,
-                active ? UiTheme.BorderAccent : UiTheme.BorderSubtle,
-                label);
+            if (_musicSlider != null) _musicSlider.SetValueWithoutNotify(music);
+            if (_sfxSlider != null) _sfxSlider.SetValueWithoutNotify(sfx);
+            if (_musicValueLabel != null) _musicValueLabel.text = Mathf.RoundToInt(music * 100f) + "%";
+            if (_sfxValueLabel != null) _sfxValueLabel.text = Mathf.RoundToInt(sfx * 100f) + "%";
+
+            if (_btnMuteToggle != null)
+            {
+                UiFactory.SetButtonStyle(
+                    _btnMuteToggle,
+                    muted ? UiTheme.DangerBtn : UiTheme.BtnNeutral,
+                    muted ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                    muted ? UiTheme.Danger : UiTheme.BorderSubtle,
+                    muted ? "Unmute" : "Mute");
+                UiFactory.SetButtonIcon(_btnMuteToggle, muted ? UiIcons.SoundOff : UiIcons.SoundOn, muted ? UiTheme.TextPrimary : UiTheme.TextSecondary);
+            }
         }
 
         private void SetSpeed(SimulationSpeed speed)
@@ -970,6 +854,16 @@ namespace Hotelium.Presentation.UI
             {
                 _root.NotifyStateChanged();
             }
+        }
+
+        private void SetOverlayMode(OverlayMode mode)
+        {
+            if (_root.OverlayController != null)
+            {
+                _root.OverlayController.SetMode(mode);
+            }
+
+            UpdateOverlayButtons(mode);
         }
 
         private void OnAutoPlaceClicked()
@@ -1007,13 +901,9 @@ namespace Hotelium.Presentation.UI
             }
         }
 
-        private void OnCycleOverlayClicked()
-        {
-            _root.CycleOverlayMode();
-        }
-
         private void OnIncidentButtonClicked()
         {
+            CloseToolsPopover();
             _root.FocusFirstActiveIncident();
         }
 
@@ -1039,13 +929,31 @@ namespace Hotelium.Presentation.UI
                 _labelsVisible ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
         }
 
+        private void OnMusicSliderChanged(float value)
+        {
+            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
+            if (mgr != null) mgr.SetMusicVolume(value);
+            if (_musicValueLabel != null) _musicValueLabel.text = Mathf.RoundToInt(value * 100f) + "%";
+        }
+
+        private void OnSfxSliderChanged(float value)
+        {
+            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
+            if (mgr != null) mgr.SetSfxVolume(value);
+            if (_sfxValueLabel != null) _sfxValueLabel.text = Mathf.RoundToInt(value * 100f) + "%";
+        }
+
+        private void OnMuteToggleClicked()
+        {
+            HoteliumAudioManager mgr = HoteliumAudioManager.Instance;
+            if (mgr != null) mgr.ToggleMute();
+            SyncAudioUi();
+        }
+
         private void RotateCamera(int dir)
         {
             IsometricCameraController cam = _root.CameraController;
-            if (cam != null)
-            {
-                cam.SnapRotate45(dir);
-            }
+            if (cam != null) cam.SnapRotate45(dir);
         }
 
         private void OnResetCameraClicked()

@@ -44,16 +44,16 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(780f, 590f);
+            modal.sizeDelta = new Vector2(800f, 600f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 10f, new RectOffset(14, 14, 12, 14));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
             UiFactory.Stretch(col);
 
             // Header
             RectTransform header = UiFactory.CreateRow("Header", col, 8f);
             Text title = UiFactory.CreateLabel("Title", header, "SAVE / LOAD GAMES", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 28f);
+            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
             UiFactory.CreateButton("Refresh", header, "Refresh", UiTheme.BtnNeutral, UiTheme.TextSecondary, RefreshView, 11, 74f, 28f);
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 90f, 28f);
 
