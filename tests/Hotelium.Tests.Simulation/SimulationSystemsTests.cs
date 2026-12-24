@@ -271,6 +271,28 @@ namespace Hotelium.Tests.Simulation
             Assert.That(engine.World.Ledger.VerifyIntegrity(), Is.True);
         }
 
+        [Test]
+        public void SingleDefaultShiftReceptionist_ChecksInArrivingGuestsDuringCheckInWindow_AndGeneratesRevenue()
+        {
+            var engine = TestHotelFactory.CreateStarterHotel(singleRooms: 2, doubleRooms: 2, seed: 42UL);
+
+            var receptionist = engine.HireEmployee("Default Rec", EmployeeRole.Receptionist, skill: 60).Value!;
+            var hkCandidate = engine.World.CandidatePool.First(c => c.Role == EmployeeRole.Housekeeper);
+            var hk = engine.HireCandidate(hkCandidate.CandidateId).Value!;
+
+            Assert.That(receptionist.ShiftStartMinuteOfDay, Is.EqualTo(840));
+            Assert.That(hk.ShiftStartMinuteOfDay, Is.EqualTo(engine.Config.StartingMinuteOfDay));
+
+            var result = engine.AdvanceDays(7);
+            var checkedInEvents = result.Events.OfType<GuestCheckedInEvent>().ToList();
+            var noShowEvents = result.Events.OfType<ReservationNoShowEvent>().ToList();
+            decimal totalRoomRevenue = engine.World.Ledger.DailySnapshots.Sum(s => s.RoomRevenue.Amount);
+
+            Assert.That(checkedInEvents.Count, Is.GreaterThan(0), "Default-shift Receptionist must check in guests arriving 15:00..22:00.");
+            Assert.That(noShowEvents.Count, Is.EqualTo(0), "Arriving guests should not become NoShows when default-shift Receptionist is working.");
+            Assert.That(totalRoomRevenue, Is.GreaterThan(0m), "Checked-in stays must generate room revenue.");
+        }
+
         private static int RunSingleCleaningTask(SimulationEngine engine, out float fatigueGained)
         {
             var unit = engine.World.Units[0];

@@ -574,6 +574,13 @@ namespace Hotelium.Simulation
             return HireEmployee(cand.DisplayName, cand.Role, cand.Skill, cand.MonthlySalary);
         }
 
+        private const int DefaultReceptionistShiftStartMinuteOfDay = 840; // 14:00..22:00 covers 15:00..22:00 check-ins.
+
+        private int GetDefaultShiftStartMinuteOfDay(EmployeeRole role)
+            => role == EmployeeRole.Receptionist
+                ? DefaultReceptionistShiftStartMinuteOfDay
+                : Config.StartingMinuteOfDay;
+
         public DomainResult<Employee> HireEmployee(
             string displayName,
             EmployeeRole role,
@@ -593,13 +600,15 @@ namespace Hotelium.Simulation
                 ?? Navigation.PrimaryReception?.WorkAnchorTile
                 ?? World.FloorGrid.EntranceTile;
 
+            int resolvedShiftStart = shiftStartMinuteOfDay ?? GetDefaultShiftStartMinuteOfDay(role);
+
             var emp = new Employee(
                 _context.NextEmployeeId(),
                 displayName,
                 role,
                 skill,
                 salary,
-                shiftStartMinuteOfDay ?? Config.StartingMinuteOfDay,
+                resolvedShiftStart,
                 Config.DefaultShiftDurationMinutes,
                 spawnTile);
 
