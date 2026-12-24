@@ -57,15 +57,21 @@ namespace Hotelium.Simulation.Systems
             bool hasStaffRoom = nav.HasConnectedStaffRoom;
             int minuteOfDay = context.CurrentTime.MinuteOfDay;
 
-            // Missing Staff Room daily morale decay runs right before System 7 low-morale streak evaluation.
-            if (context.NightAuditTriggeredThisTick && !hasStaffRoom && cfg.MissingStaffRoomDailyMoraleDecay > 0f)
+            // Missing Staff Room daily morale decay + Staff Policy daily morale shift.
+            if (context.NightAuditTriggeredThisTick)
             {
-                for (int i = 0; i < world.SortedEmployees.Count; i++)
+                float dailyPolicyMorale = world.StaffPolicy.GetDailyMoraleDelta();
+                float missingStaffPenalty = !hasStaffRoom ? cfg.MissingStaffRoomDailyMoraleDecay : 0f;
+                float netMoraleDelta = dailyPolicyMorale - missingStaffPenalty;
+                if (netMoraleDelta != 0f)
                 {
-                    Employee emp = world.SortedEmployees[i];
-                    if (emp.State != EmployeeState.Resigned)
+                    for (int i = 0; i < world.SortedEmployees.Count; i++)
                     {
-                        emp.AdjustMorale(-cfg.MissingStaffRoomDailyMoraleDecay);
+                        Employee emp = world.SortedEmployees[i];
+                        if (emp.State != EmployeeState.Resigned)
+                        {
+                            emp.AdjustMorale(netMoraleDelta);
+                        }
                     }
                 }
             }
@@ -97,8 +103,10 @@ namespace Hotelium.Simulation.Systems
                     emp.SetState(EmployeeState.Idle);
                 }
 
-                // 2. Fatigue / Resting management (walk to Staff Room & recover boosted by furniture)
-                if (!emp.CurrentTaskId.HasValue && (emp.Fatigue >= 95f || emp.State == EmployeeState.Resting))
+                // 2. Fatigue / Resting management (policy applies ONLY between tasks — never interrupt mid-task!)
+                StaffPolicySettings policy = world.StaffPolicy;
+                float autoBreakThreshold = policy.AutoBreakEnabled ? policy.BreakFatigueThreshold : 95f;
+                if (!emp.CurrentTaskId.HasValue && (emp.Fatigue >= autoBreakThreshold || emp.State == EmployeeState.Resting))
                 {
                     if (emp.BreakMinutesRemaining <= 0 && emp.Fatigue <= 15f)
                     {
@@ -130,7 +138,7 @@ namespace Hotelium.Simulation.Systems
                     }
                 }
 
-                // 3. Task Assignment for idle staff (walk calmly to home room when idle)
+                // 3. Task Assignment for idle staff (global stable-ID reservation order prevents mutual stalls!)
                 if (!emp.CurrentTaskId.HasValue)
                 {
                     OperationalTask? bestTask = world.OpenTasks.Count > 0 ? SelectBestPendingTask(context, emp) : null;
@@ -151,8 +159,12 @@ namespace Hotelium.Simulation.Systems
                         continue;
                     }
 
+                    // Latch policy speed & fatigue multipliers at task boundary only (never shift mid-task!).
                     bestTask.AssignTo(emp.Id);
-                    emp.AssignTask(bestTask.Id);
+                    emp.AssignTask(
+                        bestTask.Id,
+                        policy.GetWorkSpeedMultiplier(),
+                        policy.GetFatigueGainMultiplier());
                     emp.SetState(EmployeeState.Walking);
                 }
 
@@ -214,7 +226,7 @@ namespace Hotelium.Simulation.Systems
                     cfg.LowMoraleSpeedThreshold,
                     cfg.LowMoraleSpeedMultiplier,
                     cfg.HighFatigueThreshold,
-                    cfg.HighFatigueSpeedMultiplier);
+                    cfg.HighFatigueSpeedMultiplier) * emp.ActiveTaskSpeedMultiplier;
 
                 if (activeTask.Type == OperationalTaskType.Cleaning && !hasHousekeepingRoom)
                 {
@@ -241,7 +253,9 @@ namespace Hotelium.Simulation.Systems
                         break;
                 }
 
-                float fatigueGain = cfg.FatigueGainPerWorkMinute * (hasStaffRoom ? 1.0f : cfg.MissingStaffRoomFatigueMultiplier);
+                float fatigueGain = cfg.FatigueGainPerWorkMinute
+                    * (hasStaffRoom ? 1.0f : cfg.MissingStaffRoomFatigueMultiplier)
+                    * emp.ActiveTaskFatigueMultiplier;
                 emp.AdjustFatigue(fatigueGain);
 
                 bool completed = activeTask.AdvanceWork(speed, context.CurrentGameMinute);
@@ -355,6 +369,12 @@ namespace Hotelium.Simulation.Systems
                     continue;
                 }
 
+                // Deadlock guard: avoid assigning a second room-bound task on a unit already reserved by another active worker.
+                if (task.TargetUnitId.HasValue && IsUnitReservedByAnotherWorker(open, task.TargetUnitId.Value, task.Id, task.Type))
+                {
+                    continue;
+                }
+
                 GridCoord targetTile = ResolveTaskTargetTile(grid, nav, task, emp.CurrentTile);
                 int distance;
                 if (emp.CurrentTile == targetTile)
@@ -389,13 +409,34 @@ namespace Hotelium.Simulation.Systems
                 {
                     isBetter = distance < bestDistance;
                 }
-                else if (task.CreatedAtGameMinute != best.CreatedAtGameMinute)
+                else
                 {
-                    isBetter = task.CreatedAtGameMinute < best.CreatedAtGameMinute;
-                }
-                else if (task.Id.CompareTo(best.Id) < 0)
-                {
-                    isBetter = true;
+                    // Global stable-ID reservation order (TargetUnitId -> TargetPlacedRoomId -> CreatedAt -> TaskId)
+                    Guid taskUnitKey = task.TargetUnitId?.Value ?? Guid.Empty;
+                    Guid bestUnitKey = best.TargetUnitId?.Value ?? Guid.Empty;
+                    int unitCmp = taskUnitKey.CompareTo(bestUnitKey);
+                    if (unitCmp != 0)
+                    {
+                        isBetter = unitCmp < 0;
+                    }
+                    else
+                    {
+                        Guid taskRoomKey = task.TargetPlacedRoomId?.Value ?? Guid.Empty;
+                        Guid bestRoomKey = best.TargetPlacedRoomId?.Value ?? Guid.Empty;
+                        int roomCmp = taskRoomKey.CompareTo(bestRoomKey);
+                        if (roomCmp != 0)
+                        {
+                            isBetter = roomCmp < 0;
+                        }
+                        else if (task.CreatedAtGameMinute != best.CreatedAtGameMinute)
+                        {
+                            isBetter = task.CreatedAtGameMinute < best.CreatedAtGameMinute;
+                        }
+                        else if (task.Id.CompareTo(best.Id) < 0)
+                        {
+                            isBetter = true;
+                        }
+                    }
                 }
 
                 if (isBetter)
@@ -407,6 +448,40 @@ namespace Hotelium.Simulation.Systems
             }
 
             return best;
+        }
+
+        private static bool IsUnitReservedByAnotherWorker(
+            List<OperationalTask> openTasks,
+            UnitId targetUnitId,
+            TaskId candidateTaskId,
+            OperationalTaskType candidateType)
+        {
+            // Desk check-in/out tasks run at Reception and never block housekeeping/maintenance inside the guest room.
+            if (candidateType == OperationalTaskType.CheckIn || candidateType == OperationalTaskType.CheckOut)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < openTasks.Count; i++)
+            {
+                OperationalTask other = openTasks[i];
+                if (other.Id == candidateTaskId || !other.TargetUnitId.HasValue || other.TargetUnitId.Value != targetUnitId)
+                {
+                    continue;
+                }
+
+                if (other.Type == OperationalTaskType.CheckIn || other.Type == OperationalTaskType.CheckOut)
+                {
+                    continue;
+                }
+
+                if (other.Status == OperationalTaskStatus.Assigned || other.Status == OperationalTaskStatus.InProgress)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static GridCoord ResolveTaskTargetTile(
@@ -555,6 +630,10 @@ namespace Hotelium.Simulation.Systems
                     }
                     break;
                 }
+
+                case OperationalTaskType.IncidentResponse:
+                    // Urgent incident response completed cleanly — fee already posted on dispatch.
+                    break;
             }
         }
     }

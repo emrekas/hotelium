@@ -33,6 +33,12 @@ namespace Hotelium.Domain.Market
             return Score;
         }
 
+        public float ApplyDirectDelta(float delta)
+        {
+            Score = Clamp0100(Score + delta);
+            return Score;
+        }
+
         public void AddReview(GuestReview review)
         {
             if (review is null) throw new ArgumentNullException(nameof(review));

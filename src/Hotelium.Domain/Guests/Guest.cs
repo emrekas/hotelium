@@ -10,6 +10,7 @@ namespace Hotelium.Domain.Guests
     public sealed class Guest
     {
         private readonly List<string> _preferences;
+        private readonly List<GuestTrait> _traits;
 
         public GuestId Id { get; }
         public string DisplayName { get; }
@@ -20,6 +21,7 @@ namespace Hotelium.Domain.Guests
         public float PriceSensitivity { get; }
         public float ServiceExpectation { get; }
         public IReadOnlyList<string> Preferences => _preferences;
+        public IReadOnlyList<GuestTrait> Traits => _traits;
 
         public Guest(
             GuestId id,
@@ -30,7 +32,8 @@ namespace Hotelium.Domain.Guests
             Money fairPriceBudget,
             float priceSensitivity,
             float serviceExpectation,
-            IEnumerable<string>? preferences = null)
+            IEnumerable<string>? preferences = null,
+            IEnumerable<GuestTrait>? traits = null)
         {
             if (id.IsEmpty) throw new ArgumentException("GuestId cannot be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(displayName)) throw new ArgumentException("DisplayName cannot be empty.", nameof(displayName));
@@ -46,6 +49,17 @@ namespace Hotelium.Domain.Guests
             PriceSensitivity = Clamp01(priceSensitivity);
             ServiceExpectation = Clamp01(serviceExpectation);
             _preferences = preferences != null ? new List<string>(preferences) : new List<string>();
+            _traits = traits != null ? new List<GuestTrait>(traits) : new List<GuestTrait>();
+        }
+
+        public bool HasTrait(GuestTrait trait)
+        {
+            for (int i = 0; i < _traits.Count; i++)
+            {
+                if (_traits[i] == trait) return true;
+            }
+
+            return false;
         }
 
         private static float Clamp01(float value)

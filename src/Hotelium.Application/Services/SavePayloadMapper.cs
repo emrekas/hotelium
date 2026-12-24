@@ -73,7 +73,10 @@ namespace Hotelium.Application.Services
                 Reputation = MapReputation(snapshot.Reputation),
                 MarketEvents = MapMarketEvents(snapshot.MarketEvents),
                 Simulation = MapSimulation(snapshot.Simulation),
-                GuestAgents = MapGuestAgents(snapshot.GuestAgents)
+                GuestAgents = MapGuestAgents(snapshot.GuestAgents),
+                Incidents = MapIncidents(snapshot.Incidents),
+                NightReports = MapNightReports(snapshot.NightReports),
+                RoomTemplates = MapRoomTemplates(snapshot.RoomTemplates)
             };
 
             return payload;
@@ -130,6 +133,9 @@ namespace Hotelium.Application.Services
             List<MarketEvent> marketEvents = RehydrateMarketEvents(payload.MarketEvents);
             SimulationSaveSnapshot simulation = RehydrateSimulation(payload.Simulation);
             List<GuestAgentSnapshot> guestAgents = RehydrateGuestAgents(payload.GuestAgents);
+            List<HotelIncident> incidents = RehydrateIncidents(payload.Incidents);
+            List<NightReportRecord> nightReports = RehydrateNightReports(payload.NightReports);
+            List<RoomBlueprint> roomTemplates = RehydrateRoomTemplates(payload.RoomTemplates);
 
             return new SimulationWorldSnapshot(
                 hotel,
@@ -148,7 +154,10 @@ namespace Hotelium.Application.Services
                 reputation,
                 marketEvents,
                 simulation,
-                guestAgents);
+                guestAgents,
+                incidents,
+                nightReports,
+                roomTemplates);
         }
 
         private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
@@ -391,7 +400,8 @@ namespace Hotelium.Application.Services
                     FairPriceBudgetAmount = g.FairPriceBudget.Amount,
                     PriceSensitivity = g.PriceSensitivity,
                     ServiceExpectation = g.ServiceExpectation,
-                    Preferences = new List<string>(g.Preferences)
+                    Preferences = new List<string>(g.Preferences),
+                    Traits = new List<GuestTrait>(g.Traits)
                 });
             }
 
@@ -413,7 +423,8 @@ namespace Hotelium.Application.Services
                     Money.Of(g.FairPriceBudgetAmount, currency),
                     g.PriceSensitivity,
                     g.ServiceExpectation,
-                    g.Preferences));
+                    g.Preferences,
+                    g.Traits));
             }
 
             return list;
@@ -457,7 +468,11 @@ namespace Hotelium.Application.Services
                         Items = items,
                         TotalPaidAmount = r.Folio.TotalPaid.Amount,
                         Status = r.Folio.Status
-                    }
+                    },
+                    Channel = r.Channel,
+                    IsCritic = r.IsCritic,
+                    CriticRevealed = r.CriticRevealed,
+                    StayEvents = MapStayEvents(r.StayEvents)
                 });
             }
 
@@ -506,7 +521,11 @@ namespace Hotelium.Application.Services
                     Money.Of(r.LockedNightlyRateAmount, currency),
                     r.Status,
                     r.BookedAtGameMinute,
-                    folio));
+                    folio,
+                    r.Channel,
+                    r.IsCritic,
+                    r.CriticRevealed,
+                    RehydrateStayEvents(r.StayEvents)));
             }
 
             return list;
@@ -583,7 +602,9 @@ namespace Hotelium.Application.Services
                     CurrentTile = new GridCoordSaveData { X = e.CurrentTile.X, Y = e.CurrentTile.Y },
                     MoveProgress = e.MoveProgress,
                     CurrentTaskId = e.CurrentTaskId?.Value,
-                    BreakMinutesRemaining = e.BreakMinutesRemaining
+                    BreakMinutesRemaining = e.BreakMinutesRemaining,
+                    ActiveTaskSpeedMultiplier = e.ActiveTaskSpeedMultiplier,
+                    ActiveTaskFatigueMultiplier = e.ActiveTaskFatigueMultiplier
                 });
             }
 
@@ -612,7 +633,9 @@ namespace Hotelium.Application.Services
                     new GridCoord(e.CurrentTile.X, e.CurrentTile.Y),
                     e.MoveProgress,
                     e.CurrentTaskId.HasValue ? TaskId.From(e.CurrentTaskId.Value) : (TaskId?)null,
-                    e.BreakMinutesRemaining));
+                    e.BreakMinutesRemaining,
+                    e.ActiveTaskSpeedMultiplier > 0f ? e.ActiveTaskSpeedMultiplier : 1.0f,
+                    e.ActiveTaskFatigueMultiplier > 0f ? e.ActiveTaskFatigueMultiplier : 1.0f));
             }
 
             return list;
@@ -745,7 +768,9 @@ namespace Hotelium.Application.Services
                     AdrAmount = sn.Adr.Amount,
                     RevParAmount = sn.RevPar.Amount,
                     EndingCashAmount = sn.EndingCash.Amount,
-                    CashRunwayDays = sn.CashRunwayDays
+                    CashRunwayDays = sn.CashRunwayDays,
+                    AncillaryRevenueAmount = sn.AncillaryRevenue.Amount,
+                    GopparAmount = sn.Goppar.Amount
                 });
             }
 
@@ -797,7 +822,9 @@ namespace Hotelium.Application.Services
                     Money.Of(s.AdrAmount, currency),
                     Money.Of(s.RevParAmount, currency),
                     Money.Of(s.EndingCashAmount, currency),
-                    s.CashRunwayDays));
+                    s.CashRunwayDays,
+                    Money.Of(s.AncillaryRevenueAmount, currency),
+                    s.GopparAmount.HasValue ? Money.Of(s.GopparAmount.Value, currency) : (Money?)null));
             }
 
             return Ledger.Rehydrate(currency, txs, snaps);
@@ -863,7 +890,10 @@ namespace Hotelium.Application.Services
                     Breakdown = ToBreakdownDto(r.Breakdown),
                     Headline = r.Headline,
                     BodyTemplateKey = r.BodyTemplateKey,
-                    BodyRendered = r.BodyRendered
+                    BodyRendered = r.BodyRendered,
+                    PositiveDrivers = new List<string>(r.PositiveDrivers),
+                    NegativeDrivers = new List<string>(r.NegativeDrivers),
+                    IsCriticReview = r.IsCriticReview
                 });
             }
 
@@ -889,7 +919,10 @@ namespace Hotelium.Application.Services
                     FromBreakdownDto(r.Breakdown ?? new SatisfactionBreakdownSaveData()),
                     r.Headline,
                     r.BodyTemplateKey,
-                    r.BodyRendered));
+                    r.BodyRendered,
+                    r.PositiveDrivers,
+                    r.NegativeDrivers,
+                    r.IsCriticReview));
             }
 
             return ReputationState.Rehydrate(dto.Score, reviews);
@@ -966,7 +999,30 @@ namespace Hotelium.Application.Services
                 Speed = sim.Speed,
                 NextEventSequenceId = sim.NextEventSequenceId,
                 RngStreams = rng,
-                ScheduledEvents = events
+                ScheduledEvents = events,
+                StaffPolicy = new StaffPolicySaveData
+                {
+                    BreakFatigueThreshold = sim.StaffPolicy?.BreakFatigueThreshold ?? 75f,
+                    PressureLevel = sim.StaffPolicy?.PressureLevel ?? StaffPressureLevel.Normal,
+                    AutoBreakEnabled = sim.StaffPolicy?.AutoBreakEnabled ?? true
+                },
+                OtaSharePercent = sim.OtaSharePercent,
+                PrestigePoints = sim.PrestigePoints,
+                NextCriticSpawnDay = sim.NextCriticSpawnDay,
+                NextIncidentSpawnMinute = sim.NextIncidentSpawnMinute,
+                CheckInsToday = sim.CheckInsToday,
+                CheckOutsToday = sim.CheckOutsToday,
+                CriticVisitsToday = sim.CriticVisitsToday,
+                IncidentsResolvedToday = sim.IncidentsResolvedToday,
+                IncidentsEscalatedToday = sim.IncidentsEscalatedToday,
+                SatisfactionSumToday = sim.SatisfactionSumToday,
+                SatisfactionCountToday = sim.SatisfactionCountToday,
+                PositiveDriverCountsToday = sim.PositiveDriverCountsToday != null
+                    ? new Dictionary<string, int>(sim.PositiveDriverCountsToday, StringComparer.Ordinal)
+                    : new Dictionary<string, int>(StringComparer.Ordinal),
+                NegativeDriverCountsToday = sim.NegativeDriverCountsToday != null
+                    ? new Dictionary<string, int>(sim.NegativeDriverCountsToday, StringComparer.Ordinal)
+                    : new Dictionary<string, int>(StringComparer.Ordinal)
             };
         }
 
@@ -1003,7 +1059,27 @@ namespace Hotelium.Application.Services
                 Speed = dto.Speed,
                 NextEventSequenceId = dto.NextEventSequenceId,
                 RngStreams = rng,
-                ScheduledEvents = events
+                ScheduledEvents = events,
+                StaffPolicy = dto.StaffPolicy != null
+                    ? new StaffPolicySettings(dto.StaffPolicy.BreakFatigueThreshold, dto.StaffPolicy.PressureLevel, dto.StaffPolicy.AutoBreakEnabled)
+                    : new StaffPolicySettings(),
+                OtaSharePercent = dto.OtaSharePercent,
+                PrestigePoints = dto.PrestigePoints,
+                NextCriticSpawnDay = dto.NextCriticSpawnDay > 0 ? dto.NextCriticSpawnDay : 7,
+                NextIncidentSpawnMinute = dto.NextIncidentSpawnMinute > 0 ? dto.NextIncidentSpawnMinute : 2160,
+                CheckInsToday = dto.CheckInsToday,
+                CheckOutsToday = dto.CheckOutsToday,
+                CriticVisitsToday = dto.CriticVisitsToday,
+                IncidentsResolvedToday = dto.IncidentsResolvedToday,
+                IncidentsEscalatedToday = dto.IncidentsEscalatedToday,
+                SatisfactionSumToday = dto.SatisfactionSumToday,
+                SatisfactionCountToday = dto.SatisfactionCountToday,
+                PositiveDriverCountsToday = dto.PositiveDriverCountsToday != null
+                    ? new Dictionary<string, int>(dto.PositiveDriverCountsToday, StringComparer.Ordinal)
+                    : new Dictionary<string, int>(StringComparer.Ordinal),
+                NegativeDriverCountsToday = dto.NegativeDriverCountsToday != null
+                    ? new Dictionary<string, int>(dto.NegativeDriverCountsToday, StringComparer.Ordinal)
+                    : new Dictionary<string, int>(StringComparer.Ordinal)
             };
         }
 
@@ -1095,6 +1171,189 @@ namespace Hotelium.Application.Services
                 });
             }
 
+            return list;
+        }
+
+        private static List<StayEventRecordSaveData> MapStayEvents(IReadOnlyList<StayEventRecord> events)
+        {
+            var list = new List<StayEventRecordSaveData>(events.Count);
+            for (int i = 0; i < events.Count; i++)
+            {
+                StayEventRecord ev = events[i];
+                list.Add(new StayEventRecordSaveData
+                {
+                    GameMinute = ev.GameMinute,
+                    Code = ev.Code,
+                    Delta = ev.Delta,
+                    Detail = ev.Detail
+                });
+            }
+            return list;
+        }
+
+        private static List<StayEventRecord> RehydrateStayEvents(List<StayEventRecordSaveData>? dtos)
+        {
+            var list = new List<StayEventRecord>(dtos?.Count ?? 0);
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                StayEventRecordSaveData d = dtos[i];
+                list.Add(new StayEventRecord(d.GameMinute, d.Code, d.Delta, d.Detail));
+            }
+            return list;
+        }
+
+        private static List<HotelIncidentSaveData> MapIncidents(List<HotelIncident>? incidents)
+        {
+            var list = new List<HotelIncidentSaveData>(incidents?.Count ?? 0);
+            if (incidents == null) return list;
+            for (int i = 0; i < incidents.Count; i++)
+            {
+                HotelIncident inc = incidents[i];
+                list.Add(new HotelIncidentSaveData
+                {
+                    Id = inc.Id,
+                    Type = inc.Type,
+                    TargetPlacedRoomId = inc.TargetPlacedRoomId?.Value,
+                    TargetUnitId = inc.TargetUnitId?.Value,
+                    TargetReservationId = inc.TargetReservationId?.Value,
+                    CreatedAtGameMinute = inc.CreatedAtGameMinute,
+                    EscalationDeadlineGameMinute = inc.EscalationDeadlineGameMinute,
+                    Severity = inc.Severity,
+                    SuggestedCompensation = inc.SuggestedCompensation,
+                    Status = inc.Status,
+                    ChosenResponse = inc.ChosenResponse,
+                    ResolvedAtGameMinute = inc.ResolvedAtGameMinute,
+                    Summary = inc.Summary
+                });
+            }
+            return list;
+        }
+
+        private static List<HotelIncident> RehydrateIncidents(List<HotelIncidentSaveData>? dtos)
+        {
+            var list = new List<HotelIncident>(dtos?.Count ?? 0);
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                HotelIncidentSaveData d = dtos[i];
+                list.Add(HotelIncident.Rehydrate(
+                    d.Id,
+                    d.Type,
+                    d.TargetPlacedRoomId.HasValue ? PlacedRoomId.From(d.TargetPlacedRoomId.Value) : (PlacedRoomId?)null,
+                    d.TargetUnitId.HasValue ? UnitId.From(d.TargetUnitId.Value) : (UnitId?)null,
+                    d.TargetReservationId.HasValue ? ReservationId.From(d.TargetReservationId.Value) : (ReservationId?)null,
+                    d.CreatedAtGameMinute,
+                    d.EscalationDeadlineGameMinute,
+                    d.Severity,
+                    d.SuggestedCompensation,
+                    d.Status,
+                    d.ChosenResponse,
+                    d.ResolvedAtGameMinute,
+                    d.Summary));
+            }
+            return list;
+        }
+
+        private static List<NightReportSaveData> MapNightReports(List<NightReportRecord>? reports)
+        {
+            var list = new List<NightReportSaveData>(reports?.Count ?? 0);
+            if (reports == null) return list;
+            for (int i = 0; i < reports.Count; i++)
+            {
+                NightReportRecord r = reports[i];
+                list.Add(new NightReportSaveData
+                {
+                    DayNumber = r.DayNumber,
+                    OccupancyPercent = r.OccupancyPercent,
+                    Adr = r.Adr,
+                    RevPar = r.RevPar,
+                    Goppar = r.Goppar,
+                    Revenue = r.Revenue,
+                    Expenses = r.Expenses,
+                    NetProfit = r.NetProfit,
+                    CheckIns = r.CheckIns,
+                    CheckOuts = r.CheckOuts,
+                    AvgSatisfaction = r.AvgSatisfaction,
+                    CriticVisits = r.CriticVisits,
+                    IncidentsResolved = r.IncidentsResolved,
+                    IncidentsEscalated = r.IncidentsEscalated,
+                    TopPositiveDriver = r.TopPositiveDriver,
+                    TopNegativeDriver = r.TopNegativeDriver,
+                    SuggestedTip = r.SuggestedTip
+                });
+            }
+            return list;
+        }
+
+        private static List<NightReportRecord> RehydrateNightReports(List<NightReportSaveData>? dtos)
+        {
+            var list = new List<NightReportRecord>(dtos?.Count ?? 0);
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                NightReportSaveData d = dtos[i];
+                list.Add(new NightReportRecord(
+                    d.DayNumber,
+                    d.OccupancyPercent,
+                    d.Adr,
+                    d.RevPar,
+                    d.Goppar,
+                    d.Revenue,
+                    d.Expenses,
+                    d.NetProfit,
+                    d.CheckIns,
+                    d.CheckOuts,
+                    d.AvgSatisfaction,
+                    d.CriticVisits,
+                    d.IncidentsResolved,
+                    d.IncidentsEscalated,
+                    d.TopPositiveDriver,
+                    d.TopNegativeDriver,
+                    d.SuggestedTip));
+            }
+            return list;
+        }
+
+        private static List<RoomBlueprintSaveData> MapRoomTemplates(List<RoomBlueprint>? templates)
+        {
+            var list = new List<RoomBlueprintSaveData>(templates?.Count ?? 0);
+            if (templates == null) return list;
+            for (int i = 0; i < templates.Count; i++)
+            {
+                RoomBlueprint t = templates[i];
+                list.Add(new RoomBlueprintSaveData
+                {
+                    Id = t.Id,
+                    Name = t.Name,
+                    Category = t.Category,
+                    RoomTypeId = t.RoomTypeId?.Value,
+                    Width = t.Width,
+                    Height = t.Height,
+                    InstalledFurnitureKeys = new List<string>(t.InstalledFurnitureKeys),
+                    EstimatedCost = t.EstimatedCost
+                });
+            }
+            return list;
+        }
+
+        private static List<RoomBlueprint> RehydrateRoomTemplates(List<RoomBlueprintSaveData>? dtos)
+        {
+            var list = new List<RoomBlueprint>(dtos?.Count ?? 0);
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                RoomBlueprintSaveData d = dtos[i];
+                list.Add(new RoomBlueprint(
+                    d.Id,
+                    d.Name,
+                    d.Category,
+                    d.RoomTypeId.HasValue ? RoomTypeId.From(d.RoomTypeId.Value) : (RoomTypeId?)null,
+                    d.Width,
+                    d.Height,
+                    d.InstalledFurnitureKeys,
+                    d.EstimatedCost));
+            }
             return list;
         }
 

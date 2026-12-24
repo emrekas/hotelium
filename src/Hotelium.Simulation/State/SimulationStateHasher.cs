@@ -120,7 +120,17 @@ namespace Hotelium.Simulation.State
                   .Append((int)g.Segment).Append('|')
                   .Append(g.PartySize).Append('|')
                   .Append(g.DesiredStayNights).Append('|')
-                  .Append(FmtDecimal(g.FairPriceBudget.Amount)).Append('\n');
+                  .Append(FmtDecimal(g.FairPriceBudget.Amount));
+                if (g.Traits.Count > 0)
+                {
+                    sb.Append('|');
+                    for (int t = 0; t < g.Traits.Count; t++)
+                    {
+                        if (t > 0) sb.Append(',');
+                        sb.Append((int)g.Traits[t]);
+                    }
+                }
+                sb.Append('\n');
             }
 
             // Reservations (sorted)
@@ -138,7 +148,21 @@ namespace Hotelium.Simulation.State
                   .Append((int)r.Status).Append('|')
                   .Append(FmtDecimal(r.Folio.TotalPosted.Amount)).Append('|')
                   .Append(FmtDecimal(r.Folio.TotalPaid.Amount)).Append('|')
-                  .Append((int)r.Folio.Status).Append('\n');
+                  .Append((int)r.Folio.Status).Append('|')
+                  .Append((int)r.Channel).Append('|')
+                  .Append(r.IsCritic ? '1' : '0').Append('|')
+                  .Append(r.CriticRevealed ? '1' : '0');
+                if (r.StayEvents.Count > 0)
+                {
+                    sb.Append('|');
+                    for (int se = 0; se < r.StayEvents.Count; se++)
+                    {
+                        if (se > 0) sb.Append(';');
+                        StayEventRecord rec = r.StayEvents[se];
+                        sb.Append(rec.GameMinute).Append(':').Append((int)rec.Code).Append(':').Append(FmtFloat(rec.Delta));
+                    }
+                }
+                sb.Append('\n');
             }
 
             // Stays (sorted)
@@ -175,7 +199,9 @@ namespace Hotelium.Simulation.State
                   .Append(e.BreakMinutesRemaining).Append('|')
                   .Append(FmtDecimal(e.MonthlySalary.Amount)).Append('|')
                   .Append(e.ShiftStartMinuteOfDay).Append('|')
-                  .Append(e.ShiftDurationMinutes).Append('\n');
+                  .Append(e.ShiftDurationMinutes).Append('|')
+                  .Append(FmtFloat(e.ActiveTaskSpeedMultiplier)).Append('|')
+                  .Append(FmtFloat(e.ActiveTaskFatigueMultiplier)).Append('\n');
             }
 
             // Candidate pool (sorted)
@@ -234,7 +260,9 @@ namespace Hotelium.Simulation.State
                   .Append(FmtFloat(sn.OccupancyPercent)).Append('|')
                   .Append(FmtDecimal(sn.Adr.Amount)).Append('|')
                   .Append(FmtDecimal(sn.RevPar.Amount)).Append('|')
-                  .Append(FmtDecimal(sn.EndingCash.Amount)).Append('\n');
+                  .Append(FmtDecimal(sn.EndingCash.Amount)).Append('|')
+                  .Append(FmtDecimal(sn.AncillaryRevenue.Amount)).Append('|')
+                  .Append(FmtDecimal(sn.Goppar.Amount)).Append('\n');
             }
 
             // Loans (sorted)
@@ -260,7 +288,70 @@ namespace Hotelium.Simulation.State
                 sb.Append("RV|").Append(rv.Id).Append('|')
                   .Append(rv.ReservationId).Append('|')
                   .Append(FmtFloat(rv.OverallScore)).Append('|')
-                  .Append(rv.BodyTemplateKey).Append('\n');
+                  .Append(rv.BodyTemplateKey).Append('|')
+                  .Append(rv.IsCriticReview ? '1' : '0').Append('|')
+                  .Append(rv.PositiveDrivers.Count).Append(':').Append(rv.NegativeDrivers.Count).Append('\n');
+            }
+
+            // Wave G+H global policy, channel mix, prestige, daily accumulators
+            sb.Append("POL|").Append(FmtFloat(world.StaffPolicy.BreakFatigueThreshold)).Append('|')
+              .Append((int)world.StaffPolicy.PressureLevel).Append('|')
+              .Append(world.StaffPolicy.AutoBreakEnabled ? '1' : '0').Append('|')
+              .Append(FmtFloat(world.OtaSharePercent)).Append('|')
+              .Append(world.PrestigePoints).Append('|')
+              .Append(world.NextCriticSpawnDay).Append('|')
+              .Append(world.NextIncidentSpawnMinute).Append('|')
+              .Append(world.CheckInsToday).Append('|')
+              .Append(world.CheckOutsToday).Append('|')
+              .Append(world.CriticVisitsToday).Append('|')
+              .Append(world.IncidentsResolvedToday).Append('|')
+              .Append(world.IncidentsEscalatedToday).Append('|')
+              .Append(FmtFloat(world.SatisfactionSumToday)).Append('|')
+              .Append(world.SatisfactionCountToday).Append('\n');
+
+            AppendSortedCounts(sb, "PDC", world.PositiveDriverCountsToday);
+            AppendSortedCounts(sb, "NDC", world.NegativeDriverCountsToday);
+
+            // Incidents (sorted by Id)
+            var incidents = new List<HotelIncident>(world.Incidents);
+            incidents.Sort((a, b) => a.Id.CompareTo(b.Id));
+            for (int i = 0; i < incidents.Count; i++)
+            {
+                HotelIncident inc = incidents[i];
+                sb.Append("INC|").Append(inc.Id).Append('|')
+                  .Append((int)inc.Type).Append('|')
+                  .Append((int)inc.Status).Append('|')
+                  .Append(inc.EscalationDeadlineGameMinute).Append('|')
+                  .Append(inc.Severity).Append('|')
+                  .Append(FmtDecimal(inc.SuggestedCompensation)).Append('|')
+                  .Append(inc.ChosenResponse.HasValue ? ((int)inc.ChosenResponse.Value).ToString(CultureInfo.InvariantCulture) : "N").Append('\n');
+            }
+
+            // NightReports (chronological)
+            for (int i = 0; i < world.NightReports.Count; i++)
+            {
+                NightReportRecord nr = world.NightReports[i];
+                sb.Append("NR|").Append(nr.DayNumber).Append('|')
+                  .Append(FmtFloat(nr.OccupancyPercent)).Append('|')
+                  .Append(FmtDecimal(nr.Goppar)).Append('|')
+                  .Append(nr.CheckIns).Append('|')
+                  .Append(nr.CheckOuts).Append('|')
+                  .Append(nr.CriticVisits).Append('|')
+                  .Append(nr.IncidentsResolved).Append('|')
+                  .Append(nr.IncidentsEscalated).Append('\n');
+            }
+
+            // RoomTemplates (sorted by Id)
+            var templates = new List<RoomBlueprint>(world.RoomTemplates);
+            templates.Sort((a, b) => a.Id.CompareTo(b.Id));
+            for (int i = 0; i < templates.Count; i++)
+            {
+                RoomBlueprint bp = templates[i];
+                sb.Append("BP|").Append(bp.Id).Append('|')
+                  .Append(bp.Name).Append('|')
+                  .Append((int)bp.Category).Append('|')
+                  .Append(bp.Width).Append('x').Append(bp.Height).Append('|')
+                  .Append(bp.InstalledFurnitureKeys.Count).Append('\n');
             }
 
             // GuestAgents (sorted by ReservationId)
@@ -325,5 +416,19 @@ namespace Hotelium.Simulation.State
 
         private static string FmtDecimal(decimal value)
             => value.ToString("0.00####", CultureInfo.InvariantCulture);
+
+        private static void AppendSortedCounts(StringBuilder sb, string tag, Dictionary<string, int> counts)
+        {
+            if (counts.Count == 0) return;
+            var keys = new List<string>(counts.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            sb.Append(tag).Append('|');
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                sb.Append(keys[i]).Append('=').Append(counts[keys[i]]);
+            }
+            sb.Append('\n');
+        }
     }
 }

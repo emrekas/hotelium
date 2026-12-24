@@ -20,6 +20,8 @@ namespace Hotelium.Domain.Economy
         public Money RevPar { get; }
         public Money EndingCash { get; }
         public float CashRunwayDays { get; }
+        public Money AncillaryRevenue { get; }
+        public Money Goppar { get; }
 
         public DailyFinancialSnapshot(
             GameDate day,
@@ -37,7 +39,9 @@ namespace Hotelium.Domain.Economy
             Money adr,
             Money revPar,
             Money endingCash,
-            float cashRunwayDays)
+            float cashRunwayDays,
+            Money? ancillaryRevenue = null,
+            Money? goppar = null)
         {
             Day = day;
             HouseCount = houseCount;
@@ -55,10 +59,14 @@ namespace Hotelium.Domain.Economy
             RevPar = revPar;
             EndingCash = endingCash;
             CashRunwayDays = cashRunwayDays;
+            AncillaryRevenue = ancillaryRevenue ?? Money.Zero(roomRevenue.CurrencyCode);
+            Goppar = goppar ?? (availableRooms > 0
+                ? (operatingProfit + AncillaryRevenue) / availableRooms
+                : Money.Zero(roomRevenue.CurrencyCode));
         }
 
         /// <summary>
-        /// Computes Night Audit hospitality KPIs cleanly (FR-051).
+        /// Computes Night Audit hospitality KPIs cleanly (FR-051) including GOPPAR.
         /// </summary>
         public static DailyFinancialSnapshot ComputeAndCreate(
             GameDate day,
@@ -71,9 +79,11 @@ namespace Hotelium.Domain.Economy
             Money debtService,
             Money netCashFlow,
             Money endingCash,
-            float cashRunwayDays)
+            float cashRunwayDays,
+            Money? ancillaryRevenue = null)
         {
             string currency = roomRevenue.CurrencyCode;
+            Money ancillary = ancillaryRevenue ?? Money.Zero(currency);
             int availableRooms = houseCount - outOfOrderCount;
             if (availableRooms < 0) availableRooms = 0;
 
@@ -84,6 +94,9 @@ namespace Hotelium.Domain.Economy
             Money adr = soldRooms > 0 ? roomRevenue / soldRooms : Money.Zero(currency);
             Money revPar = availableRooms > 0 ? roomRevenue / availableRooms : Money.Zero(currency);
             Money operatingProfit = roomRevenue - operatingExpenses;
+            Money goppar = availableRooms > 0
+                ? (operatingProfit + ancillary) / availableRooms
+                : Money.Zero(currency);
 
             return new DailyFinancialSnapshot(
                 day,
@@ -101,7 +114,9 @@ namespace Hotelium.Domain.Economy
                 adr,
                 revPar,
                 endingCash,
-                cashRunwayDays);
+                cashRunwayDays,
+                ancillary,
+                goppar);
         }
     }
 }

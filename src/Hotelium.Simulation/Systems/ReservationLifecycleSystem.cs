@@ -207,6 +207,40 @@ namespace Hotelium.Simulation.Systems
                 experiencedUnreadyDelay,
                 unit.Condition);
             world.AddStay(stay);
+            world.CheckInsToday++;
+
+            // Record grounded stay events at check-in for decoupled review generation.
+            if (waitMinutes <= 5)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.FastCheckIn, 6f, $"{waitMinutes}m wait");
+            }
+            else if (waitMinutes >= 15)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.SlowCheckIn, -10f, $"{waitMinutes}m wait");
+            }
+
+            if (unit.Condition == UnitCondition.Clean && !experiencedUnreadyDelay)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.SpotlessRoom, 8f, $"Room {unit.UnitNumber}");
+            }
+            else if (unit.Condition == UnitCondition.Dirty || experiencedUnreadyDelay)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.DirtyRoom, -14f, $"Room {unit.UnitNumber}");
+            }
+
+            if (unit.Maintenance != MaintenanceState.None)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.RoomBroken, -15f, unit.Maintenance.ToString());
+            }
+
+            Domain.Building.PlacedRoom? placedRoom = unit.PlacedRoomId.HasValue
+                ? world.FloorGrid.GetRoomById(unit.PlacedRoomId.Value)
+                : null;
+            RoomFurnitureBonuses fb = FurnitureBonusHelper.SumRoomBonuses(placedRoom, context.Config);
+            if (fb.ComfortBonus > 0f || fb.PrestigeBonus > 0f)
+            {
+                res.RecordStayEvent(context.CurrentGameMinute, StayEventCode.UpgradedFurniture, 8f, $"Room {unit.UnitNumber}");
+            }
 
             // Post first night's room payment immediately at check-in so player hears/sees cash flow live.
             // NightAudit checks folio description to avoid double-charging this business day.
@@ -241,6 +275,20 @@ namespace Hotelium.Simulation.Systems
                         $"Check-in payment ({unit.UnitNumber}, {context.CurrentDay})",
                         res.Id.Value,
                         context.CurrentDay);
+
+                    // Debit OTA (18%) vs Direct (6%) distribution fee separately so gross RoomRevenue remains exact.
+                    decimal commRate = MarketAndDemandSystem.GetChannelCommissionRate(res.Channel);
+                    decimal commAmount = decimal.Round(res.LockedNightlyRate.Amount * commRate, 2, MidpointRounding.AwayFromZero);
+                    if (commAmount > 0m)
+                    {
+                        EconomyAndAuditSystem.PostTransaction(
+                            context,
+                            TransactionCategory.ChannelCommission,
+                            Money.Of(-commAmount, world.Hotel.CurrencyCode),
+                            $"{res.Channel} commission ({commRate * 100m:0}%, {unit.UnitNumber})",
+                            res.Id.Value,
+                            context.CurrentDay);
+                    }
                 }
             }
 

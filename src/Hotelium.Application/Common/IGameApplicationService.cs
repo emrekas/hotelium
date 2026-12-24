@@ -66,17 +66,41 @@ namespace Hotelium.Application.Common
         CommandResult SetEmployeeShift(EmployeeId employeeId, int shiftStartMinuteOfDay, int shiftDurationMinutes = 480);
         CommandResult RefreshCandidates(bool chargeFee = true);
         CommandResult TriggerEmergencyRepair(UnitId unitId);
+        Hotelium.Domain.Operations.StaffPolicySettings GetStaffPolicy();
+        CommandResult SetStaffPolicy(Hotelium.Domain.Operations.StaffPolicySettings policy);
+
+        // Incidents
+        IReadOnlyList<HotelIncidentDto> GetActiveIncidents();
+        CommandResult ResolveIncident(Guid incidentId, IncidentResponse response);
 
         // Room Furniture / Equipment
         IReadOnlyList<FurnitureItemDto> GetFurnitureCatalog(RoomCategory? category = null);
         CommandResult PlaceFurniture(PlacedRoomId roomId, string itemKey);
         CommandResult<decimal> RemoveFurniture(PlacedRoomId roomId, string itemKey);
 
-        // Market & Finance
+        // Build Undo / Redo & Room Blueprint Templates
+        bool CanUndo { get; }
+        bool CanRedo { get; }
+        string UndoDescription { get; }
+        string RedoDescription { get; }
+        CommandResult UndoBuildAction();
+        CommandResult RedoBuildAction();
+        CommandResult<RoomBlueprintDto> SaveRoomTemplate(PlacedRoomId roomId, string name);
+        IReadOnlyList<RoomBlueprintDto> GetRoomTemplates();
+        CommandResult DeleteRoomTemplate(Guid templateId);
+        CommandResult<PlacedRoomId> PlaceRoomTemplate(Guid templateId, int x, int y, bool rotated = false, string? doorSideHint = null);
+
+        // Market, Channels & Finance
         CommandResult<decimal> SetRoomTypeRate(RoomTypeId roomTypeId, decimal nightlyAmount);
         CommandResult SetMarketingTier(MarketingTier tier);
+        ChannelMixDto GetChannelMix();
+        CommandResult SetOtaShare(float otaSharePercent);
         CommandResult<LoanId> TakeLoan(LoanTier tier);
         CommandResult RepayLoan(LoanId loanId, decimal amount);
+
+        // Night Reports
+        IReadOnlyList<NightReportDto> GetNightReports(int limit = 14);
+        NightReportDto? GetLatestNightReport();
 
         // Simulation loop
         CommandResult SetSpeed(SimulationSpeed speed);

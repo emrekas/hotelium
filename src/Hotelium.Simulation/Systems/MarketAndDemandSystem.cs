@@ -69,7 +69,18 @@ namespace Hotelium.Simulation.Systems
             float mktMult = cfg.GetMarketingTierConfig(context.World.Marketing.ActiveTier).DemandMultiplier;
             float seasonMult = ComputeEventDemandMultiplier(context.World.MarketEvents, today);
 
-            double effectiveDemand = baseDemand * dowMult * repMult * mktMult * seasonMult;
+            // Wave H: Channel mix demand boost (1.0x at 50% OTA; 0.80x at 0% OTA; 1.20x at 100% OTA)
+            float otaDemandMult = GetOtaDemandMultiplier(context.World.OtaSharePercent);
+
+            // Wave H: Offline baked calendar seasonality, public holidays/fairs, and weather demand modifiers
+            float calendarSeasonMult = cfg.Calendar.GetSeasonMultiplier(today.DayIndex);
+            CalendarEventDefinition? activeCalEvent = cfg.Calendar.GetActiveEvent(today.DayIndex);
+            float calEventMult = activeCalEvent != null ? activeCalEvent.DemandMultiplier : 1.0f;
+            WeatherCondition weather = cfg.Calendar.GetWeatherForDay(today.DayIndex);
+            float weatherMult = cfg.Calendar.GetWeatherDemandMultiplier(weather);
+
+            double effectiveDemand = baseDemand * dowMult * repMult * mktMult * seasonMult
+                                     * otaDemandMult * calendarSeasonMult * calEventMult * weatherMult;
             int inquiryCount = context.Random.Demand.NextPoisson(effectiveDemand);
             if (inquiryCount <= 0)
             {
@@ -164,10 +175,21 @@ namespace Hotelium.Simulation.Systems
                 selectedType = world.GetRoomType(assignedUnit.RoomTypeId) ?? selectedType;
             }
 
-            // Create fictional guest (no PII — NFR-005).
+            // Create fictional guest with deterministic trait tags (no PII — NFR-005).
             string displayName = GenerateGuestName(context);
             var prefList = new List<string>(1);
             prefList.Add(PreferenceTags[context.Random.Guest.NextInt(0, PreferenceTags.Length)]);
+
+            var traits = new List<GuestTrait>(2);
+            int traitCount = context.Random.Guest.NextInt(1, 3);
+            for (int t = 0; t < traitCount; t++)
+            {
+                GuestTrait candidate = (GuestTrait)context.Random.Guest.NextInt(0, 6);
+                if (!traits.Contains(candidate))
+                {
+                    traits.Add(candidate);
+                }
+            }
 
             var guest = new Guest(
                 context.NextGuestId(),
@@ -178,8 +200,23 @@ namespace Hotelium.Simulation.Systems
                 Money.Of(fairPriceAmount, world.Hotel.CurrencyCode),
                 segCfg.PriceSensitivity,
                 segCfg.ServiceExpectation,
-                prefList);
+                prefList,
+                traits);
             world.AddGuest(guest);
+
+            // Channel mix assignment (Direct 6% fee vs OTA 18% fee).
+            BookingChannel channel = (context.Random.Demand.NextDouble() * 100.0 < world.OtaSharePercent)
+                ? BookingChannel.Ota
+                : BookingChannel.Direct;
+
+            // Undercover critic spawning every 7–10 days once rep >= 35 or bookable rooms >= 3 (hidden until checkout!).
+            bool isCritic = false;
+            if (context.CurrentDay.DayIndex >= world.NextCriticSpawnDay &&
+                (world.Reputation.Score >= 35f || world.CountBookableUnits() >= 3))
+            {
+                isCritic = true;
+                world.NextCriticSpawnDay = context.CurrentDay.DayIndex + context.Random.Event.NextInt(7, 11);
+            }
 
             // Create reservation locking current player rate (INV-08, FR-040).
             var reservation = new Reservation(
@@ -191,7 +228,10 @@ namespace Hotelium.Simulation.Systems
                 checkOutDate,
                 partySize,
                 selectedType.PlayerNightlyRate,
-                context.CurrentGameMinute);
+                context.CurrentGameMinute,
+                folio: null,
+                channel: channel,
+                isCritic: isCritic);
             world.AddReservation(reservation);
             context.Emit(new ReservationCreatedEvent(context.CurrentGameMinute, reservation.Id, assignedUnit.Id, segment));
 
@@ -385,6 +425,15 @@ namespace Hotelium.Simulation.Systems
 
             return mult;
         }
+
+        public static float GetOtaDemandMultiplier(float otaSharePercent)
+        {
+            float clamped = otaSharePercent < 0f ? 0f : (otaSharePercent > 100f ? 100f : otaSharePercent);
+            return 0.80f + ((clamped / 100f) * 0.40f);
+        }
+
+        public static decimal GetChannelCommissionRate(BookingChannel channel)
+            => channel == BookingChannel.Ota ? 0.18m : 0.06m;
 
         private static string GenerateGuestName(SimulationContext context)
         {

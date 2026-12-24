@@ -123,7 +123,75 @@ namespace Hotelium.Domain.Common
         MinorRepair = 3,
         OutOfOrderRepair = 4,
         Rest = 5,
-        Inspection = 6
+        Inspection = 6,
+        IncidentResponse = 7
+    }
+
+    public enum StaffPressureLevel
+    {
+        Low = 0,
+        Normal = 1,
+        High = 2
+    }
+
+    public enum GuestTrait
+    {
+        NeatFreak = 0,
+        ValueHunter = 1,
+        BigTipper = 2,
+        LightSleeper = 3,
+        EarlyRiser = 4,
+        Patient = 5
+    }
+
+    public enum StayEventCode
+    {
+        FastCheckIn = 0,
+        SlowCheckIn = 1,
+        SpotlessRoom = 2,
+        DirtyRoom = 3,
+        UpgradedFurniture = 4,
+        RoomBroken = 5,
+        IncidentResolvedWell = 6,
+        IncidentIgnored = 7,
+        GreatPrice = 8,
+        Overpriced = 9
+    }
+
+    public enum IncidentType
+    {
+        PlumbingLeak = 0,
+        PowerFlicker = 1,
+        NoiseComplaint = 2,
+        Lockout = 3
+    }
+
+    public enum IncidentStatus
+    {
+        Active = 0,
+        Resolved = 1,
+        Escalated = 2
+    }
+
+    public enum IncidentResponse
+    {
+        Compensate80Pct = 0,
+        QuickRepair = 1,
+        ApologizeOnly = 2
+    }
+
+    public enum BookingChannel
+    {
+        Direct = 0,
+        Ota = 1
+    }
+
+    public enum WeatherCondition
+    {
+        Sunny = 0,
+        Cloudy = 1,
+        Rainy = 2,
+        Stormy = 3
     }
 
     public enum OperationalTaskStatus
@@ -151,7 +219,10 @@ namespace Hotelium.Domain.Common
         LoanRepayment = 11,
         ConstructionCapEx = 12,
         ExpansionCapEx = 13,
-        DemolishRefund = 14
+        DemolishRefund = 14,
+        ServiceRecovery = 15,
+        ChannelCommission = 16,
+        AncillaryRevenue = 17
     }
 
     public enum GuestVisualState

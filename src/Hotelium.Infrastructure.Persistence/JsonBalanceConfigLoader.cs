@@ -62,6 +62,32 @@ namespace Hotelium.Infrastructure.Persistence
                         $"Balance config validation failed ({validation.ErrorCode}): {validation.ErrorMessage}");
                 }
 
+                // Load sibling calendar.json offline snapshot if present; otherwise keep embedded defaults.
+                string? dir = Path.GetDirectoryName(sourcePath);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    string calendarPath = Path.Combine(dir, "calendar.json");
+                    if (File.Exists(calendarPath))
+                    {
+                        try
+                        {
+                            string calJson = File.ReadAllText(calendarPath, HoteliumJsonSettings.Utf8NoBom);
+                            JObject calRoot = HoteliumJsonSettings.ParseJObject(calJson);
+                            CalendarConfig calendar = CalendarConfig.CreateDefault();
+                            using (JsonReader calReader = calRoot.CreateReader())
+                            {
+                                serializer.Populate(calReader, calendar);
+                            }
+
+                            config.Calendar = calendar;
+                        }
+                        catch (Exception ex) when (ex is JsonException || ex is IOException || ex is UnauthorizedAccessException)
+                        {
+                            config.Calendar = CalendarConfig.CreateDefault();
+                        }
+                    }
+                }
+
                 return ConfigLoadResult.Ok(config, sourcePath);
             }
             catch (JsonException ex)

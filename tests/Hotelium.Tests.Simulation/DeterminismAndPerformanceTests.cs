@@ -176,14 +176,15 @@ namespace Hotelium.Tests.Simulation
 
             var guestsClone = src.Guests.Select(g =>
                 new Guest(g.Id, g.DisplayName, g.Segment, g.PartySize, g.DesiredStayNights,
-                    g.FairPriceBudget, g.PriceSensitivity, g.ServiceExpectation, g.Preferences)).ToList();
+                    g.FairPriceBudget, g.PriceSensitivity, g.ServiceExpectation, g.Preferences, g.Traits)).ToList();
 
             var resClone = src.Reservations.Select(r =>
                 Reservation.Rehydrate(r.Id, r.GuestId, r.RoomTypeId, r.AssignedUnitId,
                     r.CheckInDate, r.CheckOutDate, r.PartySize, r.LockedNightlyRate, r.Status, r.BookedAtGameMinute,
                     LocalFolio.Rehydrate(r.Folio.CurrencyCode,
                         r.Folio.Items.Select(fi => new FolioLineItem(fi.ItemId, fi.Type, fi.PostedAtGameMinute, fi.Description, fi.SignedAmount)),
-                        r.Folio.TotalPaid, r.Folio.Status))).ToList();
+                        r.Folio.TotalPaid, r.Folio.Status),
+                    r.Channel, r.IsCritic, r.CriticRevealed, r.StayEvents)).ToList();
 
             var staysClone = src.Stays.Select(s =>
                 Stay.Rehydrate(s.Id, s.ReservationId, s.UnitId, s.ActualCheckInMinute, s.ActualCheckOutMinute,
@@ -194,7 +195,7 @@ namespace Hotelium.Tests.Simulation
                 Employee.Rehydrate(e.Id, e.DisplayName, e.Role, e.Skill, e.Morale, e.Fatigue, e.MonthlySalary,
                     e.ConsecutiveLowMoraleDays, e.LowMoraleWarningIssued, e.ShiftStartMinuteOfDay,
                     e.ShiftDurationMinutes, e.State, e.CurrentTile, e.MoveProgress, e.CurrentTaskId,
-                    e.BreakMinutesRemaining)).ToList();
+                    e.BreakMinutesRemaining, e.ActiveTaskSpeedMultiplier, e.ActiveTaskFatigueMultiplier)).ToList();
 
             var candClone = src.CandidatePool.Select(c =>
                 new EmployeeCandidate(c.CandidateId, c.DisplayName, c.Role, c.Skill, c.MonthlySalary)).ToList();
@@ -216,16 +217,33 @@ namespace Hotelium.Tests.Simulation
             var repClone = ReputationState.Rehydrate(
                 src.Reputation.Score,
                 src.Reputation.Reviews.Select(rv => new GuestReview(rv.Id, rv.ReservationId, rv.Day, rv.Segment,
-                    rv.OverallScore, rv.Breakdown, rv.Headline, rv.BodyTemplateKey, rv.BodyRendered)));
+                    rv.OverallScore, rv.Breakdown, rv.Headline, rv.BodyTemplateKey, rv.BodyRendered,
+                    rv.PositiveDrivers, rv.NegativeDrivers, rv.IsCriticReview)));
 
             string guestAgentJson = JsonSerializer.Serialize(src.GuestAgents);
             var guestAgentsClone = JsonSerializer.Deserialize<List<GuestAgentSnapshot>>(guestAgentJson)!;
+
+            var incidentsClone = src.Incidents.Select(inc => HotelIncident.Rehydrate(
+                inc.Id, inc.Type, inc.TargetPlacedRoomId, inc.TargetUnitId, inc.TargetReservationId,
+                inc.CreatedAtGameMinute, inc.EscalationDeadlineGameMinute, inc.Severity,
+                inc.SuggestedCompensation, inc.Status, inc.ChosenResponse, inc.ResolvedAtGameMinute, inc.Summary)).ToList();
+
+            var nightReportsClone = src.NightReports.Select(nr => new NightReportRecord(
+                nr.DayNumber, nr.OccupancyPercent, nr.Adr, nr.RevPar, nr.Goppar,
+                nr.Revenue, nr.Expenses, nr.NetProfit, nr.CheckIns, nr.CheckOuts,
+                nr.AvgSatisfaction, nr.CriticVisits, nr.IncidentsResolved, nr.IncidentsEscalated,
+                nr.TopPositiveDriver, nr.TopNegativeDriver, nr.SuggestedTip)).ToList();
+
+            var templatesClone = src.RoomTemplates.Select(bp => new RoomBlueprint(
+                bp.Id, bp.Name, bp.Category, bp.RoomTypeId, bp.Width, bp.Height,
+                bp.InstalledFurnitureKeys, bp.EstimatedCost)).ToList();
 
             return new SimulationWorldSnapshot(
                 hotelClone, gridClone, rtClone, unitsClone, guestsClone, resClone, staysClone,
                 empClone, candClone, tasksClone, ledgerClone, loansClone,
                 new MarketingState(src.Marketing.ActiveTier), repClone,
-                new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone);
+                new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone,
+                incidentsClone, nightReportsClone, templatesClone);
         }
     }
 }

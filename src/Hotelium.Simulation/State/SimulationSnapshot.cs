@@ -72,6 +72,20 @@ namespace Hotelium.Simulation.State
         public long NextEventSequenceId { get; set; } = 1;
         public Dictionary<string, RngStreamSnapshot> RngStreams { get; set; } = new Dictionary<string, RngStreamSnapshot>(StringComparer.Ordinal);
         public List<ScheduledEventSnapshot> ScheduledEvents { get; set; } = new List<ScheduledEventSnapshot>();
+        public StaffPolicySettings StaffPolicy { get; set; } = new StaffPolicySettings();
+        public float OtaSharePercent { get; set; } = 50f;
+        public int PrestigePoints { get; set; }
+        public long NextCriticSpawnDay { get; set; } = 7;
+        public long NextIncidentSpawnMinute { get; set; } = 2160;
+        public int CheckInsToday { get; set; }
+        public int CheckOutsToday { get; set; }
+        public int CriticVisitsToday { get; set; }
+        public int IncidentsResolvedToday { get; set; }
+        public int IncidentsEscalatedToday { get; set; }
+        public float SatisfactionSumToday { get; set; }
+        public int SatisfactionCountToday { get; set; }
+        public Dictionary<string, int> PositiveDriverCountsToday { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, int> NegativeDriverCountsToday { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -96,6 +110,9 @@ namespace Hotelium.Simulation.State
         public List<MarketEvent> MarketEvents { get; set; }
         public SimulationSaveSnapshot Simulation { get; set; }
         public List<GuestAgentSnapshot> GuestAgents { get; set; }
+        public List<HotelIncident> Incidents { get; set; }
+        public List<NightReportRecord> NightReports { get; set; }
+        public List<RoomBlueprint> RoomTemplates { get; set; }
 
         public SimulationWorldSnapshot(
             Hotel hotel,
@@ -114,7 +131,10 @@ namespace Hotelium.Simulation.State
             ReputationState reputation,
             List<MarketEvent> marketEvents,
             SimulationSaveSnapshot simulation,
-            List<GuestAgentSnapshot>? guestAgents = null)
+            List<GuestAgentSnapshot>? guestAgents = null,
+            List<HotelIncident>? incidents = null,
+            List<NightReportRecord>? nightReports = null,
+            List<RoomBlueprint>? roomTemplates = null)
         {
             Hotel = hotel;
             FloorGrid = floorGrid;
@@ -133,6 +153,9 @@ namespace Hotelium.Simulation.State
             MarketEvents = marketEvents;
             Simulation = simulation;
             GuestAgents = guestAgents ?? new List<GuestAgentSnapshot>();
+            Incidents = incidents ?? new List<HotelIncident>();
+            NightReports = nightReports ?? new List<NightReportRecord>();
+            RoomTemplates = roomTemplates ?? new List<RoomBlueprint>();
         }
     }
 

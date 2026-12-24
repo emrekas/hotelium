@@ -33,6 +33,8 @@ namespace Hotelium.Domain.Operations
         public float MoveProgress { get; private set; }
         public TaskId? CurrentTaskId { get; private set; }
         public int BreakMinutesRemaining { get; private set; }
+        public float ActiveTaskSpeedMultiplier { get; private set; } = 1.0f;
+        public float ActiveTaskFatigueMultiplier { get; private set; } = 1.0f;
 
         /// <summary>GDD §4 formula: Skill 50 = 1.0x, Skill 100 = 1.4x.</summary>
         public float SkillSpeedMultiplier => 0.6f + (0.008f * Skill);
@@ -81,7 +83,9 @@ namespace Hotelium.Domain.Operations
             GridCoord currentTile,
             float moveProgress,
             TaskId? currentTaskId,
-            int breakMinutesRemaining = 0)
+            int breakMinutesRemaining = 0,
+            float activeTaskSpeedMultiplier = 1.0f,
+            float activeTaskFatigueMultiplier = 1.0f)
         {
             return new Employee(id, displayName, role, skill, monthlySalary, shiftStartMinuteOfDay, shiftDurationMinutes, currentTile)
             {
@@ -92,7 +96,9 @@ namespace Hotelium.Domain.Operations
                 State = state,
                 MoveProgress = Clamp01(moveProgress),
                 CurrentTaskId = currentTaskId,
-                BreakMinutesRemaining = Math.Max(0, breakMinutesRemaining)
+                BreakMinutesRemaining = Math.Max(0, breakMinutesRemaining),
+                ActiveTaskSpeedMultiplier = activeTaskSpeedMultiplier > 0f ? activeTaskSpeedMultiplier : 1.0f,
+                ActiveTaskFatigueMultiplier = activeTaskFatigueMultiplier > 0f ? activeTaskFatigueMultiplier : 1.0f
             };
         }
 
@@ -162,15 +168,19 @@ namespace Hotelium.Domain.Operations
             MoveProgress = Clamp01(moveProgress);
         }
 
-        public void AssignTask(TaskId taskId)
+        public void AssignTask(TaskId taskId, float policySpeedMultiplier = 1.0f, float policyFatigueMultiplier = 1.0f)
         {
             if (taskId.IsEmpty) throw new ArgumentException("TaskId cannot be empty.", nameof(taskId));
             CurrentTaskId = taskId;
+            ActiveTaskSpeedMultiplier = policySpeedMultiplier > 0f ? policySpeedMultiplier : 1.0f;
+            ActiveTaskFatigueMultiplier = policyFatigueMultiplier > 0f ? policyFatigueMultiplier : 1.0f;
         }
 
         public void ClearTask()
         {
             CurrentTaskId = null;
+            ActiveTaskSpeedMultiplier = 1.0f;
+            ActiveTaskFatigueMultiplier = 1.0f;
         }
 
         public LowMoraleEvaluationOutcome EvaluateDailyLowMorale(

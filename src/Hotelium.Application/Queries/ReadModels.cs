@@ -44,6 +44,13 @@ namespace Hotelium.Application.Queries
         public bool HasReception { get; set; }
         public int TurnedAwayToday { get; set; }
         public int TotalTurnedAway { get; set; }
+        public WeatherCondition TodayWeather { get; set; }
+        public bool IsWeekend { get; set; }
+        public string ActiveCalendarEvent { get; set; } = string.Empty;
+        public decimal Goppar { get; set; }
+        public float DirectSharePct { get; set; } = 50f;
+        public int PrestigePoints { get; set; }
+        public int ActiveIncidentCount { get; set; }
     }
 
     public sealed class DoorDto
@@ -218,6 +225,11 @@ namespace Hotelium.Application.Queries
         public IReadOnlyList<EmployeeViewDto> Employees { get; set; } = Array.Empty<EmployeeViewDto>();
         public IReadOnlyList<EmployeeCandidateDto> Candidates { get; set; } = Array.Empty<EmployeeCandidateDto>();
         public IReadOnlyList<OperationalTaskViewDto> OpenTasks { get; set; } = Array.Empty<OperationalTaskViewDto>();
+        public Hotelium.Domain.Operations.StaffPolicySettings StaffPolicy { get; set; } = new Hotelium.Domain.Operations.StaffPolicySettings();
+        public int ActiveHousekeepers { get; set; }
+        public int RecommendedHousekeepers { get; set; }
+        public float RoomsPerHousekeeper { get; set; }
+        public bool IsHousekeepingUnderstaffed { get; set; }
     }
 
     public sealed class TransactionViewDto
@@ -251,6 +263,8 @@ namespace Hotelium.Application.Queries
         public decimal RevPar { get; set; }
         public decimal EndingCash { get; set; }
         public float CashRunwayDays { get; set; }
+        public decimal AncillaryRevenue { get; set; }
+        public decimal Goppar { get; set; }
     }
 
     public sealed class FinanceDashboardReadModel
@@ -272,6 +286,12 @@ namespace Hotelium.Application.Queries
         public float LatestCashRunwayDays { get; set; }
         public IReadOnlyList<DailyFinancialSnapshotDto> DailySnapshots { get; set; } = Array.Empty<DailyFinancialSnapshotDto>();
         public IReadOnlyList<TransactionViewDto> RecentTransactions { get; set; } = Array.Empty<TransactionViewDto>();
+        public decimal Goppar { get; set; }
+        public decimal AverageGoppar { get; set; }
+        public float DirectSharePct { get; set; } = 50f;
+        public decimal TotalChannelCommissions { get; set; }
+        public decimal TotalAncillaryRevenue { get; set; }
+        public decimal TotalServiceRecovery { get; set; }
     }
 
     public sealed class LoanViewDto
@@ -346,6 +366,13 @@ namespace Hotelium.Application.Queries
         public IReadOnlyList<RoomTypeViewDto> RoomTypePricing { get; set; } = Array.Empty<RoomTypeViewDto>();
         public IReadOnlyList<MarketingTierOfferDto> MarketingOffers { get; set; } = Array.Empty<MarketingTierOfferDto>();
         public IReadOnlyList<SegmentShareDto> SegmentShares { get; set; } = Array.Empty<SegmentShareDto>();
+        public float OtaSharePercent { get; set; } = 50f;
+        public float DirectSharePct { get; set; } = 50f;
+        public WeatherCondition TodayWeather { get; set; }
+        public bool IsWeekend { get; set; }
+        public string ActiveCalendarEvent { get; set; } = string.Empty;
+        public IReadOnlyList<CalendarEventViewDto> UpcomingEvents { get; set; } = Array.Empty<CalendarEventViewDto>();
+        public decimal Goppar { get; set; }
     }
 
     public sealed class GuestReviewDto
@@ -362,6 +389,9 @@ namespace Hotelium.Application.Queries
         public float Facilities { get; set; }
         public string Headline { get; set; } = string.Empty;
         public string BodyRendered { get; set; } = string.Empty;
+        public IReadOnlyList<string> PositiveDrivers { get; set; } = Array.Empty<string>();
+        public IReadOnlyList<string> NegativeDrivers { get; set; } = Array.Empty<string>();
+        public bool IsCriticReview { get; set; }
     }
 
     public sealed class ReviewsReadModel
@@ -389,6 +419,10 @@ namespace Hotelium.Application.Queries
         public decimal TotalExpectedRevenue { get; set; }
         public string CurrencyCode { get; set; } = "EUR";
         public ReservationStatus Status { get; set; }
+        public BookingChannel Channel { get; set; }
+        public bool IsRevealedCritic { get; set; }
+        public IReadOnlyList<GuestTrait> Traits { get; set; } = Array.Empty<GuestTrait>();
+        public int StayEventCount { get; set; }
     }
 
     public sealed class ReservationsReadModel
@@ -587,5 +621,78 @@ namespace Hotelium.Application.Queries
         public IReadOnlyList<ObjectiveStatusDto> Objectives { get; set; } = Array.Empty<ObjectiveStatusDto>();
         public IReadOnlyList<EventLogEntryDto> EventLog { get; set; } = Array.Empty<EventLogEntryDto>();
         public GameOverSummaryDto? GameOver { get; set; }
+        public IReadOnlyList<HotelIncidentDto> ActiveIncidents { get; set; } = Array.Empty<HotelIncidentDto>();
+        public NightReportDto? LatestNightReport { get; set; }
+    }
+
+    public sealed class HotelIncidentDto
+    {
+        public Guid Id { get; set; }
+        public IncidentType Type { get; set; }
+        public PlacedRoomId? TargetPlacedRoomId { get; set; }
+        public UnitId? TargetUnitId { get; set; }
+        public string UnitNumber { get; set; } = string.Empty;
+        public ReservationId? TargetReservationId { get; set; }
+        public string GuestName { get; set; } = string.Empty;
+        public long CreatedAtGameMinute { get; set; }
+        public long EscalationDeadlineGameMinute { get; set; }
+        public int MinutesRemaining { get; set; }
+        public int Severity { get; set; }
+        public decimal SuggestedCompensation { get; set; }
+        public IncidentStatus Status { get; set; }
+        public IncidentResponse? ChosenResponse { get; set; }
+        public string Summary { get; set; } = string.Empty;
+    }
+
+    public sealed class ChannelMixDto
+    {
+        public float OtaSharePercent { get; set; } = 50f;
+        public float DirectSharePercent { get; set; } = 50f;
+        public float OtaCommissionPct { get; set; } = 18f;
+        public float DirectCommissionPct { get; set; } = 6f;
+        public float DemandBoostMultiplier { get; set; } = 1.0f;
+    }
+
+    public sealed class CalendarEventViewDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public int StartDayOfYear { get; set; }
+        public int EndDayOfYear { get; set; }
+        public float DemandMultiplier { get; set; } = 1.0f;
+        public int DaysUntil { get; set; }
+        public string Description { get; set; } = string.Empty;
+    }
+
+    public sealed class NightReportDto
+    {
+        public int DayNumber { get; set; }
+        public float OccupancyPercent { get; set; }
+        public decimal Adr { get; set; }
+        public decimal RevPar { get; set; }
+        public decimal Goppar { get; set; }
+        public decimal Revenue { get; set; }
+        public decimal Expenses { get; set; }
+        public decimal NetProfit { get; set; }
+        public int CheckIns { get; set; }
+        public int CheckOuts { get; set; }
+        public float AvgSatisfaction { get; set; }
+        public int CriticVisits { get; set; }
+        public int IncidentsResolved { get; set; }
+        public int IncidentsEscalated { get; set; }
+        public string TopPositiveDriver { get; set; } = string.Empty;
+        public string TopNegativeDriver { get; set; } = string.Empty;
+        public string SuggestedTip { get; set; } = string.Empty;
+    }
+
+    public sealed class RoomBlueprintDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public RoomCategory Category { get; set; }
+        public RoomTypeId? RoomTypeId { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public IReadOnlyList<string> InstalledFurnitureKeys { get; set; } = Array.Empty<string>();
+        public decimal EstimatedCost { get; set; }
     }
 }

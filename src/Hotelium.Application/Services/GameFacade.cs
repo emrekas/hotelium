@@ -41,6 +41,7 @@ namespace Hotelium.Application.Services
         private readonly IGameEventBus _eventBus;
         private readonly Func<DateTimeOffset> _utcNow;
         private readonly List<EventLogEntryDto> _eventLog = new List<EventLogEntryDto>();
+        private readonly BuildUndoStack _buildUndoStack = new BuildUndoStack();
 
         private BalanceConfig? _activeConfig;
         private SimulationEngine? _engine;
@@ -253,6 +254,7 @@ namespace Hotelium.Application.Services
             _eventLog.Clear();
             _nextLogSeq = 1;
             Journal.Clear();
+            _buildUndoStack.Clear();
 
             DrainAndPublishEvents(engine);
             _eventBus.Publish(new GameStartedEvent(engine.World.Hotel.Id, engine.World.Hotel.Name, resolvedMode, seed));
@@ -326,6 +328,13 @@ namespace Hotelium.Application.Services
                 ? CommandResult<PlacedRoomId>.Ok(placed.Value.Id)
                 : CommandResult<PlacedRoomId>.Fail(placed.ErrorCode ?? "BUILD_FAILED", placed.ErrorMessage ?? "Room placement failed.");
 
+            if (placed.IsSuccess && placed.Value != null)
+            {
+                _buildUndoStack.Push(new PlaceRoomUndoAction(
+                    new RoomActionSnapshot(placed.Value),
+                    placed.Value.BuildCostPaid));
+            }
+
             Journal.Record(engine.TotalGameMinutes, nameof(PlaceRoom), command, result);
             return result;
         }
@@ -338,8 +347,16 @@ namespace Hotelium.Application.Services
                 return CommandResult<DemolishRoomResultDto>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
             }
 
+            PlacedRoom? preDemolish = engine!.World.FloorGrid.GetRoomById(command.PlacedRoomId);
+            RoomActionSnapshot? snapshot = preDemolish != null ? new RoomActionSnapshot(preDemolish) : null;
+
             DomainResult<Money> res = engine!.DemolishRoom(command.PlacedRoomId);
             DrainAndPublishEvents(engine);
+
+            if (res.IsSuccess && snapshot != null)
+            {
+                _buildUndoStack.Push(new DemolishRoomUndoAction(snapshot, res.Value));
+            }
 
             CommandResult<DemolishRoomResultDto> result = res.IsSuccess
                 ? CommandResult<DemolishRoomResultDto>.Ok(new DemolishRoomResultDto
@@ -580,8 +597,18 @@ namespace Hotelium.Application.Services
                 return guardErr!;
             }
 
-            DomainResult res = engine!.PlaceFurniture(roomId, itemKey);
+            FurnitureItemDefinition? itemDef = engine!.Config.GetFurnitureItem(itemKey);
+            DomainResult res = engine.PlaceFurniture(roomId, itemKey);
             DrainAndPublishEvents(engine);
+
+            if (res.IsSuccess && itemDef != null)
+            {
+                _buildUndoStack.Push(new PlaceFurnitureUndoAction(
+                    roomId,
+                    itemDef.Key,
+                    itemDef.DisplayName,
+                    Money.Of(itemDef.CostEur, engine.World.Hotel.CurrencyCode)));
+            }
 
             CommandResult result = res.IsSuccess
                 ? CommandResult.Ok()
@@ -598,8 +625,18 @@ namespace Hotelium.Application.Services
                 return CommandResult<decimal>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
             }
 
-            DomainResult<Money> res = engine!.RemoveFurniture(roomId, itemKey);
+            FurnitureItemDefinition? itemDef = engine!.Config.GetFurnitureItem(itemKey);
+            DomainResult<Money> res = engine.RemoveFurniture(roomId, itemKey);
             DrainAndPublishEvents(engine);
+
+            if (res.IsSuccess && itemDef != null)
+            {
+                _buildUndoStack.Push(new RemoveFurnitureUndoAction(
+                    roomId,
+                    itemDef.Key,
+                    itemDef.DisplayName,
+                    res.Value));
+            }
 
             CommandResult<decimal> result = res.IsSuccess
                 ? CommandResult<decimal>.Ok(res.Value.Amount)
@@ -607,6 +644,283 @@ namespace Hotelium.Application.Services
 
             Journal.Record(engine.TotalGameMinutes, nameof(RemoveFurniture), new RemoveFurnitureCommand(roomId, itemKey), result);
             return result;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Wave G+H: Staff Policy, Incidents, Undo/Redo, Templates, Channels, Night Reports
+        // ─────────────────────────────────────────────────────────────────────
+
+        public StaffPolicySettings GetStaffPolicy()
+            => _engine != null ? _engine.World.StaffPolicy.Clone() : new StaffPolicySettings();
+
+        public CommandResult SetStaffPolicy(StaffPolicySettings policy)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SetStaffPolicy(policy);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "POLICY_FAILED", res.ErrorMessage ?? "Failed to update staff policy.");
+            Journal.Record(engine.TotalGameMinutes, nameof(SetStaffPolicy), policy, result);
+            return result;
+        }
+
+        public IReadOnlyList<HotelIncidentDto> GetActiveIncidents()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<HotelIncidentDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            long now = _engine.TotalGameMinutes;
+            var list = new List<HotelIncidentDto>();
+            for (int i = 0; i < w.Incidents.Count; i++)
+            {
+                HotelIncident inc = w.Incidents[i];
+                if (inc.Status != IncidentStatus.Active) continue;
+
+                Unit? unit = inc.TargetUnitId.HasValue ? w.GetUnit(inc.TargetUnitId.Value) : null;
+                Reservation? res = inc.TargetReservationId.HasValue ? w.GetReservation(inc.TargetReservationId.Value) : null;
+                Guest? guest = res != null ? w.GetGuest(res.GuestId) : null;
+
+                list.Add(new HotelIncidentDto
+                {
+                    Id = inc.Id,
+                    Type = inc.Type,
+                    TargetPlacedRoomId = inc.TargetPlacedRoomId,
+                    TargetUnitId = inc.TargetUnitId,
+                    UnitNumber = unit?.UnitNumber ?? string.Empty,
+                    TargetReservationId = inc.TargetReservationId,
+                    GuestName = guest?.DisplayName ?? string.Empty,
+                    CreatedAtGameMinute = inc.CreatedAtGameMinute,
+                    EscalationDeadlineGameMinute = inc.EscalationDeadlineGameMinute,
+                    MinutesRemaining = (int)Math.Max(0, inc.EscalationDeadlineGameMinute - now),
+                    Severity = inc.Severity,
+                    SuggestedCompensation = inc.SuggestedCompensation,
+                    Status = inc.Status,
+                    ChosenResponse = inc.ChosenResponse,
+                    Summary = inc.Summary
+                });
+            }
+
+            return list;
+        }
+
+        public CommandResult ResolveIncident(Guid incidentId, IncidentResponse response)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.ResolveIncident(incidentId, response);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "INCIDENT_RESOLVE_FAILED", res.ErrorMessage ?? "Failed to resolve incident.");
+            Journal.Record(engine.TotalGameMinutes, nameof(ResolveIncident), new { incidentId, response }, result);
+            return result;
+        }
+
+        public bool CanUndo => _engine != null && _buildUndoStack.CanUndo;
+        public bool CanRedo => _engine != null && _buildUndoStack.CanRedo;
+        public string UndoDescription => _engine != null ? _buildUndoStack.UndoDescription : string.Empty;
+        public string RedoDescription => _engine != null ? _buildUndoStack.RedoDescription : string.Empty;
+
+        public CommandResult UndoBuildAction()
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = _buildUndoStack.Undo(engine!);
+            DrainAndPublishEvents(engine!);
+            return res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "UNDO_FAILED", res.ErrorMessage ?? "Undo failed.");
+        }
+
+        public CommandResult RedoBuildAction()
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = _buildUndoStack.Redo(engine!);
+            DrainAndPublishEvents(engine!);
+            return res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "REDO_FAILED", res.ErrorMessage ?? "Redo failed.");
+        }
+
+        public CommandResult<RoomBlueprintDto> SaveRoomTemplate(PlacedRoomId roomId, string name)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<RoomBlueprintDto>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<RoomBlueprint> res = engine!.SaveRoomTemplate(roomId, name);
+            DrainAndPublishEvents(engine);
+            if (!res.IsSuccess || res.Value == null)
+            {
+                return CommandResult<RoomBlueprintDto>.Fail(res.ErrorCode ?? "TEMPLATE_SAVE_FAILED", res.ErrorMessage ?? "Failed to save room template.");
+            }
+
+            return CommandResult<RoomBlueprintDto>.Ok(MapBlueprintDto(res.Value));
+        }
+
+        public IReadOnlyList<RoomBlueprintDto> GetRoomTemplates()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<RoomBlueprintDto>();
+            }
+
+            var src = _engine.World.RoomTemplates;
+            var list = new List<RoomBlueprintDto>(src.Count);
+            for (int i = 0; i < src.Count; i++)
+            {
+                list.Add(MapBlueprintDto(src[i]));
+            }
+
+            return list;
+        }
+
+        public CommandResult DeleteRoomTemplate(Guid templateId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.DeleteRoomTemplate(templateId);
+            return res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "TEMPLATE_DELETE_FAILED", res.ErrorMessage ?? "Failed to delete room template.");
+        }
+
+        public CommandResult<PlacedRoomId> PlaceRoomTemplate(
+            Guid templateId,
+            int x,
+            int y,
+            bool rotated = false,
+            string? doorSideHint = null)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<PlacedRoomId>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            RoomBlueprint? bp = engine!.World.GetRoomTemplate(templateId);
+            if (bp == null)
+            {
+                return CommandResult<PlacedRoomId>.Fail("TEMPLATE_NOT_FOUND", $"Room template '{templateId}' not found.");
+            }
+
+            int width = rotated ? bp.Height : bp.Width;
+            int height = rotated ? bp.Width : bp.Height;
+            var bounds = new RoomRect(x, y, width, height);
+
+            IReadOnlyList<DoorPlacement> doors = bp.Category == RoomCategory.Corridor
+                ? Array.Empty<DoorPlacement>()
+                : FindTemplateDoors(engine.World.FloorGrid, bounds, bp.Category, doorSideHint);
+
+            DomainResult<PlacedRoom> placed = engine.PlaceRoom(
+                bp.Category,
+                bounds,
+                doors,
+                bp.RoomTypeId,
+                workAnchorTile: null,
+                chargeCost: true);
+
+            if (!placed.IsSuccess || placed.Value == null)
+            {
+                DrainAndPublishEvents(engine);
+                return CommandResult<PlacedRoomId>.Fail(placed.ErrorCode ?? "TEMPLATE_PLACE_FAILED", placed.ErrorMessage ?? "Failed to place template room.");
+            }
+
+            PlacedRoom room = placed.Value;
+            Money totalPaid = room.BuildCostPaid;
+            for (int i = 0; i < bp.InstalledFurnitureKeys.Count; i++)
+            {
+                string key = bp.InstalledFurnitureKeys[i];
+                FurnitureItemDefinition? item = engine.Config.GetFurnitureItem(key);
+                if (item == null) continue;
+                DomainResult furnRes = engine.PlaceFurniture(room.Id, key);
+                if (furnRes.IsSuccess)
+                {
+                    totalPaid += Money.Of(item.CostEur, engine.World.Hotel.CurrencyCode);
+                }
+            }
+
+            DrainAndPublishEvents(engine);
+            _buildUndoStack.Push(new PlaceRoomUndoAction(new RoomActionSnapshot(room), totalPaid));
+            Journal.Record(engine.TotalGameMinutes, nameof(PlaceRoomTemplate), new { templateId, x, y, rotated, doorSideHint }, CommandResult<PlacedRoomId>.Ok(room.Id));
+            return CommandResult<PlacedRoomId>.Ok(room.Id);
+        }
+
+        public ChannelMixDto GetChannelMix()
+        {
+            float ota = _engine != null ? _engine.World.OtaSharePercent : 50f;
+            return new ChannelMixDto
+            {
+                OtaSharePercent = ota,
+                DirectSharePercent = 100f - ota,
+                OtaCommissionPct = 18f,
+                DirectCommissionPct = 6f,
+                DemandBoostMultiplier = Hotelium.Simulation.Systems.MarketAndDemandSystem.GetOtaDemandMultiplier(ota)
+            };
+        }
+
+        public CommandResult SetOtaShare(float otaSharePercent)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SetOtaShare(otaSharePercent);
+            DrainAndPublishEvents(engine);
+            return res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "CHANNEL_MIX_FAILED", res.ErrorMessage ?? "Failed to set OTA share.");
+        }
+
+        public IReadOnlyList<NightReportDto> GetNightReports(int limit = 14)
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<NightReportDto>();
+            }
+
+            var src = _engine.World.NightReports;
+            int clamped = limit < 1 ? 14 : limit;
+            int take = Math.Min(clamped, src.Count);
+            var list = new List<NightReportDto>(take);
+            for (int i = src.Count - 1; i >= src.Count - take; i--)
+            {
+                list.Add(MapNightReportDto(src[i]));
+            }
+
+            return list;
+        }
+
+        public NightReportDto? GetLatestNightReport()
+        {
+            if (_engine == null || _engine.World.NightReports.Count == 0)
+            {
+                return null;
+            }
+
+            return MapNightReportDto(_engine.World.NightReports[_engine.World.NightReports.Count - 1]);
         }
 
         public CommandResult RefreshCandidates(bool chargeFee = true)
@@ -922,6 +1236,7 @@ namespace Hotelium.Application.Services
             _eventLog.Clear();
             _nextLogSeq = 1;
             Journal.Clear();
+            _buildUndoStack.Clear();
 
             _eventBus.Publish(new GameLoadedEvent(slotId, useBackup, restored.World.Hotel.Id, restored.Clock.DayNumber));
             AppendLog(restored.TotalGameMinutes, nameof(GameLoadedEvent), $"Loaded slot '{slotId}'{(useBackup ? " (backup)" : string.Empty)} at Day {restored.Clock.DayNumber}.");
@@ -1057,7 +1372,14 @@ namespace Hotelium.Application.Services
                 HasStaffRoom = _engine.Navigation.HasConnectedStaffRoom,
                 HasReception = _engine.Navigation.PrimaryReception != null,
                 TurnedAwayToday = w.Hotel.TurnedAwayTodayCount,
-                TotalTurnedAway = w.Hotel.TotalTurnedAwayCount
+                TotalTurnedAway = w.Hotel.TotalTurnedAwayCount,
+                TodayWeather = cfg.Calendar.GetWeatherForDay(_engine.Clock.DayIndex),
+                IsWeekend = _engine.Clock.CurrentDate.IsFridayOrSaturday,
+                ActiveCalendarEvent = cfg.Calendar.GetActiveEvent(_engine.Clock.DayIndex)?.Name ?? string.Empty,
+                Goppar = latestSnap?.Goppar.Amount ?? 0m,
+                DirectSharePct = 100f - w.OtaSharePercent,
+                PrestigePoints = w.PrestigePoints,
+                ActiveIncidentCount = w.CountActiveIncidents()
             };
         }
 
@@ -1325,6 +1647,19 @@ namespace Hotelium.Application.Services
                 });
             }
 
+            int activeHousekeepers = 0;
+            for (int i = 0; i < employees.Count; i++)
+            {
+                if (employees[i].Role == EmployeeRole.Housekeeper && employees[i].State != EmployeeState.Resigned)
+                {
+                    activeHousekeepers++;
+                }
+            }
+            int bookableRooms = w.CountBookableUnits();
+            // Cornell hospitality ratio: ~13 rooms per housekeeper attendant (soft constraint).
+            int recommendedHousekeepers = bookableRooms == 0 ? 0 : Math.Max(1, (int)Math.Ceiling(bookableRooms / 13.0));
+            float roomsPerHousekeeper = activeHousekeepers > 0 ? (float)bookableRooms / activeHousekeepers : bookableRooms;
+
             return new StaffRosterReadModel
             {
                 CurrencyCode = currency,
@@ -1332,7 +1667,12 @@ namespace Hotelium.Application.Services
                 CandidateRefreshFee = _engine.Config.CandidateRefreshFee,
                 Employees = employees,
                 Candidates = candidates,
-                OpenTasks = openTasks
+                OpenTasks = openTasks,
+                StaffPolicy = w.StaffPolicy.Clone(),
+                ActiveHousekeepers = activeHousekeepers,
+                RecommendedHousekeepers = recommendedHousekeepers,
+                RoomsPerHousekeeper = roomsPerHousekeeper,
+                IsHousekeepingUnderstaffed = activeHousekeepers < recommendedHousekeepers
             };
         }
 
@@ -1360,6 +1700,8 @@ namespace Hotelium.Application.Services
             float sumOcc = 0f;
             decimal sumAdr = 0m;
             decimal sumRevPar = 0m;
+            decimal sumGoppar = 0m;
+            decimal latestGoppar = 0m;
             float latestRunway = 999f;
 
             for (int i = startIdx; i < allSnaps.Count; i++)
@@ -1374,6 +1716,8 @@ namespace Hotelium.Application.Services
                 sumOcc += s.OccupancyPercent;
                 sumAdr += s.Adr.Amount;
                 sumRevPar += s.RevPar.Amount;
+                sumGoppar += s.Goppar.Amount;
+                latestGoppar = s.Goppar.Amount;
                 latestRunway = s.CashRunwayDays;
 
                 snaps.Add(new DailyFinancialSnapshotDto
@@ -1394,12 +1738,24 @@ namespace Hotelium.Application.Services
                     Adr = s.Adr.Amount,
                     RevPar = s.RevPar.Amount,
                     EndingCash = s.EndingCash.Amount,
-                    CashRunwayDays = s.CashRunwayDays
+                    CashRunwayDays = s.CashRunwayDays,
+                    AncillaryRevenue = s.AncillaryRevenue.Amount,
+                    Goppar = s.Goppar.Amount
                 });
             }
 
             int snapCount = snaps.Count;
             IReadOnlyList<FinancialTransaction> allTx = ledger.Transactions;
+            decimal totalCommissions = 0m;
+            decimal totalAncillary = 0m;
+            decimal totalServiceRecovery = 0m;
+            for (int i = 0; i < allTx.Count; i++)
+            {
+                FinancialTransaction t = allTx[i];
+                if (t.Category == TransactionCategory.ChannelCommission) totalCommissions -= t.SignedAmount.Amount;
+                else if (t.Category == TransactionCategory.AncillaryRevenue) totalAncillary += t.SignedAmount.Amount;
+                else if (t.Category == TransactionCategory.ServiceRecovery) totalServiceRecovery -= t.SignedAmount.Amount;
+            }
             int txLimit = Math.Min(100, allTx.Count);
             var recentTx = new List<TransactionViewDto>(txLimit);
             for (int i = allTx.Count - 1; i >= allTx.Count - txLimit; i--)
@@ -1436,7 +1792,13 @@ namespace Hotelium.Application.Services
                 AverageRevPar = snapCount > 0 ? decimal.Round(sumRevPar / snapCount, 2, MidpointRounding.AwayFromZero) : 0m,
                 LatestCashRunwayDays = latestRunway,
                 DailySnapshots = snaps,
-                RecentTransactions = recentTx
+                RecentTransactions = recentTx,
+                Goppar = latestGoppar,
+                AverageGoppar = snapCount > 0 ? decimal.Round(sumGoppar / snapCount, 2, MidpointRounding.AwayFromZero) : 0m,
+                DirectSharePct = 100f - _engine.World.OtaSharePercent,
+                TotalChannelCommissions = totalCommissions,
+                TotalAncillaryRevenue = totalAncillary,
+                TotalServiceRecovery = totalServiceRecovery
             };
         }
 
@@ -1573,6 +1935,26 @@ namespace Hotelium.Application.Services
                 });
             }
 
+            int dayIdx = _engine.Clock.DayIndex;
+            var rawUpcoming = cfg.Calendar.GetUpcomingEvents(dayIdx, lookAheadDays: 120);
+            var upcomingEvents = new List<CalendarEventViewDto>(rawUpcoming.Count);
+            for (int i = 0; i < rawUpcoming.Count; i++)
+            {
+                var entry = rawUpcoming[i];
+                upcomingEvents.Add(new CalendarEventViewDto
+                {
+                    Name = entry.Event.Name,
+                    StartDayOfYear = entry.Event.StartDayOfYear,
+                    EndDayOfYear = entry.Event.EndDayOfYear,
+                    DemandMultiplier = entry.Event.DemandMultiplier,
+                    DaysUntil = entry.DaysUntil,
+                    Description = entry.Event.Description
+                });
+            }
+            decimal latestGoppar = w.Ledger.DailySnapshots.Count > 0
+                ? w.Ledger.DailySnapshots[w.Ledger.DailySnapshots.Count - 1].Goppar.Amount
+                : 0m;
+
             return new MarketDashboardReadModel
             {
                 CurrencyCode = currency,
@@ -1583,7 +1965,14 @@ namespace Hotelium.Application.Services
                 TotalTurnedAway = w.Hotel.TotalTurnedAwayCount,
                 RoomTypePricing = GetRoomTypesView(),
                 MarketingOffers = offers,
-                SegmentShares = shares
+                SegmentShares = shares,
+                OtaSharePercent = w.OtaSharePercent,
+                DirectSharePct = 100f - w.OtaSharePercent,
+                TodayWeather = cfg.Calendar.GetWeatherForDay(dayIdx),
+                IsWeekend = _engine.Clock.CurrentDate.IsFridayOrSaturday,
+                ActiveCalendarEvent = cfg.Calendar.GetActiveEvent(dayIdx)?.Name ?? string.Empty,
+                UpcomingEvents = upcomingEvents,
+                Goppar = latestGoppar
             };
         }
 
@@ -1615,7 +2004,10 @@ namespace Hotelium.Application.Services
                     ValueForMoney = r.Breakdown.ValueForMoney,
                     Facilities = r.Breakdown.Facilities,
                     Headline = r.Headline,
-                    BodyRendered = r.BodyRendered
+                    BodyRendered = r.BodyRendered,
+                    PositiveDrivers = new List<string>(r.PositiveDrivers),
+                    NegativeDrivers = new List<string>(r.NegativeDrivers),
+                    IsCriticReview = r.IsCriticReview
                 });
             }
 
@@ -1673,7 +2065,12 @@ namespace Hotelium.Application.Services
                     LockedNightlyRate = r.LockedNightlyRate.Amount,
                     TotalExpectedRevenue = r.TotalExpectedRevenue.Amount,
                     CurrencyCode = currency,
-                    Status = r.Status
+                    Status = r.Status,
+                    Channel = r.Channel,
+                    // Hidden until checkout so UI never spoils undercover critic identity!
+                    IsRevealedCritic = r.CriticRevealed,
+                    Traits = guest != null ? (IReadOnlyList<GuestTrait>)new List<GuestTrait>(guest.Traits) : Array.Empty<GuestTrait>(),
+                    StayEventCount = r.StayEvents.Count
                 });
             }
 
@@ -1991,7 +2388,9 @@ namespace Hotelium.Application.Services
                 ActiveTasks = GetActiveTasksView(),
                 Objectives = GetStarterObjectives(),
                 EventLog = GetEventLog(eventLimit),
-                GameOver = GetBankruptcySummary()
+                GameOver = GetBankruptcySummary(),
+                ActiveIncidents = GetActiveIncidents(),
+                LatestNightReport = GetLatestNightReport()
             };
         }
 
@@ -2149,6 +2548,120 @@ namespace Hotelium.Application.Services
                 RoomQualityScore = qualityScore,
                 RoomQualityStars = qualityStars
             };
+        }
+
+        private static RoomBlueprintDto MapBlueprintDto(RoomBlueprint bp)
+        {
+            return new RoomBlueprintDto
+            {
+                Id = bp.Id,
+                Name = bp.Name,
+                Category = bp.Category,
+                RoomTypeId = bp.RoomTypeId,
+                Width = bp.Width,
+                Height = bp.Height,
+                InstalledFurnitureKeys = new List<string>(bp.InstalledFurnitureKeys),
+                EstimatedCost = bp.EstimatedCost
+            };
+        }
+
+        private static NightReportDto MapNightReportDto(NightReportRecord r)
+        {
+            return new NightReportDto
+            {
+                DayNumber = r.DayNumber,
+                OccupancyPercent = r.OccupancyPercent,
+                Adr = r.Adr,
+                RevPar = r.RevPar,
+                Goppar = r.Goppar,
+                Revenue = r.Revenue,
+                Expenses = r.Expenses,
+                NetProfit = r.NetProfit,
+                CheckIns = r.CheckIns,
+                CheckOuts = r.CheckOuts,
+                AvgSatisfaction = r.AvgSatisfaction,
+                CriticVisits = r.CriticVisits,
+                IncidentsResolved = r.IncidentsResolved,
+                IncidentsEscalated = r.IncidentsEscalated,
+                TopPositiveDriver = r.TopPositiveDriver,
+                TopNegativeDriver = r.TopNegativeDriver,
+                SuggestedTip = r.SuggestedTip
+            };
+        }
+
+        private static IReadOnlyList<DoorPlacement> FindTemplateDoors(
+            FloorGrid grid,
+            RoomRect bounds,
+            RoomCategory category,
+            string? doorSideHint)
+        {
+            var sides = new List<string>(4);
+            if (!string.IsNullOrWhiteSpace(doorSideHint))
+            {
+                sides.Add(doorSideHint!.Trim().ToLowerInvariant());
+            }
+
+            string[] defaults = { "south", "north", "west", "east" };
+            for (int i = 0; i < defaults.Length; i++)
+            {
+                if (!sides.Contains(defaults[i])) sides.Add(defaults[i]);
+            }
+
+            bool allowEntrance = category == RoomCategory.Reception;
+            for (int s = 0; s < sides.Count; s++)
+            {
+                string side = sides[s];
+                if (side == "south")
+                {
+                    int y = bounds.Y;
+                    for (int x = bounds.X; x < bounds.Right; x++)
+                    {
+                        var adj = new GridCoord(x, y - 1);
+                        if (IsValidDoorTarget(grid, adj, allowEntrance))
+                            return new[] { new DoorPlacement(new GridCoord(x, y), adj) };
+                    }
+                }
+                else if (side == "north")
+                {
+                    int y = bounds.Top - 1;
+                    for (int x = bounds.X; x < bounds.Right; x++)
+                    {
+                        var adj = new GridCoord(x, y + 1);
+                        if (IsValidDoorTarget(grid, adj, allowEntrance))
+                            return new[] { new DoorPlacement(new GridCoord(x, y), adj) };
+                    }
+                }
+                else if (side == "west")
+                {
+                    int x = bounds.X;
+                    for (int y = bounds.Y; y < bounds.Top; y++)
+                    {
+                        var adj = new GridCoord(x - 1, y);
+                        if (IsValidDoorTarget(grid, adj, allowEntrance))
+                            return new[] { new DoorPlacement(new GridCoord(x, y), adj) };
+                    }
+                }
+                else if (side == "east")
+                {
+                    int x = bounds.Right - 1;
+                    for (int y = bounds.Y; y < bounds.Top; y++)
+                    {
+                        var adj = new GridCoord(x + 1, y);
+                        if (IsValidDoorTarget(grid, adj, allowEntrance))
+                            return new[] { new DoorPlacement(new GridCoord(x, y), adj) };
+                    }
+                }
+            }
+
+            return Array.Empty<DoorPlacement>();
+        }
+
+        private static bool IsValidDoorTarget(FloorGrid grid, GridCoord adj, bool allowEntrance)
+        {
+            if (!grid.IsInBounds(adj)) return false;
+            if (allowEntrance && adj == grid.EntranceTile) return true;
+            PlacedRoom? room = grid.GetRoomAt(adj);
+            return room != null && room.Category == RoomCategory.Corridor;
         }
 
         private static PropertySnapshot ReconstructSnapshotFromEngine(SimulationEngine engine)

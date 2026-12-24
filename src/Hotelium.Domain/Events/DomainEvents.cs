@@ -454,4 +454,152 @@ namespace Hotelium.Domain.Events
             FinalCash = finalCash;
         }
     }
+
+    public sealed class StaffPolicyChangedEvent : DomainEventBase
+    {
+        public float BreakFatigueThreshold { get; }
+        public StaffPressureLevel PressureLevel { get; }
+        public bool AutoBreakEnabled { get; }
+        public StaffPolicyChangedEvent(long atMinute, float breakFatigueThreshold, StaffPressureLevel pressureLevel, bool autoBreakEnabled)
+            : base(atMinute)
+        {
+            BreakFatigueThreshold = breakFatigueThreshold;
+            PressureLevel = pressureLevel;
+            AutoBreakEnabled = autoBreakEnabled;
+        }
+    }
+
+    public sealed class CriticRevealedEvent : DomainEventBase
+    {
+        public ReservationId ReservationId { get; }
+        public string GuestName { get; }
+        public float SatisfactionScore { get; }
+        public float ReputationDelta { get; }
+        public int PrestigePointsAwarded { get; }
+        public CriticRevealedEvent(
+            long atMinute,
+            ReservationId reservationId,
+            string guestName,
+            float satisfactionScore,
+            float reputationDelta,
+            int prestigePointsAwarded)
+            : base(atMinute)
+        {
+            ReservationId = reservationId;
+            GuestName = guestName ?? string.Empty;
+            SatisfactionScore = satisfactionScore;
+            ReputationDelta = reputationDelta;
+            PrestigePointsAwarded = prestigePointsAwarded;
+        }
+    }
+
+    public sealed class IncidentSpawnedEvent : DomainEventBase
+    {
+        public Guid IncidentId { get; }
+        public IncidentType Type { get; }
+        public UnitId? TargetUnitId { get; }
+        public ReservationId? TargetReservationId { get; }
+        public int Severity { get; }
+        public long EscalationDeadlineGameMinute { get; }
+        public decimal SuggestedCompensation { get; }
+        public string Summary { get; }
+        public IncidentSpawnedEvent(
+            long atMinute,
+            Guid incidentId,
+            IncidentType type,
+            UnitId? targetUnitId,
+            ReservationId? targetReservationId,
+            int severity,
+            long escalationDeadlineGameMinute,
+            decimal suggestedCompensation,
+            string summary)
+            : base(atMinute)
+        {
+            IncidentId = incidentId;
+            Type = type;
+            TargetUnitId = targetUnitId;
+            TargetReservationId = targetReservationId;
+            Severity = severity;
+            EscalationDeadlineGameMinute = escalationDeadlineGameMinute;
+            SuggestedCompensation = suggestedCompensation;
+            Summary = summary ?? string.Empty;
+        }
+    }
+
+    public sealed class IncidentResolvedEvent : DomainEventBase
+    {
+        public Guid IncidentId { get; }
+        public IncidentType Type { get; }
+        public IncidentResponse Response { get; }
+        public decimal CostPaid { get; }
+        public float SatisfactionDelta { get; }
+        public float ReputationDelta { get; }
+        public IncidentResolvedEvent(
+            long atMinute,
+            Guid incidentId,
+            IncidentType type,
+            IncidentResponse response,
+            decimal costPaid,
+            float satisfactionDelta,
+            float reputationDelta)
+            : base(atMinute)
+        {
+            IncidentId = incidentId;
+            Type = type;
+            Response = response;
+            CostPaid = costPaid;
+            SatisfactionDelta = satisfactionDelta;
+            ReputationDelta = reputationDelta;
+        }
+    }
+
+    public sealed class IncidentEscalatedEvent : DomainEventBase
+    {
+        public Guid IncidentId { get; }
+        public IncidentType Type { get; }
+        public UnitId? TargetUnitId { get; }
+        public ReservationId? TargetReservationId { get; }
+        public string Summary { get; }
+        public IncidentEscalatedEvent(
+            long atMinute,
+            Guid incidentId,
+            IncidentType type,
+            UnitId? targetUnitId,
+            ReservationId? targetReservationId,
+            string summary)
+            : base(atMinute)
+        {
+            IncidentId = incidentId;
+            Type = type;
+            TargetUnitId = targetUnitId;
+            TargetReservationId = targetReservationId;
+            Summary = summary ?? string.Empty;
+        }
+    }
+
+    public sealed class RoomTemplateSavedEvent : DomainEventBase
+    {
+        public Guid TemplateId { get; }
+        public string Name { get; }
+        public RoomCategory Category { get; }
+        public RoomTemplateSavedEvent(long atMinute, Guid templateId, string name, RoomCategory category)
+            : base(atMinute)
+        {
+            TemplateId = templateId;
+            Name = name ?? string.Empty;
+            Category = category;
+        }
+    }
+
+    public sealed class ChannelMixChangedEvent : DomainEventBase
+    {
+        public float OtaSharePercent { get; }
+        public float DirectSharePercent { get; }
+        public ChannelMixChangedEvent(long atMinute, float otaSharePercent)
+            : base(atMinute)
+        {
+            OtaSharePercent = otaSharePercent;
+            DirectSharePercent = 100f - otaSharePercent;
+        }
+    }
 }

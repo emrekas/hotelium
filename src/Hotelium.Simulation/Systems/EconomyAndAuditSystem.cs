@@ -107,6 +107,19 @@ namespace Hotelium.Simulation.Systems
                         $"Room revenue ({auditDay})",
                         res.Id.Value,
                         auditDay);
+
+                    decimal commRate = MarketAndDemandSystem.GetChannelCommissionRate(res.Channel);
+                    decimal commAmount = decimal.Round(res.LockedNightlyRate.Amount * commRate, 2, MidpointRounding.AwayFromZero);
+                    if (commAmount > 0m)
+                    {
+                        PostTransaction(
+                            context,
+                            TransactionCategory.ChannelCommission,
+                            Money.Of(-commAmount, currency),
+                            $"{res.Channel} commission ({commRate * 100m:0}%, {auditDay})",
+                            res.Id.Value,
+                            auditDay);
+                    }
                 }
 
                 soldRooms++;
@@ -161,6 +174,7 @@ namespace Hotelium.Simulation.Systems
 
             // 5. Aggregate ledger entries for auditDay (scanning tail backwards for O(daily tx)).
             Money roomRevenue = Money.Zero(currency);
+            Money ancillaryRevenue = Money.Zero(currency);
             Money cashOpEx = Money.Zero(currency);
             Money capExNet = Money.Zero(currency);
             Money debtService = Money.Zero(currency);
@@ -187,12 +201,18 @@ namespace Hotelium.Simulation.Systems
                         roomRevenue += tx.SignedAmount;
                         break;
 
+                    case TransactionCategory.AncillaryRevenue:
+                        ancillaryRevenue += tx.SignedAmount;
+                        break;
+
                     case TransactionCategory.Utilities:
                     case TransactionCategory.CleaningSupplies:
                     case TransactionCategory.MaintenanceRepair:
                     case TransactionCategory.EmergencyRepair:
                     case TransactionCategory.MarketingSpend:
                     case TransactionCategory.RecruitingFee:
+                    case TransactionCategory.ServiceRecovery:
+                    case TransactionCategory.ChannelCommission:
                         cashOpEx -= tx.SignedAmount; // outflows are negative
                         break;
 
@@ -240,11 +260,42 @@ namespace Hotelium.Simulation.Systems
                 debtService,
                 netCashFlow,
                 endingCash,
-                runwayDays);
+                runwayDays,
+                ancillaryRevenue);
 
             world.Ledger.AddDailySnapshot(snapshot);
             world.Hotel.UpdatePeaks(snapshot.AvailableRooms, world.Reputation.Score, snapshot.RevPar.Amount);
             world.Hotel.ResetDailyTurnedAway();
+
+            // Build rolling Night Report digest from today's KPIs and stay/incident accumulators.
+            float avgSat = world.SatisfactionCountToday > 0
+                ? world.SatisfactionSumToday / world.SatisfactionCountToday
+                : 0f;
+            string topPos = PickTopDriver(world.PositiveDriverCountsToday);
+            string topNeg = PickTopDriver(world.NegativeDriverCountsToday);
+            string tip = BuildNightReportTip(snapshot, world, topNeg);
+            decimal totalDayRevenue = snapshot.RoomRevenue.Amount + snapshot.AncillaryRevenue.Amount;
+            decimal netProfit = totalDayRevenue - snapshot.OperatingExpenses.Amount;
+
+            world.RecordNightReport(new NightReportRecord(
+                auditDay.DayNumber,
+                snapshot.OccupancyPercent,
+                snapshot.Adr.Amount,
+                snapshot.RevPar.Amount,
+                snapshot.Goppar.Amount,
+                totalDayRevenue,
+                snapshot.OperatingExpenses.Amount,
+                netProfit,
+                world.CheckInsToday,
+                world.CheckOutsToday,
+                avgSat,
+                world.CriticVisitsToday,
+                world.IncidentsResolvedToday,
+                world.IncidentsEscalatedToday,
+                topPos,
+                topNeg,
+                tip));
+            world.ResetDailyReportCounters();
 
             context.Emit(new NightAuditCompletedEvent(
                 context.CurrentGameMinute,
@@ -253,6 +304,51 @@ namespace Hotelium.Simulation.Systems
                 snapshot.Adr,
                 snapshot.RevPar,
                 endingCash));
+        }
+
+        private static string PickTopDriver(System.Collections.Generic.Dictionary<string, int> counts)
+        {
+            string best = string.Empty;
+            int bestCount = 0;
+            foreach (var kvp in counts)
+            {
+                if (kvp.Value > bestCount ||
+                    (kvp.Value == bestCount && string.Compare(kvp.Key, best, StringComparison.Ordinal) < 0))
+                {
+                    best = kvp.Key;
+                    bestCount = kvp.Value;
+                }
+            }
+
+            return best;
+        }
+
+        private static string BuildNightReportTip(
+            DailyFinancialSnapshot snapshot,
+            State.SimulationWorld world,
+            string topNegative)
+        {
+            if (world.IncidentsEscalatedToday > 0)
+            {
+                return "Resolve active guest incidents within 30 minutes — 80% compensation turns anger into loyalty.";
+            }
+
+            if (snapshot.OccupancyPercent < 45f && world.OtaSharePercent < 70f)
+            {
+                return "Occupancy is low — try lowering room rates or shifting more channel mix toward OTA for demand.";
+            }
+
+            if (!string.IsNullOrEmpty(topNegative))
+            {
+                return $"Guests flagged '{topNegative}' most often today — prioritize fixing this driver.";
+            }
+
+            if (snapshot.OccupancyPercent > 85f)
+            {
+                return "Demand is surging — test raising ADR slightly or expanding room capacity.";
+            }
+
+            return "Steady day! Consider shifting direct share higher to save on 18% OTA commissions.";
         }
 
         private static void RunMonthlyCycle(SimulationContext context, int monthIndex)

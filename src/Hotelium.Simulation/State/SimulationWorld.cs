@@ -35,6 +35,27 @@ namespace Hotelium.Simulation.State
         public List<Loan> Loans { get; } = new List<Loan>();
         public List<MarketEvent> MarketEvents { get; } = new List<MarketEvent>();
         public List<GuestAgent> GuestAgents { get; } = new List<GuestAgent>();
+        public List<HotelIncident> Incidents { get; } = new List<HotelIncident>();
+        public List<NightReportRecord> NightReports { get; } = new List<NightReportRecord>();
+        public List<RoomBlueprint> RoomTemplates { get; } = new List<RoomBlueprint>();
+
+        // Wave G+H policy, dual-currency, channel mix, scheduler state
+        public StaffPolicySettings StaffPolicy { get; private set; } = new StaffPolicySettings();
+        public float OtaSharePercent { get; private set; } = 50f;
+        public int PrestigePoints { get; private set; }
+        public long NextCriticSpawnDay { get; set; } = 7;
+        public long NextIncidentSpawnMinute { get; set; } = 2160;
+
+        // Per-day Night Report accumulators (reset after each Night Audit)
+        public int CheckInsToday { get; set; }
+        public int CheckOutsToday { get; set; }
+        public int CriticVisitsToday { get; set; }
+        public int IncidentsResolvedToday { get; set; }
+        public int IncidentsEscalatedToday { get; set; }
+        public float SatisfactionSumToday { get; set; }
+        public int SatisfactionCountToday { get; set; }
+        public Dictionary<string, int> PositiveDriverCountsToday { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, int> NegativeDriverCountsToday { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
 
         // Deterministic fast indices (rebuilt on load and maintained incrementally)
         public List<RoomType> SortedRoomTypes { get; } = new List<RoomType>();
@@ -79,6 +100,107 @@ namespace Hotelium.Simulation.State
         public OperationalTask? GetTask(TaskId id) => _tasksById.TryGetValue(id, out OperationalTask? v) ? v : null;
         public Loan? GetLoan(LoanId id) => _loansById.TryGetValue(id, out Loan? v) ? v : null;
         public GuestAgent? GetGuestAgentByReservation(ReservationId id) => _guestAgentsByReservation.TryGetValue(id, out GuestAgent? v) ? v : null;
+
+        public void SetStaffPolicy(StaffPolicySettings policy)
+        {
+            if (policy is null) throw new ArgumentNullException(nameof(policy));
+            StaffPolicySettings copy = policy.Clone();
+            copy.Normalize();
+            StaffPolicy = copy;
+        }
+
+        public void SetOtaSharePercent(float otaSharePercent)
+        {
+            if (otaSharePercent < 0f) otaSharePercent = 0f;
+            if (otaSharePercent > 100f) otaSharePercent = 100f;
+            OtaSharePercent = otaSharePercent;
+        }
+
+        public void AddPrestigePoints(int points)
+        {
+            if (points == 0) return;
+            int updated = PrestigePoints + points;
+            PrestigePoints = updated < 0 ? 0 : updated;
+        }
+
+        public void SetPrestigePoints(int points)
+        {
+            PrestigePoints = points < 0 ? 0 : points;
+        }
+
+        public HotelIncident? GetIncident(Guid incidentId)
+        {
+            for (int i = 0; i < Incidents.Count; i++)
+            {
+                if (Incidents[i].Id == incidentId) return Incidents[i];
+            }
+
+            return null;
+        }
+
+        public int CountActiveIncidents()
+        {
+            int count = 0;
+            for (int i = 0; i < Incidents.Count; i++)
+            {
+                if (Incidents[i].Status == IncidentStatus.Active) count++;
+            }
+
+            return count;
+        }
+
+        public void RecordNightReport(NightReportRecord report, int maxHistory = 30)
+        {
+            if (report is null) throw new ArgumentNullException(nameof(report));
+            NightReports.Add(report);
+            while (NightReports.Count > maxHistory)
+            {
+                NightReports.RemoveAt(0);
+            }
+        }
+
+        public void RecordDriverCount(Dictionary<string, int> counts, string driver)
+        {
+            if (string.IsNullOrWhiteSpace(driver)) return;
+            counts[driver] = counts.TryGetValue(driver, out int c) ? c + 1 : 1;
+        }
+
+        public void ResetDailyReportCounters()
+        {
+            CheckInsToday = 0;
+            CheckOutsToday = 0;
+            CriticVisitsToday = 0;
+            IncidentsResolvedToday = 0;
+            IncidentsEscalatedToday = 0;
+            SatisfactionSumToday = 0f;
+            SatisfactionCountToday = 0;
+            PositiveDriverCountsToday.Clear();
+            NegativeDriverCountsToday.Clear();
+        }
+
+        public RoomBlueprint? GetRoomTemplate(Guid templateId)
+        {
+            for (int i = 0; i < RoomTemplates.Count; i++)
+            {
+                if (RoomTemplates[i].Id == templateId) return RoomTemplates[i];
+            }
+
+            return null;
+        }
+
+        public bool RemoveRoomTemplate(Guid templateId)
+        {
+            for (int i = RoomTemplates.Count - 1; i >= 0; i--)
+            {
+                if (RoomTemplates[i].Id == templateId)
+                {
+                    RoomTemplates.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public void AddGuestAgent(GuestAgent agent)
         {

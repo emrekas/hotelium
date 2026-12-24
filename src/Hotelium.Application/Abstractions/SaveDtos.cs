@@ -27,6 +27,9 @@ namespace Hotelium.Application.Abstractions
         public List<MarketEventSaveData> MarketEvents { get; set; } = new List<MarketEventSaveData>();
         public SimulationSaveData Simulation { get; set; } = new SimulationSaveData();
         public List<GuestAgentSaveData> GuestAgents { get; set; } = new List<GuestAgentSaveData>();
+        public List<HotelIncidentSaveData> Incidents { get; set; } = new List<HotelIncidentSaveData>();
+        public List<NightReportSaveData> NightReports { get; set; } = new List<NightReportSaveData>();
+        public List<RoomBlueprintSaveData> RoomTemplates { get; set; } = new List<RoomBlueprintSaveData>();
     }
 
     public sealed class ExternalRefSaveData
@@ -160,6 +163,7 @@ namespace Hotelium.Application.Abstractions
         public float PriceSensitivity { get; set; }
         public float ServiceExpectation { get; set; }
         public List<string> Preferences { get; set; } = new List<string>();
+        public List<GuestTrait> Traits { get; set; } = new List<GuestTrait>();
     }
 
     public sealed class FolioLineItemSaveData
@@ -192,6 +196,18 @@ namespace Hotelium.Application.Abstractions
         public ReservationStatus Status { get; set; }
         public long BookedAtGameMinute { get; set; }
         public FolioSaveData Folio { get; set; } = new FolioSaveData();
+        public BookingChannel Channel { get; set; }
+        public bool IsCritic { get; set; }
+        public bool CriticRevealed { get; set; }
+        public List<StayEventRecordSaveData> StayEvents { get; set; } = new List<StayEventRecordSaveData>();
+    }
+
+    public sealed class StayEventRecordSaveData
+    {
+        public long GameMinute { get; set; }
+        public StayEventCode Code { get; set; }
+        public float Delta { get; set; }
+        public string Detail { get; set; } = string.Empty;
     }
 
     public sealed class SatisfactionBreakdownSaveData
@@ -235,6 +251,8 @@ namespace Hotelium.Application.Abstractions
         public float MoveProgress { get; set; }
         public Guid? CurrentTaskId { get; set; }
         public int BreakMinutesRemaining { get; set; }
+        public float ActiveTaskSpeedMultiplier { get; set; } = 1.0f;
+        public float ActiveTaskFatigueMultiplier { get; set; } = 1.0f;
     }
 
     public sealed class EmployeeCandidateSaveData
@@ -292,6 +310,8 @@ namespace Hotelium.Application.Abstractions
         public decimal RevParAmount { get; set; }
         public decimal EndingCashAmount { get; set; }
         public float CashRunwayDays { get; set; }
+        public decimal AncillaryRevenueAmount { get; set; }
+        public decimal? GopparAmount { get; set; }
     }
 
     public sealed class LedgerSaveData
@@ -330,6 +350,9 @@ namespace Hotelium.Application.Abstractions
         public string Headline { get; set; } = string.Empty;
         public string BodyTemplateKey { get; set; } = string.Empty;
         public string BodyRendered { get; set; } = string.Empty;
+        public List<string> PositiveDrivers { get; set; } = new List<string>();
+        public List<string> NegativeDrivers { get; set; } = new List<string>();
+        public bool IsCriticReview { get; set; }
     }
 
     public sealed class ReputationSaveData
@@ -373,6 +396,77 @@ namespace Hotelium.Application.Abstractions
         public long NextEventSequenceId { get; set; } = 1;
         public Dictionary<string, RngStreamSaveData> RngStreams { get; set; } = new Dictionary<string, RngStreamSaveData>();
         public List<ScheduledEventSaveData> ScheduledEvents { get; set; } = new List<ScheduledEventSaveData>();
+        public StaffPolicySaveData? StaffPolicy { get; set; }
+        public float OtaSharePercent { get; set; } = 50f;
+        public int PrestigePoints { get; set; }
+        public long NextCriticSpawnDay { get; set; } = 7;
+        public long NextIncidentSpawnMinute { get; set; } = 2160;
+        public int CheckInsToday { get; set; }
+        public int CheckOutsToday { get; set; }
+        public int CriticVisitsToday { get; set; }
+        public int IncidentsResolvedToday { get; set; }
+        public int IncidentsEscalatedToday { get; set; }
+        public float SatisfactionSumToday { get; set; }
+        public int SatisfactionCountToday { get; set; }
+        public Dictionary<string, int> PositiveDriverCountsToday { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, int> NegativeDriverCountsToday { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    }
+
+    public sealed class StaffPolicySaveData
+    {
+        public float BreakFatigueThreshold { get; set; } = 75f;
+        public StaffPressureLevel PressureLevel { get; set; } = StaffPressureLevel.Normal;
+        public bool AutoBreakEnabled { get; set; } = true;
+    }
+
+    public sealed class HotelIncidentSaveData
+    {
+        public Guid Id { get; set; }
+        public IncidentType Type { get; set; }
+        public Guid? TargetPlacedRoomId { get; set; }
+        public Guid? TargetUnitId { get; set; }
+        public Guid? TargetReservationId { get; set; }
+        public long CreatedAtGameMinute { get; set; }
+        public long EscalationDeadlineGameMinute { get; set; }
+        public int Severity { get; set; } = 1;
+        public decimal SuggestedCompensation { get; set; }
+        public IncidentStatus Status { get; set; }
+        public IncidentResponse? ChosenResponse { get; set; }
+        public long? ResolvedAtGameMinute { get; set; }
+        public string Summary { get; set; } = string.Empty;
+    }
+
+    public sealed class NightReportSaveData
+    {
+        public int DayNumber { get; set; }
+        public float OccupancyPercent { get; set; }
+        public decimal Adr { get; set; }
+        public decimal RevPar { get; set; }
+        public decimal Goppar { get; set; }
+        public decimal Revenue { get; set; }
+        public decimal Expenses { get; set; }
+        public decimal NetProfit { get; set; }
+        public int CheckIns { get; set; }
+        public int CheckOuts { get; set; }
+        public float AvgSatisfaction { get; set; }
+        public int CriticVisits { get; set; }
+        public int IncidentsResolved { get; set; }
+        public int IncidentsEscalated { get; set; }
+        public string TopPositiveDriver { get; set; } = string.Empty;
+        public string TopNegativeDriver { get; set; } = string.Empty;
+        public string SuggestedTip { get; set; } = string.Empty;
+    }
+
+    public sealed class RoomBlueprintSaveData
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public RoomCategory Category { get; set; }
+        public Guid? RoomTypeId { get; set; }
+        public int Width { get; set; } = 1;
+        public int Height { get; set; } = 1;
+        public List<string> InstalledFurnitureKeys { get; set; } = new List<string>();
+        public decimal EstimatedCost { get; set; }
     }
 
     public sealed class GuestAgentSaveData

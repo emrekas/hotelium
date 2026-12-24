@@ -55,6 +55,13 @@ namespace Hotelium.Application.Services
                 case TierUnlockedEvent e: bus.Publish(e); break;
                 case OverdraftWarningChangedEvent e: bus.Publish(e); break;
                 case BankruptcyTriggeredEvent e: bus.Publish(e); break;
+                case StaffPolicyChangedEvent e: bus.Publish(e); break;
+                case CriticRevealedEvent e: bus.Publish(e); break;
+                case IncidentSpawnedEvent e: bus.Publish(e); break;
+                case IncidentResolvedEvent e: bus.Publish(e); break;
+                case IncidentEscalatedEvent e: bus.Publish(e); break;
+                case RoomTemplateSavedEvent e: bus.Publish(e); break;
+                case ChannelMixChangedEvent e: bus.Publish(e); break;
             }
         }
 
@@ -111,6 +118,13 @@ namespace Hotelium.Application.Services
                 case TierUnlockedEvent e: return $"Unlocked {e.NewTier}!";
                 case OverdraftWarningChangedEvent e: return e.IsInOverdraft ? $"Overdraft warning: day {e.ConsecutiveDays}." : "Exited overdraft.";
                 case BankruptcyTriggeredEvent e: return $"BANKRUPTCY: {e.Reason} ({e.FinalCash.ToDisplayString()}).";
+                case StaffPolicyChangedEvent e: return $"Staff policy updated: break {e.BreakFatigueThreshold:0}%, pressure {e.PressureLevel}, auto-break {e.AutoBreakEnabled}.";
+                case CriticRevealedEvent e: return $"MYSTERY CRITIC REVEALED: {e.GuestName} scored {e.SatisfactionScore:0.0} (rep {e.ReputationDelta:+0.0;-0.0}, +{e.PrestigePointsAwarded} Prestige).";
+                case IncidentSpawnedEvent e: return $"INCIDENT: {e.Summary} (respond within 30 min).";
+                case IncidentResolvedEvent e: return $"Incident {e.Type} resolved via {e.Response} (sat {e.SatisfactionDelta:+0;-0}, cost \u20AC{e.CostPaid:0.##}).";
+                case IncidentEscalatedEvent e: return $"INCIDENT ESCALATED: {e.Summary} (ignored past deadline!).";
+                case RoomTemplateSavedEvent e: return $"Saved room blueprint '{e.Name}' ({e.Category}).";
+                case ChannelMixChangedEvent e: return $"Channel mix updated: {e.DirectSharePercent:0}% Direct / {e.OtaSharePercent:0}% OTA.";
                 default: return evt.GetType().Name;
             }
         }

@@ -91,6 +91,9 @@ namespace Hotelium.Domain.Common
         // Satisfaction weights (sum = 1.0)
         public SatisfactionWeightsConfig SatisfactionWeights { get; set; } = new SatisfactionWeightsConfig();
 
+        // Offline baked calendar & climate demand config (optional sibling config/calendar.json)
+        public CalendarConfig Calendar { get; set; } = CalendarConfig.CreateDefault();
+
         // Tables
         public List<RoomCategoryCostConfig> RoomCategoryCosts { get; set; } = new List<RoomCategoryCostConfig>();
         public List<RoomArchetypeConfig> RoomArchetypes { get; set; } = new List<RoomArchetypeConfig>();

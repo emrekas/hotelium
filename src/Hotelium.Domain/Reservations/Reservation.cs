@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using Hotelium.Domain.Common;
 
 namespace Hotelium.Domain.Reservations
 {
     public sealed class Reservation
     {
+        private readonly List<StayEventRecord> _stayEvents = new List<StayEventRecord>();
+
         public ReservationId Id { get; }
         public GuestId GuestId { get; }
         public RoomTypeId RoomTypeId { get; }
@@ -18,6 +21,10 @@ namespace Hotelium.Domain.Reservations
         public ReservationStatus Status { get; private set; }
         public long BookedAtGameMinute { get; }
         public LocalFolio Folio { get; }
+        public BookingChannel Channel { get; private set; }
+        public bool IsCritic { get; private set; }
+        public bool CriticRevealed { get; private set; }
+        public IReadOnlyList<StayEventRecord> StayEvents => _stayEvents;
 
         public bool IsActive => Status == ReservationStatus.Confirmed || Status == ReservationStatus.InHouse;
 
@@ -31,7 +38,9 @@ namespace Hotelium.Domain.Reservations
             int partySize,
             Money lockedNightlyRate,
             long bookedAtGameMinute,
-            LocalFolio? folio = null)
+            LocalFolio? folio = null,
+            BookingChannel channel = BookingChannel.Direct,
+            bool isCritic = false)
         {
             if (id.IsEmpty) throw new ArgumentException("ReservationId cannot be empty.", nameof(id));
             if (guestId.IsEmpty) throw new ArgumentException("GuestId cannot be empty.", nameof(guestId));
@@ -54,6 +63,9 @@ namespace Hotelium.Domain.Reservations
             Status = ReservationStatus.Confirmed;
             BookedAtGameMinute = bookedAtGameMinute;
             Folio = folio ?? new LocalFolio(lockedNightlyRate.CurrencyCode);
+            Channel = channel;
+            IsCritic = isCritic;
+            CriticRevealed = false;
         }
 
         public static Reservation Rehydrate(
@@ -67,15 +79,54 @@ namespace Hotelium.Domain.Reservations
             Money lockedNightlyRate,
             ReservationStatus status,
             long bookedAtGameMinute,
-            LocalFolio folio)
+            LocalFolio folio,
+            BookingChannel channel = BookingChannel.Direct,
+            bool isCritic = false,
+            bool criticRevealed = false,
+            IEnumerable<StayEventRecord>? stayEvents = null)
         {
             var res = new Reservation(
                 id, guestId, roomTypeId, assignedUnitId, checkInDate, checkOutDate,
-                partySize, lockedNightlyRate, bookedAtGameMinute, folio)
+                partySize, lockedNightlyRate, bookedAtGameMinute, folio, channel, isCritic)
             {
-                Status = status
+                Status = status,
+                CriticRevealed = criticRevealed
             };
+            if (stayEvents != null)
+            {
+                res._stayEvents.AddRange(stayEvents);
+            }
             return res;
+        }
+
+        public void SetChannel(BookingChannel channel) => Channel = channel;
+        public void SetCritic(bool isCritic, bool revealed = false)
+        {
+            IsCritic = isCritic;
+            CriticRevealed = revealed;
+        }
+
+        public void RevealCritic()
+        {
+            if (IsCritic)
+            {
+                CriticRevealed = true;
+            }
+        }
+
+        public void RecordStayEvent(long gameMinute, StayEventCode code, float delta, string detail = "")
+        {
+            _stayEvents.Add(new StayEventRecord(gameMinute, code, delta, detail));
+        }
+
+        public bool HasStayEvent(StayEventCode code)
+        {
+            for (int i = 0; i < _stayEvents.Count; i++)
+            {
+                if (_stayEvents[i].Code == code) return true;
+            }
+
+            return false;
         }
 
         /// <summary>Checks half-open interval [CheckInDate, CheckOutDate) overlap.</summary>

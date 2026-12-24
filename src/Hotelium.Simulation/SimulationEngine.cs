@@ -56,6 +56,7 @@ namespace Hotelium.Simulation
                 new MarketAndDemandSystem(),
                 new ReservationLifecycleSystem(),
                 new RoomMaintenanceSystem(),
+                new IncidentSystem(),
                 new EmployeeAiAndTaskSystem(),
                 new EconomyAndAuditSystem(),
                 new ReputationAndProgressionSystem(),
@@ -230,6 +231,35 @@ namespace Hotelium.Simulation
             world.Tasks.AddRange(snapshot.Tasks);
             world.Loans.AddRange(snapshot.Loans);
             world.MarketEvents.AddRange(snapshot.MarketEvents);
+            if (snapshot.Incidents != null) world.Incidents.AddRange(snapshot.Incidents);
+            if (snapshot.NightReports != null) world.NightReports.AddRange(snapshot.NightReports);
+            if (snapshot.RoomTemplates != null) world.RoomTemplates.AddRange(snapshot.RoomTemplates);
+            world.SetStaffPolicy(sim.StaffPolicy ?? new StaffPolicySettings());
+            world.SetOtaSharePercent(sim.OtaSharePercent);
+            world.SetPrestigePoints(sim.PrestigePoints);
+            world.NextCriticSpawnDay = sim.NextCriticSpawnDay;
+            world.NextIncidentSpawnMinute = sim.NextIncidentSpawnMinute;
+            world.CheckInsToday = sim.CheckInsToday;
+            world.CheckOutsToday = sim.CheckOutsToday;
+            world.CriticVisitsToday = sim.CriticVisitsToday;
+            world.IncidentsResolvedToday = sim.IncidentsResolvedToday;
+            world.IncidentsEscalatedToday = sim.IncidentsEscalatedToday;
+            world.SatisfactionSumToday = sim.SatisfactionSumToday;
+            world.SatisfactionCountToday = sim.SatisfactionCountToday;
+            if (sim.PositiveDriverCountsToday != null)
+            {
+                foreach (var kvp in sim.PositiveDriverCountsToday)
+                {
+                    world.PositiveDriverCountsToday[kvp.Key] = kvp.Value;
+                }
+            }
+            if (sim.NegativeDriverCountsToday != null)
+            {
+                foreach (var kvp in sim.NegativeDriverCountsToday)
+                {
+                    world.NegativeDriverCountsToday[kvp.Key] = kvp.Value;
+                }
+            }
             world.RebuildIndices();
 
             var navigation = new GridNavigationService();
@@ -291,7 +321,21 @@ namespace Hotelium.Simulation
                 Speed = Clock.Speed.ToString(),
                 NextEventSequenceId = Scheduler.NextSequenceId,
                 RngStreams = rngDto,
-                ScheduledEvents = eventDtos
+                ScheduledEvents = eventDtos,
+                StaffPolicy = World.StaffPolicy.Clone(),
+                OtaSharePercent = World.OtaSharePercent,
+                PrestigePoints = World.PrestigePoints,
+                NextCriticSpawnDay = World.NextCriticSpawnDay,
+                NextIncidentSpawnMinute = World.NextIncidentSpawnMinute,
+                CheckInsToday = World.CheckInsToday,
+                CheckOutsToday = World.CheckOutsToday,
+                CriticVisitsToday = World.CriticVisitsToday,
+                IncidentsResolvedToday = World.IncidentsResolvedToday,
+                IncidentsEscalatedToday = World.IncidentsEscalatedToday,
+                SatisfactionSumToday = World.SatisfactionSumToday,
+                SatisfactionCountToday = World.SatisfactionCountToday,
+                PositiveDriverCountsToday = new Dictionary<string, int>(World.PositiveDriverCountsToday, StringComparer.Ordinal),
+                NegativeDriverCountsToday = new Dictionary<string, int>(World.NegativeDriverCountsToday, StringComparer.Ordinal)
             };
 
             var guestAgentDtos = new List<GuestAgentSnapshot>(World.GuestAgents.Count);
@@ -339,7 +383,10 @@ namespace Hotelium.Simulation
                 World.Reputation,
                 new List<MarketEvent>(World.MarketEvents),
                 simDto,
-                guestAgentDtos);
+                guestAgentDtos,
+                new List<HotelIncident>(World.Incidents),
+                new List<NightReportRecord>(World.NightReports),
+                new List<RoomBlueprint>(World.RoomTemplates));
         }
 
         public string ComputeStateHash()
@@ -1200,11 +1247,223 @@ namespace Hotelium.Simulation
                 return res;
             }
 
-            var repSystem = (ReputationAndProgressionSystem)_systems[6];
+            var repSystem = (ReputationAndProgressionSystem)_systems[7];
             _context.NightAuditTriggeredThisTick = false;
             _context.MonthlyCycleTriggeredThisTick = false;
             repSystem.Tick(_context);
             _context.PendingCheckOuts.Clear();
+            return DomainResult.Ok();
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Wave G+H Command Helpers
+        // ─────────────────────────────────────────────────────────────────────
+
+        public DomainResult SetStaffPolicy(StaffPolicySettings policy)
+        {
+            if (policy is null)
+            {
+                return DomainResult.Fail("INVALID_POLICY", "Staff policy settings cannot be null.");
+            }
+
+            World.SetStaffPolicy(policy);
+            _context.Emit(new StaffPolicyChangedEvent(
+                TotalGameMinutes,
+                World.StaffPolicy.BreakFatigueThreshold,
+                World.StaffPolicy.PressureLevel,
+                World.StaffPolicy.AutoBreakEnabled));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult SetOtaShare(float otaSharePercent)
+        {
+            World.SetOtaSharePercent(otaSharePercent);
+            _context.Emit(new ChannelMixChangedEvent(TotalGameMinutes, World.OtaSharePercent));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult ResolveIncident(Guid incidentId, IncidentResponse response)
+            => IncidentSystem.ResolveIncident(_context, incidentId, response);
+
+        public HotelIncident? SpawnIncidentForTest(ReservationId reservationId, IncidentType? type = null, int? severity = null)
+        {
+            Reservation? res = World.GetReservation(reservationId);
+            if (res == null) return null;
+            return IncidentSystem.SpawnIncidentForReservation(_context, res, type, severity);
+        }
+
+        public DomainResult<RoomBlueprint> SaveRoomTemplate(PlacedRoomId roomId, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return DomainResult<RoomBlueprint>.Fail("INVALID_TEMPLATE_NAME", "Template name cannot be empty.");
+            }
+
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            if (room == null)
+            {
+                return DomainResult<RoomBlueprint>.Fail("ROOM_NOT_FOUND", $"Placed room '{roomId}' not found.");
+            }
+
+            decimal furnitureCost = 0m;
+            for (int i = 0; i < room.InstalledFurnitureKeys.Count; i++)
+            {
+                FurnitureItemDefinition? item = Config.GetFurnitureItem(room.InstalledFurnitureKeys[i]);
+                if (item != null) furnitureCost += item.CostEur;
+            }
+
+            var bp = new RoomBlueprint(
+                Guid.NewGuid(),
+                name,
+                room.Category,
+                room.RoomTypeId,
+                room.Bounds.Width,
+                room.Bounds.Height,
+                room.InstalledFurnitureKeys,
+                room.BuildCostPaid.Amount + furnitureCost);
+
+            World.RoomTemplates.Add(bp);
+            _context.Emit(new RoomTemplateSavedEvent(TotalGameMinutes, bp.Id, bp.Name, bp.Category));
+            return DomainResult<RoomBlueprint>.Ok(bp);
+        }
+
+        public DomainResult DeleteRoomTemplate(Guid templateId)
+        {
+            return World.RemoveRoomTemplate(templateId)
+                ? DomainResult.Ok()
+                : DomainResult.Fail("TEMPLATE_NOT_FOUND", $"Room template '{templateId}' not found.");
+        }
+
+        public DomainResult RestorePlacedRoomExact(
+            PlacedRoomId roomId,
+            RoomCategory category,
+            RoomTypeId? roomTypeId,
+            UnitId? linkedUnitId,
+            RoomRect bounds,
+            IReadOnlyList<DoorPlacement> doors,
+            Money buildCostPaid,
+            GridCoord workAnchorTile,
+            IReadOnlyList<string> installedFurnitureKeys,
+            Money cashDelta)
+        {
+            RoomSizeSpec minSize;
+            if (category == RoomCategory.GuestRoom && roomTypeId.HasValue)
+            {
+                RoomType? rt = World.GetRoomType(roomTypeId.Value);
+                minSize = rt?.MinSize ?? new RoomSizeSpec(1, 1);
+            }
+            else
+            {
+                RoomCategoryCostConfig catCfg = Config.GetCategoryCostConfig(category);
+                minSize = new RoomSizeSpec(catCfg.MinWidth, catCfg.MinHeight);
+            }
+
+            DomainResult<PlacedRoom> placed = World.FloorGrid.PlaceRoom(
+                roomId, category, bounds, minSize, doors, buildCostPaid, roomTypeId, linkedUnitId, workAnchorTile);
+            if (!placed.IsSuccess || placed.Value == null)
+            {
+                return DomainResult.Fail(placed.ErrorCode ?? "UNDO_RESTORE_FAILED", placed.ErrorMessage ?? "Failed to restore room.");
+            }
+
+            PlacedRoom room = placed.Value;
+            if (installedFurnitureKeys != null)
+            {
+                for (int i = 0; i < installedFurnitureKeys.Count; i++)
+                {
+                    room.AddFurniture(installedFurnitureKeys[i]);
+                }
+            }
+
+            if (linkedUnitId.HasValue)
+            {
+                Unit? unit = World.GetUnit(linkedUnitId.Value);
+                unit?.AssignPlacedRoom(room.Id, room.IsConnectedToReception);
+            }
+
+            if (cashDelta.Amount != 0m)
+            {
+                TransactionCategory cat = cashDelta.Amount >= 0m ? TransactionCategory.DemolishRefund : TransactionCategory.ConstructionCapEx;
+                EconomyAndAuditSystem.PostTransaction(_context, cat, cashDelta, $"Undo/Redo {category}", room.Id.Value);
+            }
+
+            Navigation.EnsureCacheValid(World.FloorGrid);
+            _context.Emit(new RoomPlacedEvent(TotalGameMinutes, room.Id, room.Category, room.LinkedUnitId));
+            RoomMaintenanceSystem.SyncUnitConnectivity(_context);
+            return DomainResult.Ok();
+        }
+
+        public DomainResult RemovePlacedRoomExact(PlacedRoomId roomId, Money cashDelta)
+        {
+            PlacedRoom? existing = World.FloorGrid.GetRoomById(roomId);
+            if (existing == null)
+            {
+                return DomainResult.Fail("ROOM_NOT_FOUND", $"Placed room '{roomId}' not found.");
+            }
+
+            Unit? linkedUnit = existing.LinkedUnitId.HasValue ? World.GetUnit(existing.LinkedUnitId.Value) : null;
+            bool occupied = linkedUnit != null && linkedUnit.IsOccupied;
+
+            DomainResult<PlacedRoom> removed = World.FloorGrid.DemolishRoom(roomId, isLinkedUnitOccupied: occupied);
+            if (!removed.IsSuccess)
+            {
+                return DomainResult.Fail(removed.ErrorCode ?? "UNDO_DEMOLISH_FAILED", removed.ErrorMessage ?? "Failed to remove room.");
+            }
+
+            linkedUnit?.UnassignPlacedRoom();
+
+            if (cashDelta.Amount != 0m)
+            {
+                TransactionCategory cat = cashDelta.Amount >= 0m ? TransactionCategory.DemolishRefund : TransactionCategory.ConstructionCapEx;
+                EconomyAndAuditSystem.PostTransaction(_context, cat, cashDelta, $"Undo/Redo remove {existing.Category}", existing.Id.Value);
+            }
+
+            Navigation.EnsureCacheValid(World.FloorGrid);
+            _context.Emit(new RoomDemolishedEvent(TotalGameMinutes, existing.Id, existing.Category, cashDelta.Amount > 0m ? cashDelta : Money.Zero(World.Hotel.CurrencyCode)));
+            RoomMaintenanceSystem.SyncUnitConnectivity(_context);
+            return DomainResult.Ok();
+        }
+
+        public DomainResult AddFurnitureExact(PlacedRoomId roomId, string itemKey, Money cashDelta)
+        {
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            FurnitureItemDefinition? item = Config.GetFurnitureItem(itemKey);
+            if (room == null || item == null)
+            {
+                return DomainResult.Fail("UNDO_FURNITURE_FAILED", "Room or furniture item not found.");
+            }
+
+            room.AddFurniture(item.Key);
+            if (cashDelta.Amount != 0m)
+            {
+                TransactionCategory cat = cashDelta.Amount >= 0m ? TransactionCategory.DemolishRefund : TransactionCategory.ConstructionCapEx;
+                EconomyAndAuditSystem.PostTransaction(_context, cat, cashDelta, $"Undo/Redo install {item.DisplayName}", room.Id.Value);
+            }
+
+            _context.Emit(new FurniturePlacedEvent(TotalGameMinutes, room.Id, item.Key, item.DisplayName, cashDelta.Amount < 0m ? -cashDelta : Money.Zero(World.Hotel.CurrencyCode)));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult RemoveFurnitureExact(PlacedRoomId roomId, string itemKey, Money cashDelta)
+        {
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            FurnitureItemDefinition? item = Config.GetFurnitureItem(itemKey);
+            if (room == null || item == null)
+            {
+                return DomainResult.Fail("UNDO_FURNITURE_FAILED", "Room or furniture item not found.");
+            }
+
+            if (!room.RemoveFurniture(item.Key))
+            {
+                return DomainResult.Fail("FURNITURE_NOT_INSTALLED", $"'{item.DisplayName}' is not installed.");
+            }
+
+            if (cashDelta.Amount != 0m)
+            {
+                TransactionCategory cat = cashDelta.Amount >= 0m ? TransactionCategory.DemolishRefund : TransactionCategory.ConstructionCapEx;
+                EconomyAndAuditSystem.PostTransaction(_context, cat, cashDelta, $"Undo/Redo remove {item.DisplayName}", room.Id.Value);
+            }
+
+            _context.Emit(new FurnitureRemovedEvent(TotalGameMinutes, room.Id, item.Key, item.DisplayName, cashDelta.Amount > 0m ? cashDelta : Money.Zero(World.Hotel.CurrencyCode)));
             return DomainResult.Ok();
         }
 
