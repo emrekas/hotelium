@@ -129,6 +129,24 @@ Per [Documentation Governance Rule 6](../../Hotel%20Tycoon%20-%20Documentation%2
 | `06-quality-and-release/04-release-checklist.md` | Licensing, saves, packaging checklist | Pending |
 | `06-quality-and-release/05-known-issues.md` | Active defects and deferred fixes | Pending |
 
+### `07-research/` — Research & CREDITS (Completed)
+
+| Document | Status | Notes |
+|---|---|---|
+| [00-action-plan-and-priorities.md](../07-research/00-action-plan-and-priorities.md) | Complete | Research synthesis & action plan. |
+| [01-mad-games-tycoon-2-mechanics-and-ux.md](../07-research/01-mad-games-tycoon-2-mechanics-and-ux.md) | Complete | Mechanics & UX research. |
+| [02-hotel-tycoon-competitors.md](../07-research/02-hotel-tycoon-competitors.md) | Complete | Competitor comparative research. |
+| [03-hotel-economy-pricing-and-balancing.md](../07-research/03-hotel-economy-pricing-and-balancing.md) | Complete | Hotel economy, pricing & balancing notes. |
+| [04-tycoon-ui-ux-and-readability.md](../07-research/04-tycoon-ui-ux-and-readability.md) | Complete | UI/UX patterns & readability research. |
+| [05-unity-urp-low-poly-diorama-visuals.md](../07-research/05-unity-urp-low-poly-diorama-visuals.md) | Complete | Unity 6 URP low-poly diorama visuals. |
+| [06-procedural-audio-and-game-feel.md](../07-research/06-procedural-audio-and-game-feel.md) | Complete | Procedural audio & game feel research. |
+| [07-guest-ai-emergent-stories-and-reviews.md](../07-research/07-guest-ai-emergent-stories-and-reviews.md) | Complete | Guest AI, emergent stories & reviews. |
+| [08-staff-ai-schedules-and-automation.md](../07-research/08-staff-ai-schedules-and-automation.md) | Complete | Staff AI, scheduling & automation. |
+| [09-building-grid-expansion-and-furniture.md](../07-research/09-building-grid-expansion-and-furniture.md) | Complete | Building grid, expansion & furniture UX. |
+| [10-free-cc0-assets-and-tools-catalog.md](../07-research/10-free-cc0-assets-and-tools-catalog.md) | Complete | Free CC0 asset & tool catalog. |
+| [11-apaleo-real-world-data-opportunities.md](../07-research/11-apaleo-real-world-data-opportunities.md) | Complete | Apaleo & real-world data opportunities. |
+| [CREDITS.md](../../CREDITS.md) | Confirmed | Root-level third-party tools, libraries, and services credits. |
+
 ---
 
 ## Vertical-Slice Reading Order
