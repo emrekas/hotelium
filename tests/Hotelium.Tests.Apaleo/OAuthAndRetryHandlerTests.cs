@@ -76,6 +76,49 @@ namespace Hotelium.Tests.Apaleo
         }
 
         [Test]
+        public async Task TokenProvider_OmitsScopeByDefault_AndSendsReadOnlyScopesWhenExplicitlyEnabled()
+        {
+            var defaultOptions = new ApaleoOptions();
+            Assert.That(defaultOptions.BaseUrl, Is.EqualTo("https://api.apaleo.com"));
+            Assert.That(defaultOptions.TokenUrl, Is.EqualTo("https://identity.apaleo.com/connect/token"));
+            Assert.That(defaultOptions.SendExplicitScopes, Is.False);
+            Assert.That(defaultOptions.BuildScopeString(), Is.Empty);
+
+            var tokenHandler = new MockHttpMessageHandler(_ => MockHttpMessageHandler.Json(
+                HttpStatusCode.OK,
+                @"{""access_token"":""tok-default"",""expires_in"":3600,""token_type"":""Bearer""}"));
+
+            var credsNoUrlOverride = new EnvironmentAndFileCredentialProvider(_ => null, Array.Empty<string>());
+            credsNoUrlOverride.SetSessionCredentials(new ProviderCredentials("cid", "secret-val"));
+
+            using (var tokenProvider = new OAuthClientCredentialsTokenProvider(defaultOptions, credsNoUrlOverride, tokenHandler))
+            {
+                var res = await tokenProvider.GetAccessTokenAsync();
+                Assert.That(res.IsSuccess, Is.True);
+            }
+
+            Assert.That(tokenHandler.Requests, Has.Count.EqualTo(1));
+            Assert.That(tokenHandler.Requests[0].RequestUri!.AbsoluteUri, Is.EqualTo("https://identity.apaleo.com/connect/token"));
+            Assert.That(tokenHandler.Requests[0].Body, Does.Contain("grant_type=client_credentials"));
+            Assert.That(tokenHandler.Requests[0].Body, Does.Not.Contain("scope="));
+
+            var explicitOptions = new ApaleoOptions { SendExplicitScopes = true };
+            Assert.That(explicitOptions.BuildScopeString(), Is.EqualTo("unitgroups.read units.read rateplans.read rates.read"));
+            using (var tokenProvider = new OAuthClientCredentialsTokenProvider(explicitOptions, credsNoUrlOverride, tokenHandler))
+            {
+                var res = await tokenProvider.GetAccessTokenAsync();
+                Assert.That(res.IsSuccess, Is.True);
+            }
+
+            Assert.That(tokenHandler.Requests, Has.Count.EqualTo(2));
+            Assert.That(tokenHandler.Requests[1].Body, Does.Contain("scope="));
+            Assert.That(tokenHandler.Requests[1].Body, Does.Contain("unitgroups.read"));
+            Assert.That(tokenHandler.Requests[1].Body, Does.Not.Contain("manage"));
+            Assert.That(tokenHandler.Requests[1].Body, Does.Not.Contain("admin"));
+            Assert.That(tokenHandler.Requests[1].Body, Does.Not.Contain("reservations"));
+        }
+
+        [Test]
         public async Task TokenProvider_RejectsPendingPlaceholder_AndDoesNotLeakSecretOnError()
         {
             var tokenHandler = new MockHttpMessageHandler(_ => MockHttpMessageHandler.Status(HttpStatusCode.Unauthorized));

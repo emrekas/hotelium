@@ -6,19 +6,29 @@ namespace Hotelium.Infrastructure.Apaleo
 {
     /// <summary>
     /// Configuration options for the strictly read-only Apaleo adapter.
-    /// Base API URL and OAuth2 token URL are not specified in docs/api/ and remain Pending verification.
+    /// Defaults use the verified Apaleo production/sandbox API and OAuth2 token URLs.
     /// </summary>
     public sealed class ApaleoOptions
     {
         /// <summary>
-        /// Placeholder value indicating the Apaleo API base URL is Pending verification.
+        /// Verified Apaleo API base URL.
         /// Override via configuration, <see cref="ProviderCredentials.BaseUrl"/>, or HOTELIUM_APALEO_BASE_URL.
+        /// </summary>
+        public const string DefaultBaseUrl = "https://api.apaleo.com";
+
+        /// <summary>
+        /// Verified Apaleo OAuth2 token endpoint URL.
+        /// Override via configuration, <see cref="ProviderCredentials.TokenUrl"/>, or HOTELIUM_APALEO_TOKEN_URL.
+        /// </summary>
+        public const string DefaultTokenUrl = "https://identity.apaleo.com/connect/token";
+
+        /// <summary>
+        /// Legacy placeholder sentinel rejected by URL validation when explicitly supplied.
         /// </summary>
         public const string PendingBaseUrlPlaceholder = "https://PENDING_VERIFICATION";
 
         /// <summary>
-        /// Placeholder value indicating the Apaleo OAuth2 token URL is Pending verification.
-        /// Override via configuration, <see cref="ProviderCredentials.TokenUrl"/>, or HOTELIUM_APALEO_TOKEN_URL.
+        /// Legacy placeholder sentinel rejected by URL validation when explicitly supplied.
         /// </summary>
         public const string PendingTokenUrlPlaceholder = "https://PENDING_VERIFICATION";
 
@@ -34,14 +44,14 @@ namespace Hotelium.Infrastructure.Apaleo
         };
 
         /// <summary>
-        /// Apaleo API base URL (Pending verification — must be overridden before live calls).
+        /// Apaleo API base URL. Defaults to <see cref="DefaultBaseUrl"/>.
         /// </summary>
-        public string BaseUrl { get; set; } = PendingBaseUrlPlaceholder;
+        public string BaseUrl { get; set; } = DefaultBaseUrl;
 
         /// <summary>
-        /// OAuth2 client-credentials token endpoint URL (Pending verification — must be overridden before live calls).
+        /// OAuth2 client-credentials token endpoint URL. Defaults to <see cref="DefaultTokenUrl"/>.
         /// </summary>
-        public string TokenUrl { get; set; } = PendingTokenUrlPlaceholder;
+        public string TokenUrl { get; set; } = DefaultTokenUrl;
 
         /// <summary>
         /// Items per page requested on paginated GET endpoints (1..500, default 500).
@@ -80,7 +90,14 @@ namespace Hotelium.Infrastructure.Apaleo
         public bool IncludeUnitAttributes { get; set; } = false;
 
         /// <summary>
-        /// Optional toggle to include read-only optional scopes in the OAuth token request.
+        /// Whether to send an explicit <c>scope</c> parameter on OAuth2 client_credentials token requests.
+        /// Defaults to <c>false</c> because Apaleo Identity Connect issues pre-configured client scopes
+        /// (and fine-grained clients reject explicit API scopes with <c>invalid_scope</c>).
+        /// </summary>
+        public bool SendExplicitScopes { get; set; } = false;
+
+        /// <summary>
+        /// Optional toggle to include read-only optional scopes when <see cref="SendExplicitScopes"/> is <c>true</c>.
         /// </summary>
         public bool RequestOptionalReadScopes { get; set; } = false;
 
@@ -93,6 +110,11 @@ namespace Hotelium.Infrastructure.Apaleo
 
         public string BuildScopeString()
         {
+            if (!SendExplicitScopes)
+            {
+                return string.Empty;
+            }
+
             if (!RequestOptionalReadScopes)
             {
                 return string.Join(" ", CoreReadOnlyScopes);

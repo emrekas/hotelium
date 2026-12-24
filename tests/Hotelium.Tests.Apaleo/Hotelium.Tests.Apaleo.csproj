@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hotelium.Infrastructure.Apaleo\Hotelium.Infrastructure.Apaleo.csproj" />
     <ProjectReference Include="..\..\src\Hotelium.Application\Hotelium.Application.csproj" />
+    <ProjectReference Include="..\..\src\Hotelium.Infrastructure.Persistence\Hotelium.Infrastructure.Persistence.csproj" />
   </ItemGroup>
 </Project>
