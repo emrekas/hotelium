@@ -1,0 +1,355 @@
+{
+  "version": "1.0.0",
+  "startingCash": 60000,
+  "overdraftLimit": -5000,
+  "overdraftGraceDays": 14,
+  "startingReputation": 50.0,
+  "startingMinuteOfDay": 420,
+  "defaultCheckInMinuteOfDay": 900,
+  "defaultCheckOutMinuteOfDay": 660,
+  "defaultGridWidth": 20,
+  "defaultGridHeight": 16,
+  "defaultEntranceX": 10,
+  "defaultEntranceY": 0,
+  "tier3ExpandWidth": 8,
+  "tier3ExpandHeight": 4,
+  "tier3ExpandCost": 15000,
+  "demolishRefundRatio": 0.50,
+  "candidateRefreshFee": 100,
+  "candidateRefreshDays": 7,
+  "candidatesPerRole": 3,
+  "defaultShiftDurationMinutes": 480,
+  "missingHousekeepingRoomCleaningMultiplier": 2.0,
+  "missingStaffRoomFatigueMultiplier": 2.0,
+  "missingStaffRoomDailyMoraleDecay": 4.0,
+  "lowMoraleSpeedThreshold": 40.0,
+  "lowMoraleSpeedMultiplier": 0.75,
+  "resignMoraleThreshold": 20.0,
+  "lowMoraleWarningDays": 3,
+  "lowMoraleResignDays": 7,
+  "highFatigueThreshold": 80.0,
+  "highFatigueSpeedMultiplier": 0.70,
+  "fatigueGainPerWorkMinute": 0.18,
+  "fatigueRecoveryPerRestMinute": 1.0,
+  "salarySkillMin": 20.0,
+  "salarySkillMax": 100.0,
+  "salarySkillMinMultiplier": 0.70,
+  "salarySkillMaxMultiplier": 1.30,
+  "baseDailyUtilities": 35,
+  "utilitiesPerRoom": 4,
+  "cleaningSuppliesCost": 6,
+  "minorRepairCost": 45,
+  "outOfOrderRepairCost": 180,
+  "emergencyRepairCost": 250,
+  "wearPerOccupiedNight": 6.0,
+  "outOfServiceWearThreshold": 60.0,
+  "outOfOrderWearThreshold": 85.0,
+  "baseCleaningMinutes": 45.0,
+  "baseCheckInMinutes": 10.0,
+  "baseCheckOutMinutes": 8.0,
+  "baseMinorRepairMinutes": 30.0,
+  "baseOutOfOrderRepairMinutes": 60.0,
+  "baseInspectionMinutes": 10.0,
+  "baseDemandInquiriesPerDay": 5.5,
+  "dayOfWeekDemandMultipliers": [ 1.0, 1.0, 1.0, 1.0, 1.2, 1.2, 1.0 ],
+  "reputationEmaNewWeight": 0.08,
+  "minRateMultiplier": 0.50,
+  "maxRateMultiplier": 2.00,
+  "elasticityOffset": 0.85,
+  "elasticitySlope": 1.80,
+  "minBookingConversion": 0.05,
+  "maxBookingConversion": 0.98,
+  "maxConcurrentLoans": 2,
+  "payrollCycleDays": 30,
+  "enableInspectionStep": false,
+  "currencyDisplayMode": "OneToOne",
+  "defaultStartMode": "EmptyGridWithStarterStub",
+  "satisfactionWeights": {
+    "cleanliness": 0.30,
+    "roomQuality": 0.20,
+    "checkInService": 0.20,
+    "valueForMoney": 0.20,
+    "facilities": 0.10
+  },
+  "roomCategoryCosts": [
+    {
+      "category": "Corridor",
+      "minWidth": 1,
+      "minHeight": 1,
+      "costPerTile": 60,
+      "fixtureKitCost": 0,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "Reception",
+      "minWidth": 3,
+      "minHeight": 3,
+      "costPerTile": 120,
+      "fixtureKitCost": 1200,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "HousekeepingRoom",
+      "minWidth": 2,
+      "minHeight": 3,
+      "costPerTile": 100,
+      "fixtureKitCost": 800,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "StaffRoom",
+      "minWidth": 3,
+      "minHeight": 3,
+      "costPerTile": 100,
+      "fixtureKitCost": 1000,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "Restaurant",
+      "minWidth": 5,
+      "minHeight": 6,
+      "costPerTile": 250,
+      "fixtureKitCost": 8000,
+      "unlockTier": "Tier4Upscale"
+    }
+  ],
+  "roomArchetypes": [
+    {
+      "archetype": "StandardSingle",
+      "minWidth": 3,
+      "minHeight": 4,
+      "costPerTile": 180,
+      "fixtureKitCost": 2040,
+      "baseNightlyPrice": 90,
+      "maxOccupancy": 1,
+      "baseQuality": 50.0,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "archetype": "StandardDouble",
+      "minWidth": 3,
+      "minHeight": 4,
+      "costPerTile": 200,
+      "fixtureKitCost": 3000,
+      "baseNightlyPrice": 125,
+      "maxOccupancy": 2,
+      "baseQuality": 58.0,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "archetype": "Family",
+      "minWidth": 4,
+      "minHeight": 4,
+      "costPerTile": 220,
+      "fixtureKitCost": 3800,
+      "baseNightlyPrice": 165,
+      "maxOccupancy": 4,
+      "baseQuality": 68.0,
+      "unlockTier": "Tier2Boutique"
+    },
+    {
+      "archetype": "Deluxe",
+      "minWidth": 4,
+      "minHeight": 4,
+      "costPerTile": 260,
+      "fixtureKitCost": 4040,
+      "baseNightlyPrice": 195,
+      "maxOccupancy": 2,
+      "baseQuality": 78.0,
+      "unlockTier": "Tier2Boutique"
+    },
+    {
+      "archetype": "Suite",
+      "minWidth": 4,
+      "minHeight": 6,
+      "costPerTile": 350,
+      "fixtureKitCost": 5100,
+      "baseNightlyPrice": 310,
+      "maxOccupancy": 4,
+      "baseQuality": 92.0,
+      "unlockTier": "Tier3CityHotel"
+    }
+  ],
+  "staffRoles": [
+    {
+      "role": "Receptionist",
+      "baseMonthlySalary": 2400
+    },
+    {
+      "role": "Housekeeper",
+      "baseMonthlySalary": 2100
+    },
+    {
+      "role": "MaintenanceTechnician",
+      "baseMonthlySalary": 2610
+    }
+  ],
+  "guestSegments": [
+    {
+      "segment": "Business",
+      "shareWeight": 0.25,
+      "minPartySize": 1,
+      "maxPartySize": 1,
+      "minNights": 1,
+      "maxNights": 2,
+      "priceSensitivity": 0.35,
+      "serviceExpectation": 0.75,
+      "fairPriceMultiplier": 1.05,
+      "preferredArchetypes": [ "StandardSingle", "Deluxe" ]
+    },
+    {
+      "segment": "Tourist",
+      "shareWeight": 0.30,
+      "minPartySize": 1,
+      "maxPartySize": 2,
+      "minNights": 2,
+      "maxNights": 3,
+      "priceSensitivity": 0.55,
+      "serviceExpectation": 0.55,
+      "fairPriceMultiplier": 1.00,
+      "preferredArchetypes": [ "StandardDouble" ]
+    },
+    {
+      "segment": "Family",
+      "shareWeight": 0.15,
+      "minPartySize": 3,
+      "maxPartySize": 4,
+      "minNights": 3,
+      "maxNights": 5,
+      "priceSensitivity": 0.70,
+      "serviceExpectation": 0.60,
+      "fairPriceMultiplier": 0.95,
+      "preferredArchetypes": [ "Family", "Suite" ]
+    },
+    {
+      "segment": "EventVisitor",
+      "shareWeight": 0.10,
+      "minPartySize": 1,
+      "maxPartySize": 2,
+      "minNights": 1,
+      "maxNights": 3,
+      "priceSensitivity": 0.25,
+      "serviceExpectation": 0.50,
+      "fairPriceMultiplier": 1.15,
+      "preferredArchetypes": [ "StandardSingle", "StandardDouble", "Deluxe" ]
+    },
+    {
+      "segment": "Luxury",
+      "shareWeight": 0.05,
+      "minPartySize": 1,
+      "maxPartySize": 2,
+      "minNights": 2,
+      "maxNights": 4,
+      "priceSensitivity": 0.15,
+      "serviceExpectation": 0.90,
+      "fairPriceMultiplier": 1.25,
+      "preferredArchetypes": [ "Deluxe", "Suite" ]
+    },
+    {
+      "segment": "Budget",
+      "shareWeight": 0.10,
+      "minPartySize": 1,
+      "maxPartySize": 2,
+      "minNights": 1,
+      "maxNights": 2,
+      "priceSensitivity": 0.90,
+      "serviceExpectation": 0.35,
+      "fairPriceMultiplier": 0.85,
+      "preferredArchetypes": [ "StandardSingle" ]
+    },
+    {
+      "segment": "LongStay",
+      "shareWeight": 0.05,
+      "minPartySize": 1,
+      "maxPartySize": 1,
+      "minNights": 7,
+      "maxNights": 14,
+      "priceSensitivity": 0.50,
+      "serviceExpectation": 0.50,
+      "fairPriceMultiplier": 0.92,
+      "preferredArchetypes": [ "StandardSingle", "StandardDouble" ]
+    }
+  ],
+  "loanTiers": [
+    {
+      "tier": "Starter",
+      "principal": 25000,
+      "monthlyInterestRate": 0.01,
+      "termMonths": 30,
+      "minReputation": 0.0,
+      "minProfitableMonths": 0,
+      "requiredProgressionTier": "Tier1Startup"
+    },
+    {
+      "tier": "Growth",
+      "principal": 75000,
+      "monthlyInterestRate": 0.0085,
+      "termMonths": 48,
+      "minReputation": 55.0,
+      "minProfitableMonths": 1,
+      "requiredProgressionTier": "Tier2Boutique"
+    },
+    {
+      "tier": "Expansion",
+      "principal": 200000,
+      "monthlyInterestRate": 0.007,
+      "termMonths": 60,
+      "minReputation": 70.0,
+      "minProfitableMonths": 3,
+      "requiredProgressionTier": "Tier3CityHotel"
+    }
+  ],
+  "marketingTiers": [
+    {
+      "tier": "None",
+      "dailyCost": 0,
+      "demandMultiplier": 1.0,
+      "minReputation": 0.0,
+      "requiredProgressionTier": "Tier1Startup"
+    },
+    {
+      "tier": "LocalListings",
+      "dailyCost": 50,
+      "demandMultiplier": 1.15,
+      "minReputation": 0.0,
+      "requiredProgressionTier": "Tier1Startup"
+    },
+    {
+      "tier": "CityAds",
+      "dailyCost": 120,
+      "demandMultiplier": 1.35,
+      "minReputation": 45.0,
+      "requiredProgressionTier": "Tier2Boutique"
+    },
+    {
+      "tier": "TravelCampaigns",
+      "dailyCost": 300,
+      "demandMultiplier": 1.70,
+      "minReputation": 65.0,
+      "requiredProgressionTier": "Tier3CityHotel"
+    }
+  ],
+  "progressionTiers": [
+    {
+      "tier": "Tier1Startup",
+      "minBookableRooms": 0,
+      "minReputation": 0.0,
+      "minProfitableMonths": 0,
+      "minCash": 0
+    },
+    {
+      "tier": "Tier2Boutique",
+      "minBookableRooms": 8,
+      "minReputation": 55.0,
+      "minProfitableMonths": 1,
+      "minCash": 0
+    },
+    {
+      "tier": "Tier3CityHotel",
+      "minBookableRooms": 14,
+      "minReputation": 65.0,
+      "minProfitableMonths": 0,
+      "minCash": 100000
+    }
+  ]
+}
