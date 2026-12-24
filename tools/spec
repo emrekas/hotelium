@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""spec - compact lookups over the generated API docs (docs/api). Never reads the raw specs
+unless --depth is given (then the specs are parsed in-process to re-render; nothing is dumped raw).
+
+  spec search <terms> [--ops|--schemas] [-n N]   ranked one-line hits (max 10)
+  spec op <operationId|svc/opId> [--depth N]     operation card
+  spec schema <Name|svc/Name> [--depth N]        schema card
+  spec uses <SchemaName>                         operations that use it (direct + through nesting)
+  spec needs <operationId>                       operations that can supply its required ids
+  spec path <opA> <opB>                          shortest call chain through data-flow edges
+"""
+import argparse
+import collections
+import heapq
+import json
+import math
+import os
+import re
+import signal
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+DOCS = os.path.join(ROOT, "docs", "api")
+SPECS = os.path.join(ROOT, "specs")
+sys.path.insert(0, HERE)
+MAX_LINES = 140
+
+
+# ----------------------------------------------------------------------------- graph
+
+class G:
+    def __init__(self):
+        p = os.path.join(DOCS, "graph.json")
+        if not os.path.exists(p):
+            sys.exit("docs/api/graph.json missing - run: python tools/build_api_docs.py")
+        d = json.load(open(p, encoding="utf-8"))
+        self.nodes = d["nodes"]
+        self.edges = d["edges"]
+        self.ops = {k[3:]: v for k, v in self.nodes.items() if v["type"] == "operation"}
+        self.schemas = {k[7:]: v for k, v in self.nodes.items() if v["type"] == "schema"}
+        self.out = collections.defaultdict(list)   # from -> [(to, kind, via, conf)]
+        self.inc = collections.defaultdict(list)
+        for a, b, kind, via, conf in self.edges:
+            self.out[a].append((b, kind, via, conf))
+            self.inc[b].append((a, kind, via, conf))
+
+
+def words(s):
+    out = []
+    for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", s):
+        w = w.lower()
+        if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.append(w)
+    return out
+
+
+def op_line(g, key):
+    o = g.ops[key]
+    s = f" - {o['summary']}" if o["summary"] else ""
+    return f"{o['method']} {o['path']}{s} [{key}]"
+
+
+# ----------------------------------------------------------------------------- resolve names
+
+def resolve_op(g, name):
+    if name in g.ops:
+        return name
+    hits = [k for k in g.ops if k.split("/", 1)[1] == name]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        low = name.lower()
+        hits = [k for k in g.ops if k.split("/", 1)[1].lower() == low or k.lower() == low]
+        if len(hits) == 1:
+            return hits[0]
+    if not hits:
+        part = [k for k in g.ops if name.lower() in k.lower()]
+        msg = f"no operation '{name}'."
+        if part:
+            msg += " Did you mean: " + ", ".join(sorted(part)[:6])
+        else:
+            msg += " Try: spec search <terms>"
+        sys.exit(msg)
+    sys.exit(f"'{name}' is ambiguous: " + ", ".join(sorted(hits)))
+
+
+def resolve_schemas(g, name):
+    if name in g.schemas:
+        return [name]
+    hits = [k for k in g.schemas if k.split("/", 1)[1] == name]
+    if not hits:
+        low = name.lower()
+        hits = [k for k in g.schemas if k.lower() == low or k.split("/", 1)[1].lower() == low]
+    if not hits:
+        part = [k for k in g.schemas if name.lower() in k.lower()]
+        msg = f"no schema '{name}'."
+        msg += (" Did you mean: " + ", ".join(sorted(part)[:6])) if part else " Try: spec search <terms>"
+        sys.exit(msg)
+    return sorted(hits)
+
+
+# ----------------------------------------------------------------------------- output shaping
+
+LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+
+
+def delink(text, file_rel):
+    """[Name](rel/path.md) -> svc/Name so every reference is directly usable as a CLI argument."""
+    base = os.path.dirname(file_rel)
+
+    def sub(m):
+        label, target = m.group(1), m.group(2)
+        t = os.path.normpath(os.path.join(base, target)).replace(os.sep, "/")
+        parts = t.split("/")
+        if len(parts) == 3 and parts[0] in ("ops", "schemas"):
+            return f"{parts[1]}/{label}"
+        return label
+    return LINK.sub(sub, text)
+
+
+def emit(text, hint=""):
+    lines = text.rstrip("\n").split("\n")
+    if len(lines) > MAX_LINES:
+        extra = len(lines) - MAX_LINES
+        lines = lines[:MAX_LINES] + [f"... {extra} more lines cut{hint}"]
+    print("\n".join(lines))
+
+
+def read_doc(rel):
+    p = os.path.join(DOCS, rel)
+    return open(p, encoding="utf-8").read()
+
+
+# ----------------------------------------------------------------------------- commands
+
+def cmd_search(g, a):
+    terms = [t for x in a.terms for t in words(x)]
+    if not terms:
+        sys.exit("give some search terms")
+    docs = []
+    for k, o in g.ops.items():
+        if a.schemas:
+            break
+        text = (words(k.split("/", 1)[1]) * 3 + words(o["path"]) * 2 + words(o["summary"]) * 2
+                + words(o["tag"]) + words(o["service"]) + [w for r in o["required"] for w in words(r)])
+        docs.append(("op", k, text))
+    for k, s in g.schemas.items():
+        if a.ops:
+            break
+        text = words(s["name"]) * 3 + words(s["service"]) + [w for f in s["fields"] for w in words(f)]
+        docs.append(("schema", k, text))
+    N = len(docs)
+    avg = sum(len(d[2]) for d in docs) / max(N, 1)
+    df = collections.Counter()
+    for _t, _k, text in docs:
+        for w in set(text):
+            df[w] += 1
+    scored = []
+    for typ, k, text in docs:
+        tf = collections.Counter(text)
+        sc = 0.0
+        for q in terms:
+            if q not in tf:
+                continue
+            idf = math.log(1 + (N - df[q] + 0.5) / (df[q] + 0.5))
+            f = tf[q]
+            sc += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * len(text) / avg))
+        if sc > 0:
+            scored.append((-sc * (1.25 if typ == "op" else 1.0), typ, k))
+    scored.sort()
+    if not scored:
+        print("no hits")
+        return
+    for _s, typ, k in scored[: min(a.n, 10)]:
+        if typ == "op":
+            o = g.ops[k]
+            print(f"op     {o['method']} {o['path']} - {o['summary'] or '(no summary)'} [{k}]")
+        else:
+            s = g.schemas[k]
+            fl = s["fields"]
+            print(f"schema {k} ({len(fl)} field{'s' if len(fl) != 1 else ''}: {', '.join(fl[:5])}{'…' if len(fl) > 5 else ''})")
+
+
+def cmd_op(g, a):
+    k = resolve_op(g, a.name)
+    o = g.ops[k]
+    if a.depth is None:
+        emit(delink(read_doc(o["file"]), o["file"]), f"; full file: docs/api/{o['file']}")
+        return
+    import build_api_docs as B
+    m = B.load_model(SPECS)
+    B.build_graph(m)
+    op = m.ops[k]
+    emit(B.render_op(m, op, a.depth, B.Linker(None), B.standard_errors(m)))
+
+
+def cmd_schema(g, a):
+    keys = resolve_schemas(g, a.name)
+    if len(keys) > 1:
+        sigs = {g.schemas[k]["sig"] for k in keys}
+        if len(sigs) > 1:
+            print(f"'{a.name}' exists in {len(keys)} services with different shapes; pick one:")
+            for k in keys:
+                print(f"  {k} ({len(g.schemas[k]['fields'])} fields: {', '.join(g.schemas[k]['fields'][:5])})")
+            return
+        others = ", ".join(keys[1:])
+        print(f"(identical definition also in: {others})")
+    k = keys[0]
+    s = g.schemas[k]
+    if a.depth is None or a.depth == 1:
+        emit(delink(read_doc(s["file"]), s["file"]), f"; full file: docs/api/{s['file']}")
+        return
+    import build_api_docs as B
+    m = B.load_model(SPECS)
+    svc, name = k.split("/", 1)
+    emit(B.render_schema(m, svc, name, a.depth, B.Linker(None)))
+
+
+def reverse_refs(g):
+    par = collections.defaultdict(set)
+    for a, b, kind, _v, _c in g.edges:
+        if kind == "refs" and a != b:
+            par[b[7:]].add(a[7:])
+    return par
+
+
+def cmd_uses(g, a):
+    keys = resolve_schemas(g, a.name)
+    par = reverse_refs(g)
+    for k in keys:
+        direct = {"request": [], "response": []}
+        for src, kind, _v, _c in g.inc.get(f"schema:{k}", []):
+            if kind == "uses_request":
+                direct["request"].append(src[3:])
+            elif kind == "uses_response":
+                direct["response"].append(src[3:])
+        seen = {k: None}
+        dq = collections.deque([k])
+        via = {}
+        while dq:
+            cur = dq.popleft()
+            for p in sorted(par.get(cur, ())):
+                if p not in seen:
+                    seen[p] = cur
+                    dq.append(p)
+        indirect = {}
+        for sk in seen:
+            if sk == k:
+                continue
+            for src, kind, _v, _c in g.inc.get(f"schema:{sk}", []):
+                if kind in ("uses_request", "uses_response"):
+                    o = src[3:]
+                    if o not in indirect:
+                        indirect[o] = (sk, "req" if kind == "uses_request" else "resp")
+        print(f"== {k}: {len(direct['request']) + len(direct['response'])} direct, {len(indirect)} via nesting")
+        for lab in ("request", "response"):
+            for o in sorted(direct[lab])[:12]:
+                print(f"  {lab:8} {op_line(g, o)}")
+            if len(direct[lab]) > 12:
+                print(f"  ... +{len(direct[lab]) - 12} more {lab}")
+        shown = 0
+        for o in sorted(indirect)[:10]:
+            sk, w = indirect[o]
+            print(f"  via {sk.split('/', 1)[1]} ({w}) {op_line(g, o)}")
+            shown += 1
+        if len(indirect) > shown:
+            print(f"  ... +{len(indirect) - shown} more via nesting")
+        if len(keys) > 1 and k != keys[-1]:
+            print()
+
+
+def cmd_needs(g, a):
+    k = resolve_op(g, a.name)
+    o = g.ops[k]
+    print(op_line(g, k))
+    if not o["required"]:
+        print("no required id-like params (nothing to supply)")
+    got = collections.defaultdict(list)
+    for src, kind, via, conf in g.inc.get(f"op:{k}", []):
+        if kind == "produces_id_for":
+            got[via].append((src[3:], conf))
+    for label in o["required"]:
+        c = got.get(label)
+        if not c:
+            print(f"  {label}: no producer found in specs (supply it from user input / config)")
+            continue
+        print(f"  {label}:")
+        for src, conf in c:
+            print(f"    <- {op_line(g, src)}{' (weak match)' if conf == 'weak' else ''}")
+    others = sorted(set(got) - set(o["required"]))
+    for label in others:
+        print(f"  {label}: " + ", ".join(s for s, _c in got[label]))
+
+
+def cmd_path(g, a):
+    s, t = resolve_op(g, a.a), resolve_op(g, a.b)
+    if s == t:
+        print(op_line(g, s))
+        return
+
+    def search(src, dst):
+        pq = [(0, src, [])]
+        best = {src: 0}
+        while pq:
+            cost, cur, hops = heapq.heappop(pq)
+            if cur == dst:
+                return hops
+            for to, kind, via, conf in g.out.get(f"op:{cur}", []):
+                if kind != "produces_id_for":
+                    continue
+                to = to[3:]
+                c = cost + 1 + (0.01 if conf == "weak" else 0)
+                if c < best.get(to, 1e9):
+                    best[to] = c
+                    heapq.heappush(pq, (c, to, hops + [(cur, via, to)]))
+        return None
+
+    hops = search(s, t)
+    note = ""
+    if hops is None:
+        hops = search(t, s)
+        if hops is None:
+            print(f"no data-flow path between {s} and {t} (either direction)")
+            return
+        s, t = t, s
+        note = f"(no path {a.a} -> {a.b}; reverse direction exists: {a.b} can feed {a.a})"
+    if note:
+        print(note)
+    print(f"{len(hops) + 1} calls, in this order (each feeds the next):")
+    print(f"1. {op_line(g, s)}")
+    for i, (_f, via, to) in enumerate(hops, 2):
+        print(f"   | supplies {via}")
+        print(f"{i}. {op_line(g, to)}")
+
+
+def main():
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    ap = argparse.ArgumentParser(prog="spec", description="Lookups over docs/api (see docs/api/index.md)")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    p = sp.add_parser("search")
+    p.add_argument("terms", nargs="+")
+    p.add_argument("--ops", action="store_true")
+    p.add_argument("--schemas", action="store_true")
+    p.add_argument("-n", type=int, default=10)
+    p = sp.add_parser("op")
+    p.add_argument("name")
+    p.add_argument("--depth", type=int)
+    p = sp.add_parser("schema")
+    p.add_argument("name")
+    p.add_argument("--depth", type=int)
+    p = sp.add_parser("uses")
+    p.add_argument("name")
+    p = sp.add_parser("needs")
+    p.add_argument("name")
+    p = sp.add_parser("path")
+    p.add_argument("a")
+    p.add_argument("b")
+    a = ap.parse_args()
+    g = G()
+    {"search": cmd_search, "op": cmd_op, "schema": cmd_schema, "uses": cmd_uses,
+     "needs": cmd_needs, "path": cmd_path}[a.cmd](g, a)
+
+
+if __name__ == "__main__":
+    main()

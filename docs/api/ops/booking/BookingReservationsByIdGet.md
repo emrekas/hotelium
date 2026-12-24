@@ -1,0 +1,240 @@
+# GET /booking/v1/reservations/{id}
+BookingReservationsByIdGet | service: booking | tag: Reservation | kind: read
+Summary: Returns a specific reservation.
+Retrieves a reservation, specified by its ID.
+Auth: oauth2, any of scopes: reservations.read, reservations.manage, admin | fine-grained permission: core.reservations.read
+
+## Parameters
+- id (path, string, req) - Id of the reservation to be retrieved.
+- expand (query, array<string>, opt) enum: timeSlices|services|booker|actions|company|assignedUnits - List of all embedded resources that should be expanded in the response. Possible values are: timeSlices, services, booker, actions, company, assignedUnits. All other values will be silently ignored.
+
+## Responses
+200 Success -> [ReservationModel](../../schemas/booking/ReservationModel.md)
+- id (string, req) - Reservation id
+- bookingId (string, req) - Booking id
+- blockId (string, null) - Block id
+- groupName (string, null) - Name of the group
+- status (string, req) enum: Confirmed|InHouse|CheckedOut|Canceled|NoShow - Status of the reservation
+- checkInTime (string(date-time), null) - Time of check-in
+- checkOutTime (string(date-time), null) - Time of check-out
+- cancellationTime (string(date-time), null) - Time of cancellation, if the reservation was canceled
+- noShowTime (string(date-time), null) - Time of setting no-show reservation status
+- unit ([EmbeddedUnitModel](../../schemas/booking/EmbeddedUnitModel.md))
+  - id (string, req) - The unit id
+  - name (string, null) - The name for the unit
+  - description (string, null) - The description for the unit
+  - unitGroupId (string, null) - The unit group id
+- property ([EmbeddedPropertyModel](../../schemas/booking/EmbeddedPropertyModel.md), req)
+  - id (string, req) - The property id
+  - code (string, null) - The code for the property that can be shown in reports and table views
+  - name (string, null) - The name for the property
+  - description (string, ro, null) - The description for the property
+- ratePlan ([EmbeddedRatePlanModel](../../schemas/booking/EmbeddedRatePlanModel.md), req)
+  - id (string, req) - The rate plan id
+  - code (string, null) - The code for the rate plan that can be shown in reports and table views
+  - name (string, null) - The name for the rate plan
+  - description (string, null) - The description for the rate plan
+  - isSubjectToCityTax (boolean, req) - Whether the rate plan is subject to city tax or not
+- unitGroup ([EmbeddedUnitGroupModel](../../schemas/booking/EmbeddedUnitGroupModel.md), req)
+  - id (string, req) - The unit group id
+  - code (string, null) - The code for the unit group that can be shown in reports and table views
+  - name (string, null) - The name for the unit group
+  - description (string, null) - The description for the unit group
+  - type (string, null) enum: BedRoom|MeetingRoom|EventSpace|ParkingLot|Other - The unit group type
+- totalGrossAmount ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+  - amount (number(double), req)
+  - currency (string, req)
+- arrival (string(date-time), req) - Date of arrival
+- departure (string(date-time), req) - Date of departure
+- created (string(date-time), req) - Date of creation
+- modified (string(date-time), req) - Date of last modification
+- adults (integer(int32), req) - Number of adults
+- childrenAges (array<integer(int32)>, null) - The ages of the children
+- comment (string, null) - Additional information and comments
+- guestComment (string, null) - Additional information and comment by the guest
+- externalCode (string, null) - Code in external system
+- channelCode (string, req) enum: Direct|BookingCom|Ibe|ChannelManager|Expedia|Homelike|Hrs|AltoVita|DesVu|Gimsi - Channel code Deprecated values: Homelike: Homelike channel is deprecated and no longer accepts new bookings or rate plans.
+- source (string, null) - Source of the reservation (e.g Hotels.com, Orbitz, etc.)
+- primaryGuest ([GuestModel](../../schemas/booking/GuestModel.md))
+  - title (string, null) enum: Mr|Ms|Dr|Prof|Mrs|Other - Title of the guest
+  - gender (string, null) enum: Female|Male|Other|Unknown - Gender of the guest Allowed values for this field depend on the country in which the property is located. Use /booking/v1/types/Gender/allowed-values to check what values are allowed.
+  - firstName (string, null) - First name of the guest
+  - middleInitial (string, null) - Middle initial of the guest
+  - lastName (string, req) [len 1..] - Last name of the guest
+  - secondLastName (string, null) - Second last name of the guest
+  - email (string, null) - Email address of the guest
+  - phone (string, null) - Phone number of the guest
+  - address ([PersonAddressModel](../../schemas/booking/PersonAddressModel.md))
+  - nationalityCountryCode (string, null) - The guest's nationality, in ISO 3166-1 alpha-2 code
+  - identificationNumber (string, null) - The guest's identification number for the given identificationType.
+  - identificationAdditionalNumber (string, null) - The guest's additional identification number for the given identificationType.
+  - identificationIssueDate (string(date), null) - The issue date of the guest's identification document.
+  - identificationExpiryDate (string(date), null) - The expiry date of the guest's identification document.
+  - identificationIssuePlace (string, null) - The issue place of the guest's identification document.
+  - identificationType (string, null) enum: SocialInsuranceNumber|PassportNumber|IdNumber|DriverLicenseNumber|VisaNumber|ForeignerIdentityNumber|TaxIdentificationNumber|Other - The type of the identificationNumber Allowed values for this field depend on the country in which the property is located. Use /booking/v1/types/IdentificationType/allowed-values to check what values are allowed.
+  - personalTaxId (string, null) - The personal tax id of the guest
+  - company ([PersonCompanyModel](../../schemas/booking/PersonCompanyModel.md))
+  - preferredLanguage (string, null) - ISO 639-1 language code (the language, not the country code): e.g. vi not vn, ja not jp, cs not cz, zh not cn.
+  - birthDate (string(date), null) - Guest's birthdate
+  - birthPlace (string, null) - Guest's place of birth
+  - birthFirstName (string, null) - Guest's first name right after birth
+  - birthLastName (string, null) - Guest's last name right after birth
+  - motherFirstName (string, null) - Guest's mother's first name
+  - motherLastName (string, null) - Guest's mother's last name
+  - borderCrossingPlace (string, null) - The place through which the guest crossed the border
+  - borderCrossingDate (string(date), null) - Date on which the guest crossed the border
+  - nextDestination (string, null) - The guest's next destination address
+  - relationshipToPrimaryGuest (string, null) enum: Grandparent|Grandchild|GreatGrandparent|GreatGrandchild|Parent|Child|Sibling|ParentInLaw|ChildInLaw|SiblingInLaw|Spouse|UncleOrAunt|NephewOrNiece|Guardian|Other - The relationship of the guest to the primary guest.
+  - vehicleRegistration ([VehicleRegistrationModel](../../schemas/booking/VehicleRegistrationModel.md))
+- additionalGuests (array<[GuestModel](../../schemas/booking/GuestModel.md)>, null) - Additional guests of the reservation.
+  - title (string, null) enum: Mr|Ms|Dr|Prof|Mrs|Other - Title of the guest
+  - gender (string, null) enum: Female|Male|Other|Unknown - Gender of the guest Allowed values for this field depend on the country in which the property is located. Use /booking/v1/types/Gender/allowed-values to check what values are allowed.
+  - firstName (string, null) - First name of the guest
+  - middleInitial (string, null) - Middle initial of the guest
+  - lastName (string, req) [len 1..] - Last name of the guest
+  - secondLastName (string, null) - Second last name of the guest
+  - email (string, null) - Email address of the guest
+  - phone (string, null) - Phone number of the guest
+  - address ([PersonAddressModel](../../schemas/booking/PersonAddressModel.md))
+  - nationalityCountryCode (string, null) - The guest's nationality, in ISO 3166-1 alpha-2 code
+  - identificationNumber (string, null) - The guest's identification number for the given identificationType.
+  - identificationAdditionalNumber (string, null) - The guest's additional identification number for the given identificationType.
+  - identificationIssueDate (string(date), null) - The issue date of the guest's identification document.
+  - identificationExpiryDate (string(date), null) - The expiry date of the guest's identification document.
+  - identificationIssuePlace (string, null) - The issue place of the guest's identification document.
+  - identificationType (string, null) enum: SocialInsuranceNumber|PassportNumber|IdNumber|DriverLicenseNumber|VisaNumber|ForeignerIdentityNumber|TaxIdentificationNumber|Other - The type of the identificationNumber Allowed values for this field depend on the country in which the property is located. Use /booking/v1/types/IdentificationType/allowed-values to check what values are allowed.
+  - personalTaxId (string, null) - The personal tax id of the guest
+  - company ([PersonCompanyModel](../../schemas/booking/PersonCompanyModel.md))
+  - preferredLanguage (string, null) - ISO 639-1 language code (the language, not the country code): e.g. vi not vn, ja not jp, cs not cz, zh not cn.
+  - birthDate (string(date), null) - Guest's birthdate
+  - birthPlace (string, null) - Guest's place of birth
+  - birthFirstName (string, null) - Guest's first name right after birth
+  - birthLastName (string, null) - Guest's last name right after birth
+  - motherFirstName (string, null) - Guest's mother's first name
+  - motherLastName (string, null) - Guest's mother's last name
+  - borderCrossingPlace (string, null) - The place through which the guest crossed the border
+  - borderCrossingDate (string(date), null) - Date on which the guest crossed the border
+  - nextDestination (string, null) - The guest's next destination address
+  - relationshipToPrimaryGuest (string, null) enum: Grandparent|Grandchild|GreatGrandparent|GreatGrandchild|Parent|Child|Sibling|ParentInLaw|ChildInLaw|SiblingInLaw|Spouse|UncleOrAunt|NephewOrNiece|Guardian|Other - The relationship of the guest to the primary guest.
+  - vehicleRegistration ([VehicleRegistrationModel](../../schemas/booking/VehicleRegistrationModel.md))
+- booker ([BookerModel](../../schemas/booking/BookerModel.md))
+  - title (string, null) enum: Mr|Ms|Dr|Prof|Mrs|Other - Title of the booker
+  - gender (string, null) enum: Female|Male|Other|Unknown - Gender of the booker
+  - firstName (string, null) - First name of the booker
+  - middleInitial (string, null) - Middle initial of the booker
+  - lastName (string, req) [len 1..] - Last name of the booker
+  - email (string, null) - Email address of the booker
+  - phone (string, null) - Phone number of the booker
+  - address ([PersonAddressModel](../../schemas/booking/PersonAddressModel.md))
+  - nationalityCountryCode (string, null) - The booker's nationality, in ISO 3166-1 alpha-2 code
+  - identificationNumber (string, null) - The booker's identification number for the given identificationType.
+  - identificationIssueDate (string(date), null) - The issue date of the booker's identification document.
+  - identificationExpiryDate (string(date), null) - The expiry date of the booker's identification document.
+  - identificationType (string, null) enum: SocialInsuranceNumber|PassportNumber|IdNumber|DriverLicenseNumber|VisaNumber|ForeignerIdentityNumber|TaxIdentificationNumber|Other - The type of the identificationNumber
+  - company ([PersonCompanyModel](../../schemas/booking/PersonCompanyModel.md))
+  - preferredLanguage (string, null) - ISO 639-1 language code (the language, not the country code): e.g. vi not vn, ja not jp, cs not cz, zh not cn.
+  - birthDate (string(date), null) - Birth date
+  - birthPlace (string, null) - The place of birth
+- paymentAccount ([PaymentAccountModel](../../schemas/booking/PaymentAccountModel.md))
+  - accountNumber (string, null) - The account number (e.g. masked credit card number or last 4 digits)
+  - accountHolder (string, null) - The account holder (e.g. card holder)
+  - expiryMonth (string, null) - The credit card's expiration month
+  - expiryYear (string, null) - The credit card's expiration year
+  - paymentMethod (string, null) - The payment method (e.g. Visa)
+  - payerEmail (string, null) - The email address of the shopper / customer
+  - payerReference (string, null) - The payer reference. It is used to make recurring captures and its usage is allowed only in the scope of the booking. For the reason above this is a write-only field.
+  - isVirtual (boolean) - Indicates if the payment account is a virtual credit card. If not specified it defaults to 'false'
+  - isActive (boolean, req) - Indicates if the payment account can be used for capturing payments. A payment account is active, when it has a valid payer reference set
+  - inactiveReason (string, null) - A reason why account is inactive
+- hasActivePaymentAccount (boolean) - True if the reservation has at least one active payment account, false otherwise. This is a read-only property and is not set by the client. It is used to determine if the reservation has an active payment account without having to retrieve the payment account details.
+- registeredCard ([RegisteredCardModel](../../schemas/booking/RegisteredCardModel.md))
+  - cardNumber (string, null) [len ..4] - The last 4 characters of the card number
+  - cardHolder (string, null) - The account holder (e.g. cardholder)
+  - expiryMonth (string, null) - The credit card's expiration month
+  - expiryYear (string, null) - The credit card's expiration year
+  - paymentMethod (string, null) - The payment method (e.g. Visa)
+  - payerEmail (string, null) - The email address of the shopper / customer
+  - note (string, null) - Optional information, e.g. about card activation or failure to do so
+  - isVirtual (boolean) - Indicates if the payment account is a virtual credit card.
+- timeSlices (array<[TimeSliceModel](../../schemas/booking/TimeSliceModel.md)>, null) - The list of time slices with the reserved units / unit groups for the stay
+  - from (string(date-time), req) - The start date and time for this time slice
+  - to (string(date-time), req) - The end date and time for this time slice
+  - serviceDate (string(date), req) - The service date for this time slice
+  - ratePlan ([EmbeddedRatePlanModel](../../schemas/booking/EmbeddedRatePlanModel.md), req)
+  - unitGroup ([EmbeddedUnitGroupModel](../../schemas/booking/EmbeddedUnitGroupModel.md), req)
+  - unit ([EmbeddedUnitModel](../../schemas/booking/EmbeddedUnitModel.md))
+  - baseAmount ([AmountModel](../../schemas/booking/AmountModel.md), req)
+  - totalGrossAmount ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+  - includedServices (array<[ReservationServiceModel](../../schemas/booking/ReservationServiceModel.md)>, null) - The list of services included in the rate plan (package elements)
+  - actions (array<[ActionModel[ReservationTimeSliceAction,NotAllowedReservationTimeSliceActionReason]](../../schemas/booking/ActionModel_ReservationTimeSliceAction_NotAllowedReservationTimeSliceActionReason.md)>, null) - The list of actions allowed for this time slice
+- services (array<[ReservationServiceItemModel](../../schemas/booking/ReservationServiceItemModel.md)>, null) - The list of additional services (extras, add-ons) reserved for the stay
+  - service ([ServiceModel](../../schemas/booking/ServiceModel.md), req)
+  - totalAmount ([AmountModel](../../schemas/booking/AmountModel.md), req)
+  - dates (array<[ServiceDateItemModel](../../schemas/booking/ServiceDateItemModel.md)>, req) - The dates the service will be delivered with its price
+- guaranteeType (string, req) enum: PM6Hold|CreditCard|Prepayment|Company|Ota - The strongest guarantee for the rate plans booked in this reservation
+- cancellationFee ([ReservationCancellationFeeModel](../../schemas/booking/ReservationCancellationFeeModel.md), req)
+  - id (string, req) - The id of the cancellation policy applied
+  - code (string, req) - The code of the cancellation policy applied
+  - name (string, req) [len 1..] - The name of the cancellation policy applied
+  - description (string, req) [len 1..] - The description of the cancellation policy applied
+  - dueDateTime (string(date-time), req) - The date and time the cancellation fee will be due. After that time this fee will be charged in case of cancellation
+  - fee ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+- noShowFee ([ReservationNoShowFeeModel](../../schemas/booking/ReservationNoShowFeeModel.md), req)
+  - id (string, req) - The id of the no-show policy applied
+  - code (string, req) - The code of the no-show policy applied
+  - name (string, req) [len 1..] - The name of the no-show policy applied
+  - description (string, req) [len 1..] - The description of the no-show policy applied
+  - fee ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+- travelPurpose (string, null) enum: Business|Leisure - The purpose of the trip, leisure or business
+- balance ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+  - amount (number(double), req)
+  - currency (string, req)
+- assignedUnits (array<[ReservationAssignedUnitModel](../../schemas/booking/ReservationAssignedUnitModel.md)>, null) - The list of units assigned to this reservation
+  - unit ([EmbeddedUnitModel](../../schemas/booking/EmbeddedUnitModel.md), req)
+  - timeRanges (array<[ReservationAssignedUnitTimeRangeModel](../../schemas/booking/ReservationAssignedUnitTimeRangeModel.md)>, req) - The time ranges for which the unit is assigned to the reservation
+- validationMessages (array<[ReservationValidationMessageModel](../../schemas/booking/ReservationValidationMessageModel.md)>, null) - Validation rules are applied to reservations during their lifetime. For example a reservation that was created while the house or unit group is already fully booked. Whenever a rule was or is currently violated, a validation message will be added to this list. They can be deleted whenever the hotel staff worked them off.
+  - category (string, req) enum: OfferNotAvailable|AutoUnitAssignment|GuestLoyalty - The message category
+  - code (string, req) enum: UnitGroupFullyBooked|UnitGroupCapacityExceeded|RatePlanRestrictionsViolated|RatePlanSurchargesNotSet|RateRestrictionsViolated|RatePlanChannelNotSet|RatesNotSet|BlockFullyBooked|UnitMoved|IncludedServicesAmountExceededRateAmount|RatePlanCompanyRestrictionsViolated|ServiceFullyBooked|RateDoesNotSatifyHurdles|LoyaltyMembershipNotRecognized - The message Code
+  - message (string, req) [len 1..] - The message description
+- actions (array<[ActionModel[ReservationAction,NotAllowedReservationActionReason]](../../schemas/booking/ActionModel_ReservationAction_NotAllowedReservationActionReason.md)>, null) - The list of actions for this reservation
+  - action (string, req) enum: CheckIn|CheckOut|Cancel|AmendTimeSlices|AmendArrival|AmendDeparture|NoShow|AssignUnit|UnassignUnit|RemoveCityTax|AddCityTax|RemoveService|AddService|CheckInRevert|LockUnit|UnlockUnit|NoShowRevert
+  - isAllowed (boolean, req)
+  - reasons (array<[ActionReasonModel[NotAllowedReservationActionReason]](../../schemas/booking/ActionReasonModel_NotAllowedReservationActionReason.md)>, null)
+- company ([EmbeddedCompanyModel](../../schemas/booking/EmbeddedCompanyModel.md))
+  - id (string, req) - The company ID
+  - code (string, null) - The code of the company
+  - name (string, null) - The name of the company
+  - canCheckOutOnAr (boolean, null) - Whether or not the company can check out on AR
+- corporateCode (string, null) - Corporate code provided during creation. Used to find offers during amend.
+- allFoliosHaveInvoice (boolean) - Whether all folios of a reservation have an invoice
+- taxDetails (array<[TaxDetailModel](../../schemas/booking/TaxDetailModel.md)>, req) - Tax breakdown, displaying net and tax amount for each VAT type
+  - vatType (string, req) enum: Null|VeryReduced|Reduced|Normal|Without|Special|Special1|Special2|ReducedCovid19|NormalCovid19|Mixed
+  - vatPercent (number(double), req)
+  - net ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+  - tax ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+- hasCityTax (boolean, req) - Whether the city tax has already been added to the reservation. Set to false, if the property does not have city tax configured
+- commission ([CommissionModel](../../schemas/booking/CommissionModel.md))
+  - commissionAmount ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+  - beforeCommissionAmount ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md))
+- promoCode (string, null) - The promo code associated with a certain special offer used to create the reservation
+- payableAmount ([PayableAmountModel](../../schemas/booking/PayableAmountModel.md), req)
+  - guest ([MonetaryValueModel](../../schemas/booking/MonetaryValueModel.md), req)
+- isPreCheckedIn (boolean) - Indicates whether the reservation is marked as pre-checked-in or not.
+- isOpenForCharges (boolean, req) - Whether the reservation can accept charges on its folios. This is purely informational and no validation is performed on this field. Defaults to true.
+- marketSegment ([EmbeddedMarketSegmentModel](../../schemas/booking/EmbeddedMarketSegmentModel.md))
+  - id (string, req) - The market segment id
+  - code (string, null) - The market segment code
+  - name (string, null) - The market segment name
+- externalReferences ([ExternalReferencesModel](../../schemas/booking/ExternalReferencesModel.md))
+  - globalDistributionSystemId (string, null) - The ID of the global distribution system.
+  - onlineTravelAgencyId (string, null) - The ID of the online travel agency.
+  - onlineBookingToolId (string, null) - The ID of the online booking tool.
+  - channelManagerId (string, null) - The ID of the channel manager.
+  - centralReservationSystemId (string, null) - The Central Reservation System Identifier
+  - legacyId (string, null) - The ID of the legacy PMS system.
+- isUnitAssignmentLocked (boolean) - Indicates whether the unit assignments for this reservation are locked
+
+## Errors
+standard: 400 401 403 404 422 499 500 503 (see ../../errors.md)
+
+Related: schemas: [ReservationModel](../../schemas/booking/ReservationModel.md) ; needs: id <- [BookingBookingsByIdReservationsPost](BookingBookingsByIdReservationsPost.md), [BookingGroupsByIdReservationsPost](BookingGroupsByIdReservationsPost.md), [BookingReservationsGet](BookingReservationsGet.md)

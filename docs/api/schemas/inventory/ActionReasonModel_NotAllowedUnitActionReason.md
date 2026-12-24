@@ -1,0 +1,9 @@
+# inventory/ActionReasonModel[NotAllowedUnitActionReason]
+type: object | 2 ops
+
+## Fields
+- code (string, req) enum: DeleteNotAllowedOnArchivedUnit|DeleteNotAllowedBecauseUnitIsReferenced|DeleteNotAllowedBecauseUnitIsPartOfConnectingUnit|DeleteNotAllowedBecauseUnitWasPartOfArchivedCombinedUnit|UnitAlreadyArchived|ArchiveNotAllowedBecauseUnitCanBeDeleted|ArchiveNotAllowedBecauseAssignedToInHouseReservation|ArchiveNotAllowedBecauseAssignedToFutureConfirmedReservation|ArchiveNotAllowedBecauseLinkedToActiveOrFutureMaintenance|ArchiveNotAllowedBecausePartOfCombinedInventory
+- message (string, req) [len 1..]
+
+Nested in: [ActionModel[UnitAction,NotAllowedUnitActionReason]](ActionModel_UnitAction_NotAllowedUnitActionReason.md)
+Reaches 2 operation(s) through nesting; run `tools/spec uses inventory/ActionReasonModel[NotAllowedUnitActionReason]`
