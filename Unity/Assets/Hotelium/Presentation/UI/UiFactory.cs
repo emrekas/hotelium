@@ -6,7 +6,9 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Reusable runtime uGUI widget builders for crisp flat dark-slate management dashboards.
+    /// Reusable runtime uGUI widget builders featuring anti-aliased 9-slice rounded cards,
+    /// subtle depth/drop shadows, crisp outlines, glossy buttons with audio/scale juice,
+    /// rounded pills/progress bars, and flat procedural icons.
     /// Zero prefabs required; uses Unity 6 built-in LegacyRuntime.ttf font.
     /// </summary>
     public static class UiFactory
@@ -37,9 +39,119 @@ namespace Hotelium.Presentation.UI
             }
 
             img.sprite = UiTheme.GetWhiteSprite();
+            img.type = Image.Type.Simple;
             img.color = color;
             img.raycastTarget = raycastTarget;
             return img;
+        }
+
+        public static Image AddSlicedImage(GameObject go, Sprite sprite, Color color, bool raycastTarget = true)
+        {
+            var img = go.GetComponent<Image>();
+            if (img == null)
+            {
+                img = go.AddComponent<Image>();
+            }
+
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 1f;
+            img.color = color;
+            img.raycastTarget = raycastTarget;
+            return img;
+        }
+
+        public static Image AddIconImage(GameObject go, Sprite icon, Color color, bool raycastTarget = false)
+        {
+            var img = go.GetComponent<Image>();
+            if (img == null)
+            {
+                img = go.AddComponent<Image>();
+            }
+
+            img.sprite = icon;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = color;
+            img.raycastTarget = raycastTarget;
+            return img;
+        }
+
+        public static RectTransform AddDropShadow(RectTransform target, int radiusPx = 10, int blurPx = 10, float alpha = 0.72f)
+        {
+            if (target == null) return null;
+            RectTransform shadow = CreateRect("DropShadow", target);
+            shadow.SetAsFirstSibling();
+            Stretch(shadow, -blurPx, -(blurPx + 3f), -blurPx, -(blurPx - 1f));
+            AddSlicedImage(shadow.gameObject, UiSprites.DropShadow(radiusPx, blurPx), new Color(1f, 1f, 1f, alpha), false);
+
+            var le = shadow.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+            return shadow;
+        }
+
+        public static RectTransform AddHeaderSheen(RectTransform fill, float heightPx = 22f, float alpha = 0.055f)
+        {
+            if (fill == null) return null;
+            RectTransform sheen = CreateRect("HeaderSheen", fill);
+            sheen.SetAsFirstSibling();
+            sheen.anchorMin = new Vector2(0f, 1f);
+            sheen.anchorMax = new Vector2(1f, 1f);
+            sheen.pivot = new Vector2(0.5f, 1f);
+            sheen.offsetMin = new Vector2(2f, -heightPx);
+            sheen.offsetMax = new Vector2(-2f, -1f);
+
+            var img = sheen.gameObject.AddComponent<Image>();
+            img.sprite = UiSprites.VerticalSheen;
+            img.type = Image.Type.Simple;
+            img.color = new Color(1f, 1f, 1f, alpha);
+            img.raycastTarget = false;
+
+            var le = sheen.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+            return sheen;
+        }
+
+        public static RectTransform AddAccentStripe(RectTransform container, Color color, bool leftSide = true, float thickness = 3f, float inset = 4f)
+        {
+            if (container == null) return null;
+            RectTransform stripe = CreateRect("AccentStripe", container);
+            if (leftSide)
+            {
+                stripe.anchorMin = new Vector2(0f, 0f);
+                stripe.anchorMax = new Vector2(0f, 1f);
+                stripe.pivot = new Vector2(0f, 0.5f);
+                stripe.offsetMin = new Vector2(2f, inset);
+                stripe.offsetMax = new Vector2(2f + thickness, -inset);
+            }
+            else
+            {
+                stripe.anchorMin = new Vector2(0f, 1f);
+                stripe.anchorMax = new Vector2(1f, 1f);
+                stripe.pivot = new Vector2(0.5f, 1f);
+                stripe.offsetMin = new Vector2(inset, -(2f + thickness));
+                stripe.offsetMax = new Vector2(-inset, -2f);
+            }
+
+            AddSlicedImage(stripe.gameObject, UiSprites.AccentStripe(2), color, false);
+            var le = stripe.gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+            return stripe;
+        }
+
+        public static Shadow AddTextShadow(Text label, float alpha = 0.45f)
+        {
+            if (label == null) return null;
+            var sh = label.GetComponent<Shadow>();
+            if (sh == null)
+            {
+                sh = label.gameObject.AddComponent<Shadow>();
+            }
+
+            sh.effectColor = new Color(0f, 0f, 0f, alpha);
+            sh.effectDistance = new Vector2(0f, -1f);
+            sh.useGraphicAlpha = true;
+            return sh;
         }
 
         public static RectTransform CreatePanel(
@@ -50,20 +162,53 @@ namespace Hotelium.Presentation.UI
             float borderThickness = 1f,
             bool raycastTarget = true)
         {
+            return CreatePanel(name, parent, bgColor, borderColor, borderThickness, raycastTarget, cornerRadius: 8, dropShadow: false);
+        }
+
+        public static RectTransform CreatePanel(
+            string name,
+            Transform parent,
+            Color bgColor,
+            Color? borderColor,
+            float borderThickness,
+            bool raycastTarget,
+            int cornerRadius,
+            bool dropShadow)
+        {
             if (!borderColor.HasValue)
             {
                 RectTransform flat = CreateRect(name, parent);
-                AddImage(flat.gameObject, bgColor, raycastTarget);
+                AddSlicedImage(flat.gameObject, UiSprites.RoundedCard(Mathf.Min(cornerRadius, 6)), bgColor, raycastTarget);
+                if (dropShadow)
+                {
+                    AddDropShadow(flat, Mathf.Min(cornerRadius, 6), 10, 0.55f);
+                }
+
                 return flat;
             }
 
-            // Crisp 1px inset border without blurry Outline double-draw.
+            int r = Mathf.Clamp(cornerRadius, 4, 18);
+            int outlinePx = Mathf.Clamp(Mathf.RoundToInt(borderThickness) + 1, 2, 4);
+
+            // Outer holds RoundedOutline so EventBannerView and existing callers reading GetComponent<Image>()
+            // tint the crisp anti-aliased border directly while Fill holds RoundedCard.
             RectTransform outer = CreateRect(name, parent);
-            AddImage(outer.gameObject, borderColor.Value, raycastTarget);
+            AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(r, outlinePx), borderColor.Value, raycastTarget);
+
+            if (dropShadow)
+            {
+                AddDropShadow(outer, r, 10, 0.72f);
+            }
 
             RectTransform inner = CreateRect("Fill", outer);
             Stretch(inner, borderThickness, borderThickness, borderThickness, borderThickness);
-            AddImage(inner.gameObject, bgColor, raycastTarget);
+            AddSlicedImage(inner.gameObject, UiSprites.RoundedCard(Mathf.Max(2, r - 1)), bgColor, raycastTarget);
+
+            if (dropShadow || r >= 8)
+            {
+                AddHeaderSheen(inner, 20f, dropShadow ? 0.06f : 0.04f);
+            }
+
             return outer;
         }
 
@@ -83,17 +228,43 @@ namespace Hotelium.Presentation.UI
             float spacing = 4f,
             bool horizontal = false)
         {
+            return CreateCard(name, parent, bgColor, borderColor, padding, spacing, horizontal, accentStripeColor: null);
+        }
+
+        public static RectTransform CreateCard(
+            string name,
+            Transform parent,
+            Color? bgColor,
+            Color? borderColor,
+            RectOffset padding,
+            float spacing,
+            bool horizontal,
+            Color? accentStripeColor)
+        {
+            const int radius = 8;
             RectTransform outer = CreateRect(name, parent);
-            AddImage(outer.gameObject, borderColor ?? UiTheme.BorderSubtle, true);
+            AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), borderColor ?? UiTheme.BorderSubtle, true);
 
             RectTransform inner = CreateRect("Fill", outer);
             Stretch(inner, 1f, 1f, 1f, 1f);
-            AddImage(inner.gameObject, bgColor ?? UiTheme.BgCard, true);
+            AddSlicedImage(inner.gameObject, UiSprites.RoundedCard(radius - 1), bgColor ?? UiTheme.BgCard, true);
+
+            AddHeaderSheen(inner, 16f, 0.038f);
+            if (accentStripeColor.HasValue)
+            {
+                AddAccentStripe(inner, accentStripeColor.Value, leftSide: true, thickness: 3f, inset: 5f);
+            }
+
+            RectOffset pad = padding ?? new RectOffset(8, 8, 6, 6);
+            if (accentStripeColor.HasValue && pad.left < 11)
+            {
+                pad = new RectOffset(11, pad.right, pad.top, pad.bottom);
+            }
 
             if (horizontal)
             {
                 var hlg = inner.gameObject.AddComponent<HorizontalLayoutGroup>();
-                hlg.padding = padding ?? new RectOffset(8, 8, 6, 6);
+                hlg.padding = pad;
                 hlg.spacing = spacing;
                 hlg.childAlignment = TextAnchor.MiddleLeft;
                 hlg.childControlWidth = true;
@@ -104,7 +275,7 @@ namespace Hotelium.Presentation.UI
             else
             {
                 var vlg = inner.gameObject.AddComponent<VerticalLayoutGroup>();
-                vlg.padding = padding ?? new RectOffset(8, 8, 6, 6);
+                vlg.padding = pad;
                 vlg.spacing = spacing;
                 vlg.childAlignment = TextAnchor.UpperLeft;
                 vlg.childControlWidth = true;
@@ -154,6 +325,13 @@ namespace Hotelium.Presentation.UI
             label.verticalOverflow = wrap ? VerticalWrapMode.Overflow : VerticalWrapMode.Truncate;
             label.supportRichText = false;
             label.raycastTarget = raycastTarget;
+
+            // Subtle 1px drop shadow on bold titles/headers/KPIs so labels pop cleanly.
+            if (fontStyle == FontStyle.Bold && fontSize >= 13)
+            {
+                AddTextShadow(label, 0.45f);
+            }
+
             return label;
         }
 
@@ -166,19 +344,42 @@ namespace Hotelium.Presentation.UI
             int fontSize = UiTheme.FontCaption,
             float height = 20f)
         {
+            return CreateBadge(name, parent, text, bgColor, textColor, fontSize, height, icon: null);
+        }
+
+        public static RectTransform CreateBadge(
+            string name,
+            Transform parent,
+            string text,
+            Color bgColor,
+            Color textColor,
+            int fontSize,
+            float height,
+            Sprite icon)
+        {
+            int pillR = Mathf.Clamp(Mathf.RoundToInt(height * 0.5f), 5, 14);
             RectTransform rt = CreateRect(name, parent);
-            AddImage(rt.gameObject, bgColor, false);
+            AddSlicedImage(rt.gameObject, UiSprites.Pill(pillR), bgColor, false);
 
             var hlg = rt.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(6, 6, 1, 1);
+            hlg.padding = new RectOffset(icon != null ? 5 : 7, 7, 1, 1);
+            hlg.spacing = 4f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
+            if (icon != null)
+            {
+                float iconSize = Mathf.Max(9f, height - 7f);
+                RectTransform iconRt = CreateRect("Icon", rt);
+                AddIconImage(iconRt.gameObject, icon, textColor, false);
+                SetLayout(iconRt.gameObject, minWidth: iconSize, minHeight: iconSize, prefWidth: iconSize, prefHeight: iconSize);
+            }
+
             Text lbl = CreateLabel("Text", rt, text, fontSize, textColor, TextAnchor.MiddleCenter, FontStyle.Bold, false, false);
-            lbl.gameObject.AddComponent<LayoutElement>().minHeight = height - 2f;
+            lbl.gameObject.AddComponent<LayoutElement>().minHeight = Mathf.Max(8f, height - 2f);
 
             var le = rt.gameObject.AddComponent<LayoutElement>();
             le.minHeight = height;
@@ -201,6 +402,16 @@ namespace Hotelium.Presentation.UI
                 lbl.text = text ?? string.Empty;
                 if (textColor.HasValue) lbl.color = textColor.Value;
             }
+
+            if (textColor.HasValue)
+            {
+                Transform iconTf = badge.Find("Icon");
+                if (iconTf != null)
+                {
+                    Image iconImg = iconTf.GetComponent<Image>();
+                    if (iconImg != null) iconImg.color = textColor.Value;
+                }
+            }
         }
 
         public static Button CreateButton(
@@ -216,12 +427,31 @@ namespace Hotelium.Presentation.UI
             Color? borderColor = null,
             FontStyle fontStyle = FontStyle.Bold)
         {
+            return CreateButton(name, parent, text, null, bgColor, textColor, onClick, fontSize, minWidth, height, borderColor, fontStyle, 14f);
+        }
+
+        public static Button CreateButton(
+            string name,
+            Transform parent,
+            string text,
+            Sprite icon,
+            Color bgColor,
+            Color textColor,
+            UnityAction onClick,
+            int fontSize = UiTheme.FontSmall,
+            float minWidth = 0f,
+            float height = 28f,
+            Color? borderColor = null,
+            FontStyle fontStyle = FontStyle.Bold,
+            float iconSize = 14f)
+        {
+            const int radius = 7;
             RectTransform outer = CreateRect(name, parent);
-            Image borderImg = AddImage(outer.gameObject, borderColor ?? UiTheme.BorderSubtle, true);
+            Image borderImg = AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), borderColor ?? UiTheme.BorderSubtle, true);
 
             RectTransform inner = CreateRect("Fill", outer);
             Stretch(inner, 1f, 1f, 1f, 1f);
-            Image bgImg = AddImage(inner.gameObject, bgColor, false);
+            Image bgImg = AddSlicedImage(inner.gameObject, UiSprites.RoundedButton(radius - 1), bgColor, false);
 
             var button = outer.gameObject.AddComponent<Button>();
             button.targetGraphic = bgImg;
@@ -233,8 +463,52 @@ namespace Hotelium.Presentation.UI
                 button.onClick.AddListener(onClick);
             }
 
-            Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
-            Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
+            bool hasText = !string.IsNullOrEmpty(text);
+            bool stackedIcon = icon != null && hasText && height >= 42f && text.IndexOf('\n') >= 0;
+
+            if (icon != null && !hasText)
+            {
+                RectTransform iconRt = CreateRect("Icon", inner);
+                iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRt.pivot = new Vector2(0.5f, 0.5f);
+                iconRt.sizeDelta = new Vector2(iconSize, iconSize);
+                iconRt.anchoredPosition = Vector2.zero;
+                AddIconImage(iconRt.gameObject, icon, textColor, false);
+            }
+            else if (stackedIcon)
+            {
+                RectTransform iconRt = CreateRect("Icon", inner);
+                iconRt.anchorMin = new Vector2(0.5f, 1f);
+                iconRt.anchorMax = new Vector2(0.5f, 1f);
+                iconRt.pivot = new Vector2(0.5f, 1f);
+                iconRt.sizeDelta = new Vector2(iconSize, iconSize);
+                iconRt.anchoredPosition = new Vector2(0f, -5f);
+                AddIconImage(iconRt.gameObject, icon, textColor, false);
+
+                Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
+                Stretch(label.rectTransform, 4f, 3f, 4f, iconSize + 5f);
+                AddTextShadow(label, 0.40f);
+            }
+            else if (icon != null)
+            {
+                RectTransform contentRow = CreateRow("Content", inner, 5f, TextAnchor.MiddleCenter, new RectOffset(6, 6, 0, 0));
+                Stretch(contentRow);
+
+                RectTransform iconRt = CreateRect("Icon", contentRow);
+                AddIconImage(iconRt.gameObject, icon, textColor, false);
+                SetLayout(iconRt.gameObject, minWidth: iconSize, minHeight: iconSize, prefWidth: iconSize, prefHeight: iconSize);
+
+                Text label = CreateLabel("Label", contentRow, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
+                SetLayout(label.gameObject, prefHeight: Mathf.Max(12f, height - 2f));
+                AddTextShadow(label, 0.40f);
+            }
+            else
+            {
+                Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
+                Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
+                AddTextShadow(label, 0.40f);
+            }
 
             var le = outer.gameObject.AddComponent<LayoutElement>();
             if (minWidth > 0f)
@@ -249,9 +523,20 @@ namespace Hotelium.Presentation.UI
                 le.preferredHeight = height;
             }
 
-            // Ensure raycast hits the outer border image cleanly.
             borderImg.raycastTarget = true;
+            outer.gameObject.AddComponent<UiButtonJuice>();
             return button;
+        }
+
+        public static void SetButtonIcon(Button button, Sprite icon, Color? iconColor = null)
+        {
+            if (button == null) return;
+            Transform iconTf = button.transform.Find("Fill/Icon") ?? button.transform.Find("Fill/Content/Icon");
+            if (iconTf == null) return;
+            Image img = iconTf.GetComponent<Image>();
+            if (img == null) return;
+            if (icon != null) img.sprite = icon;
+            if (iconColor.HasValue) img.color = iconColor.Value;
         }
 
         public static void SetButtonStyle(Button button, Color bgColor, Color textColor, Color? borderColor = null, string text = null)
@@ -285,6 +570,8 @@ namespace Hotelium.Presentation.UI
                     lbl.text = text;
                 }
             }
+
+            SetButtonIcon(button, null, textColor);
         }
 
         public static void ApplyButtonColorBlock(Button button, Color baseColor)
@@ -361,8 +648,11 @@ namespace Hotelium.Presentation.UI
 
         public static RectTransform CreateProgressBar(string name, Transform parent, float normalizedValue, Color fillColor, float height = 8f)
         {
+            int pillR = Mathf.Clamp(Mathf.RoundToInt(height * 0.5f), 2, 10);
+            Sprite pillSprite = UiSprites.Pill(pillR);
+
             RectTransform bg = CreateRect(name, parent);
-            AddImage(bg.gameObject, UiTheme.BgTrack, false);
+            AddSlicedImage(bg.gameObject, pillSprite, UiTheme.BgTrack, false);
             var le = bg.gameObject.AddComponent<LayoutElement>();
             le.minHeight = height;
             le.preferredHeight = height;
@@ -373,7 +663,7 @@ namespace Hotelium.Presentation.UI
             fill.anchorMax = new Vector2(Mathf.Clamp01(normalizedValue), 1f);
             fill.offsetMin = Vector2.zero;
             fill.offsetMax = Vector2.zero;
-            AddImage(fill.gameObject, fillColor, false);
+            AddSlicedImage(fill.gameObject, pillSprite, fillColor, false);
 
             return bg;
         }
@@ -448,7 +738,7 @@ namespace Hotelium.Presentation.UI
                 sbRt.pivot = new Vector2(1f, 0.5f);
                 sbRt.sizeDelta = new Vector2(6f, 0f);
                 sbRt.anchoredPosition = new Vector2(-1f, 0f);
-                AddImage(sbRt.gameObject, UiTheme.BgInput, true);
+                AddSlicedImage(sbRt.gameObject, UiSprites.Pill(3), UiTheme.BgInput, true);
 
                 var sb = sbRt.gameObject.AddComponent<Scrollbar>();
                 sb.direction = Scrollbar.Direction.BottomToTop;
@@ -458,7 +748,7 @@ namespace Hotelium.Presentation.UI
 
                 RectTransform handle = CreateRect("Handle", slidingArea);
                 Stretch(handle);
-                Image handleImg = AddImage(handle.gameObject, UiTheme.BorderStrong, true);
+                Image handleImg = AddSlicedImage(handle.gameObject, UiSprites.Pill(3), UiTheme.BorderStrong, true);
 
                 sb.handleRect = handle;
                 sb.targetGraphic = handleImg;
@@ -494,28 +784,32 @@ namespace Hotelium.Presentation.UI
             slider.maxValue = Mathf.Max(min + 0.01f, max);
 
             RectTransform bg = CreateRect("Background", root);
-            bg.anchorMin = new Vector2(0f, 0.35f);
-            bg.anchorMax = new Vector2(1f, 0.65f);
+            bg.anchorMin = new Vector2(0f, 0.34f);
+            bg.anchorMax = new Vector2(1f, 0.66f);
             bg.offsetMin = Vector2.zero;
             bg.offsetMax = Vector2.zero;
-            AddImage(bg.gameObject, UiTheme.BgTrack, false);
+            AddSlicedImage(bg.gameObject, UiSprites.Pill(4), UiTheme.BgTrack, false);
 
             RectTransform fillArea = CreateRect("FillArea", root);
-            fillArea.anchorMin = new Vector2(0f, 0.35f);
-            fillArea.anchorMax = new Vector2(1f, 0.65f);
+            fillArea.anchorMin = new Vector2(0f, 0.34f);
+            fillArea.anchorMax = new Vector2(1f, 0.66f);
             fillArea.offsetMin = Vector2.zero;
             fillArea.offsetMax = Vector2.zero;
 
             RectTransform fill = CreateRect("Fill", fillArea);
             Stretch(fill);
-            AddImage(fill.gameObject, UiTheme.AccentPrimary, false);
+            AddSlicedImage(fill.gameObject, UiSprites.Pill(4), UiTheme.AccentPrimary, false);
 
             RectTransform handleArea = CreateRect("HandleSlideArea", root);
-            Stretch(handleArea, 6f, 0f, 6f, 0f);
+            Stretch(handleArea, 8f, 0f, 8f, 0f);
 
             RectTransform handle = CreateRect("Handle", handleArea);
-            handle.sizeDelta = new Vector2(14f, 18f);
-            Image handleImg = AddImage(handle.gameObject, UiTheme.TextPrimary, true);
+            handle.sizeDelta = new Vector2(16f, 16f);
+            Image handleImg = AddIconImage(handle.gameObject, UiSprites.Circle, UiTheme.TextPrimary, true);
+
+            RectTransform handleDot = CreateRect("Rim", handle);
+            Stretch(handleDot, -1f, -1f, -1f, -1f);
+            AddIconImage(handleDot.gameObject, UiSprites.CircleOutline, UiTheme.BorderAccent, false);
 
             slider.fillRect = fill;
             slider.handleRect = handle;
@@ -539,18 +833,19 @@ namespace Hotelium.Presentation.UI
             float height = 30f,
             int fontSize = UiTheme.FontSmall)
         {
+            const int radius = 6;
             RectTransform outer = CreateRect(name, parent);
-            AddImage(outer.gameObject, UiTheme.BorderSubtle, true);
+            AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), UiTheme.BorderSubtle, true);
 
             RectTransform inner = CreateRect("Fill", outer);
             Stretch(inner, 1f, 1f, 1f, 1f);
-            AddImage(inner.gameObject, UiTheme.BgInput, true);
+            AddSlicedImage(inner.gameObject, UiSprites.RoundedCard(radius - 1), UiTheme.BgInput, true);
 
             var field = inner.gameObject.AddComponent<InputField>();
             field.contentType = contentType;
             field.caretColor = UiTheme.BorderAccent;
             field.customCaretColor = true;
-            field.selectionColor = new Color(0.05f, 0.65f, 0.91f, 0.35f);
+            field.selectionColor = new Color(0.18f, 0.55f, 0.91f, 0.35f);
 
             Text text = CreateLabel("Text", inner, initialValue, fontSize, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Normal, false, false);
             Stretch(text.rectTransform, 8f, 2f, 8f, 2f);

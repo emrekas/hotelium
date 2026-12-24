@@ -45,7 +45,7 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f);
+            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 10, true);
             _panelRt.anchorMin = new Vector2(1f, 0f);
             _panelRt.anchorMax = new Vector2(1f, 1f);
             _panelRt.pivot = new Vector2(1f, 0.5f);

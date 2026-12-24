@@ -37,7 +37,7 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, new Color(0.05f, 0.08f, 0.14f, 0.90f), UiTheme.BorderAccent, 1f);
+            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, new Color(0.090f, 0.125f, 0.173f, 0.92f), UiTheme.BorderAccent, 1f, true, 10, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
@@ -60,8 +60,8 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
 
             RectTransform dot = UiFactory.CreateRect("LiveDot", header);
-            UiFactory.AddImage(dot.gameObject, UiTheme.Success, false);
-            UiFactory.SetLayout(dot.gameObject, minWidth: 6f, minHeight: 6f, prefWidth: 6f, prefHeight: 6f);
+            UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, UiTheme.Success, false);
+            UiFactory.SetLayout(dot.gameObject, minWidth: 7f, minHeight: 7f, prefWidth: 7f, prefHeight: 7f);
 
             Text title = UiFactory.CreateLabel("Title", header, "LIVE LOG", 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
@@ -133,7 +133,7 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetLayout(row.gameObject, minHeight: 14f, prefHeight: 15f);
 
                 RectTransform pip = UiFactory.CreateRect("Pip", row);
-                UiFactory.AddImage(pip.gameObject, msgColor, false);
+                UiFactory.AddSlicedImage(pip.gameObject, UiSprites.Pill(2), msgColor, false);
                 UiFactory.SetLayout(pip.gameObject, minWidth: 3f, minHeight: 11f, prefWidth: 3f, prefHeight: 11f);
 
                 string stamp = "D" + e.DayNumber + " " + UiTheme.FormatMinutes((int)(e.TotalGameMinutes % 1440));

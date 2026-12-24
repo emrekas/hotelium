@@ -5,13 +5,14 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Low-poly stylized hotel guest with GuestSegment-colored coat, oversized head, swinging limbs,
-    /// rolling brown suitcase prop, smooth Lerp(CurrentTile, TargetTile, MoveProgress) movement,
-    /// relaxing lower stance inside rooms, ASCII mood/state badge, and click picker collider.
+    /// Charming tapered stylized low-poly hotel guest with deterministic hair & skin tone per ReservationId,
+    /// segment-colored coat + scarf collar, rolling suitcase with twin-rail handle & twin wheels,
+    /// subtle breathing idle animation, soft contact shadow disc, ASCII state badge, and click picker.
     /// </summary>
     public sealed class GuestProxyView : MonoBehaviour
     {
         private Transform _visualRoot;
+        private GameObject _shadowDisc;
         private Transform _headPivot;
         private Transform _armL;
         private Transform _armR;
@@ -20,11 +21,14 @@ namespace Hotelium.Presentation.World
         private GameObject _suitcase;
 
         private Renderer _torsoRenderer;
+        private Renderer _scarfRenderer;
+        private Renderer _neckRenderer;
         private Renderer _armLRenderer;
         private Renderer _armRRenderer;
         private Renderer _legLRenderer;
         private Renderer _legRRenderer;
         private Renderer _headRenderer;
+        private Renderer _hairRenderer;
         private TextMesh _stateBadge;
         private GuestPickerTarget _pickerTarget;
 
@@ -54,25 +58,30 @@ namespace Hotelium.Presentation.World
                 _pickerTarget.ReservationId = dto.ReservationId;
             }
 
+            int idHash = dto.ReservationId.GetHashCode();
             if (_segment != dto.Segment || !_hasPosition)
             {
                 _segment = dto.Segment;
-                _bobPhase = Mathf.Abs(dto.ReservationId.GetHashCode() % 628) * 0.01f;
+                _bobPhase = Mathf.Abs(idHash % 628) * 0.01f;
             }
 
             Color coatColor = RoomPalette.GetGuestSegmentColor(dto.Segment);
             Material coatMat = RoomPalette.GetOpaque(coatColor);
-            Material trousersMat = RoomPalette.GetOpaque(Color.Lerp(coatColor, Color.black, 0.45f));
-            Material skinMat = RoomPalette.GetOpaque(RoomPalette.Hex("#F4D1B4"));
+            Material scarfMat = RoomPalette.GetOpaque(Color.Lerp(coatColor, RoomPalette.HousekeeperApronColor, 0.55f));
+            Material trousersMat = RoomPalette.GetOpaque(Color.Lerp(coatColor, RoomPalette.WallCapColor, 0.55f));
+            Material skinMat = RoomPalette.GetOpaque(RoomPalette.GetSkinToneForHash(idHash));
+            Material hairMat = RoomPalette.GetOpaque(RoomPalette.GetHairColorForHash(idHash));
 
             _torsoRenderer.sharedMaterial = coatMat;
+            _scarfRenderer.sharedMaterial = scarfMat;
             _armLRenderer.sharedMaterial = coatMat;
             _armRRenderer.sharedMaterial = coatMat;
             _legLRenderer.sharedMaterial = trousersMat;
             _legRRenderer.sharedMaterial = trousersMat;
             _headRenderer.sharedMaterial = skinMat;
+            _neckRenderer.sharedMaterial = skinMat;
+            _hairRenderer.sharedMaterial = hairMat;
 
-            // Smooth tile interpolation directly from CurrentTile -> TargetTile using MoveProgress.
             float mp = Mathf.Clamp01(dto.MoveProgress);
             float fx = Mathf.Lerp(dto.CurrentTileX, dto.TargetTileX, mp);
             float fy = Mathf.Lerp(dto.CurrentTileY, dto.TargetTileY, mp);
@@ -109,6 +118,7 @@ namespace Hotelium.Presentation.World
             }
 
             UpdateBadge();
+            ApplyPose(false);
         }
 
         public void TickVisual(float deltaTime, float tileSize)
@@ -139,45 +149,12 @@ namespace Hotelium.Presentation.World
                              _visualState == GuestVisualState.WalkingToCheckOut ||
                              _visualState == GuestVisualState.LeavingToTaxi;
 
-            float bodyY = 0f;
-            float armL = 0f;
-            float armR = 0f;
-            float legAngle = 0f;
-            float headTilt = 0f;
-
-            if (_visualState == GuestVisualState.InRoomResting)
-            {
-                bodyY = -0.18f;
-                legAngle = -68f;
-                armL = -25f;
-                armR = -25f;
-                headTilt = 12f;
-            }
-            else if (_visualState == GuestVisualState.InRoomActive)
-            {
-                bodyY = -0.06f + Mathf.Abs(Mathf.Sin(Time.time * 2.8f + _bobPhase)) * 0.02f;
-                legAngle = -20f;
-            }
-            else if (isWalking)
+            if (isWalking)
             {
                 _walkCycle += deltaTime * 10.5f;
-                float s = Mathf.Sin(_walkCycle + _bobPhase);
-                bodyY = Mathf.Abs(s) * 0.055f;
-                armL = s * 30f;
-                armR = _suitcase != null && _suitcase.activeSelf ? 20f : -s * 30f;
-                legAngle = s * 32f;
-            }
-            else
-            {
-                bodyY = Mathf.Sin(Time.time * 2.1f + _bobPhase) * 0.01f;
             }
 
-            _visualRoot.localPosition = new Vector3(0f, bodyY, 0f);
-            _armL.localRotation = Quaternion.Euler(armL, 0f, 0f);
-            _armR.localRotation = Quaternion.Euler(armR, 0f, 0f);
-            _legL.localRotation = Quaternion.Euler(legAngle, 0f, 0f);
-            _legR.localRotation = Quaternion.Euler(_visualState == GuestVisualState.InRoomResting ? legAngle : -legAngle, 0f, 0f);
-            _headPivot.localRotation = Quaternion.Euler(headTilt, 0f, 0f);
+            ApplyPose(isWalking);
 
             if (_cachedCam == null)
             {
@@ -187,8 +164,85 @@ namespace Hotelium.Presentation.World
             if (_cachedCam != null && _stateBadge != null && _stateBadge.gameObject.activeSelf)
             {
                 _stateBadge.transform.rotation = Quaternion.LookRotation(_cachedCam.transform.forward, _cachedCam.transform.up);
-                float badgeY = 1.12f + Mathf.Sin(Time.time * 3.2f + _bobPhase) * 0.03f;
-                _stateBadge.transform.localPosition = new Vector3(0f, badgeY, 0f);
+                float badgeY = _visualRoot.localPosition.y + 1.15f + Mathf.Sin(Time.time * 3.2f + _bobPhase) * 0.03f;
+                _stateBadge.transform.localPosition = new Vector3(_visualRoot.localPosition.x, badgeY, _visualRoot.localPosition.z);
+            }
+        }
+
+        private void ApplyPose(bool isWalking)
+        {
+            if (_visualRoot == null)
+            {
+                return;
+            }
+
+            float breathe = Mathf.Sin(Time.time * 3.55f + _bobPhase);
+            float bodyX = 0f;
+            float bodyY = 0f;
+            float bodyZ = 0f;
+            float bodyPitch = 0f;
+            float bodyScaleY = 1f + breathe * 0.018f;
+            float armL = 0f;
+            float armR = 0f;
+            float legAngle = 0f;
+            float headTilt = 0f;
+            bool showShadow = true;
+
+            if (_visualState == GuestVisualState.InRoomResting)
+            {
+                // Lounging neatly atop the bed mattress near the pillows (zero mattress clipping).
+                bodyY = 0.43f;
+                bodyZ = 0.16f;
+                bodyPitch = -18f;
+                legAngle = -72f;
+                armL = -24f;
+                armR = -24f;
+                headTilt = 10f;
+                showShadow = false;
+            }
+            else if (_visualState == GuestVisualState.InRoomActive)
+            {
+                // Standing cleanly beside the bed on top of the floor slab facing the room.
+                bodyX = -0.72f;
+                bodyY = 0.06f + Mathf.Abs(Mathf.Sin(Time.time * 2.8f + _bobPhase)) * 0.02f;
+                legAngle = 0f;
+                armL = breathe * 3.5f;
+                armR = -breathe * 3.5f;
+            }
+            else if (isWalking)
+            {
+                float s = Mathf.Sin(_walkCycle + _bobPhase);
+                bodyY = Mathf.Abs(s) * 0.055f;
+                armL = s * 30f;
+                armR = _suitcase != null && _suitcase.activeSelf ? 20f : -s * 30f;
+                legAngle = s * 32f;
+            }
+            else
+            {
+                bodyY = breathe * 0.013f;
+                armL = breathe * 2.4f;
+                armR = -breathe * 2.4f;
+                headTilt = breathe * 2.0f;
+            }
+
+            _visualRoot.localPosition = new Vector3(bodyX, bodyY, bodyZ);
+            _visualRoot.localRotation = Quaternion.Euler(bodyPitch, 0f, 0f);
+            _visualRoot.localScale = new Vector3(1f, bodyScaleY, 1f);
+            _armL.localRotation = Quaternion.Euler(armL, 0f, -4f);
+            _armR.localRotation = Quaternion.Euler(armR, 0f, 4f);
+            _legL.localRotation = Quaternion.Euler(legAngle, 0f, 0f);
+            _legR.localRotation = Quaternion.Euler(_visualState == GuestVisualState.InRoomResting ? legAngle : -legAngle, 0f, 0f);
+            _headPivot.localRotation = Quaternion.Euler(headTilt, 0f, 0f);
+
+            if (_shadowDisc != null)
+            {
+                _shadowDisc.SetActive(showShadow);
+                _shadowDisc.transform.localPosition = new Vector3(bodyX, 0.064f, bodyZ);
+            }
+
+            if (_stateBadge != null && _stateBadge.gameObject.activeSelf)
+            {
+                _stateBadge.transform.localPosition = new Vector3(bodyX, bodyY + 1.15f, bodyZ);
             }
         }
 
@@ -206,7 +260,7 @@ namespace Hotelium.Presentation.World
             }
 
             string text = string.Empty;
-            Color color = Color.white;
+            Color color = RoomPalette.HousekeeperApronColor;
 
             if (_moodScore < 38f &&
                 _visualState != GuestVisualState.InRoomResting &&
@@ -251,7 +305,7 @@ namespace Hotelium.Presentation.World
                     case GuestVisualState.TaxiArriving:
                     case GuestVisualState.WalkingToReception:
                         text = "WAIT";
-                        color = new Color(1f, 0.96f, 0.85f, 1f);
+                        color = RoomPalette.Hex("#FFF5D9");
                         break;
                 }
             }
@@ -268,62 +322,103 @@ namespace Hotelium.Presentation.World
                 return;
             }
 
-            // Pick collider & marker on root for BuildToolController raycast.
             var col = gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.45f, 0f);
             col.size = new Vector3(0.46f, 0.92f, 0.46f);
             _pickerTarget = gameObject.AddComponent<GuestPickerTarget>();
 
-            var shadow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            shadow.name = "ShadowDisk";
-            shadow.transform.SetParent(transform, false);
-            shadow.transform.localPosition = new Vector3(0f, 0.055f, 0f);
-            shadow.transform.localScale = new Vector3(0.32f, 0.008f, 0.32f);
-            var sr = shadow.GetComponent<Renderer>();
-            sr.sharedMaterial = RoomPalette.GetTransparent(new Color(0f, 0f, 0f, 0.24f));
-            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Destroy(shadow.GetComponent<Collider>());
+            // Soft feathered contact shadow disc
+            _shadowDisc = RoomPalette.CreateSoftShadowDisc(transform, new Vector3(0f, 0.064f, 0f), 0.23f, 0.23f, 0.25f);
 
             _visualRoot = new GameObject("Visual").transform;
             _visualRoot.SetParent(transform, false);
 
-            _legL = CreateLimbPivot(_visualRoot, "LegL", new Vector3(-0.065f, 0.22f, 0f), new Vector3(0.085f, 0.22f, 0.095f), out _legLRenderer);
-            _legR = CreateLimbPivot(_visualRoot, "LegR", new Vector3(0.065f, 0.22f, 0f), new Vector3(0.085f, 0.22f, 0.095f), out _legRRenderer);
+            _legL = CreateTaperedLimbPivot(_visualRoot, "LegL", new Vector3(-0.068f, 0.23f, 0f), new Vector3(0.09f, 0.23f, 0.10f), out _legLRenderer);
+            _legR = CreateTaperedLimbPivot(_visualRoot, "LegR", new Vector3(0.068f, 0.23f, 0f), new Vector3(0.09f, 0.23f, 0.10f), out _legRRenderer);
 
             var torso = GameObject.CreatePrimitive(PrimitiveType.Cube);
             torso.name = "Coat";
             torso.transform.SetParent(_visualRoot, false);
-            torso.transform.localPosition = new Vector3(0f, 0.39f, 0f);
+            torso.transform.localPosition = new Vector3(0f, 0.40f, 0f);
             torso.transform.localScale = new Vector3(0.26f, 0.32f, 0.17f);
             _torsoRenderer = torso.GetComponent<Renderer>();
-            Destroy(torso.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(torso.GetComponent<Collider>());
 
-            _armL = CreateLimbPivot(_visualRoot, "ArmL", new Vector3(-0.17f, 0.52f, 0f), new Vector3(0.075f, 0.24f, 0.075f), out _armLRenderer);
-            _armR = CreateLimbPivot(_visualRoot, "ArmR", new Vector3(0.17f, 0.52f, 0f), new Vector3(0.075f, 0.24f, 0.075f), out _armRRenderer);
+            // Cozy scarf / collar ring
+            var scarf = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            scarf.name = "Scarf";
+            scarf.transform.SetParent(_visualRoot, false);
+            scarf.transform.localPosition = new Vector3(0f, 0.56f, 0f);
+            scarf.transform.localScale = new Vector3(0.21f, 0.032f, 0.18f);
+            _scarfRenderer = scarf.GetComponent<Renderer>();
+            RoomPalette.SafeDestroy(scarf.GetComponent<Collider>());
 
-            // Rolling brown suitcase pulled behind right hand
+            var neck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            neck.name = "Neck";
+            neck.transform.SetParent(_visualRoot, false);
+            neck.transform.localPosition = new Vector3(0f, 0.60f, 0f);
+            neck.transform.localScale = new Vector3(0.088f, 0.04f, 0.088f);
+            _neckRenderer = neck.GetComponent<Renderer>();
+            RoomPalette.SafeDestroy(neck.GetComponent<Collider>());
+
+            _armL = CreateTaperedLimbPivot(_visualRoot, "ArmL", new Vector3(-0.175f, 0.53f, 0f), new Vector3(0.08f, 0.24f, 0.08f), out _armLRenderer);
+            _armR = CreateTaperedLimbPivot(_visualRoot, "ArmR", new Vector3(0.175f, 0.53f, 0f), new Vector3(0.08f, 0.24f, 0.08f), out _armRRenderer);
+
+            // Rolling hard-shell suitcase with straps, twin-rail telescoping handle & twin bottom wheels
             _suitcase = new GameObject("Suitcase");
             _suitcase.transform.SetParent(_visualRoot, false);
-            _suitcase.transform.localPosition = new Vector3(0.24f, 0.14f, -0.14f);
+            _suitcase.transform.localPosition = new Vector3(0.25f, 0.15f, -0.15f);
 
             var caseBody = GameObject.CreatePrimitive(PrimitiveType.Cube);
             caseBody.transform.SetParent(_suitcase.transform, false);
             caseBody.transform.localPosition = Vector3.zero;
-            caseBody.transform.localScale = new Vector3(0.11f, 0.22f, 0.18f);
+            caseBody.transform.localScale = new Vector3(0.12f, 0.23f, 0.19f);
             caseBody.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#6E472B"));
-            Destroy(caseBody.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(caseBody.GetComponent<Collider>());
 
-            var handle = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            handle.transform.SetParent(_suitcase.transform, false);
-            handle.transform.localPosition = new Vector3(0f, 0.18f, 0.02f);
-            handle.transform.localScale = new Vector3(0.03f, 0.16f, 0.03f);
-            handle.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#2F3640"));
-            Destroy(handle.GetComponent<Collider>());
+            Material metalMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
+            Material wheelMat = RoomPalette.GetOpaque(RoomPalette.Hex("#1A1D22"));
+            var strap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            strap.transform.SetParent(_suitcase.transform, false);
+            strap.transform.localPosition = Vector3.zero;
+            strap.transform.localScale = new Vector3(0.128f, 0.236f, 0.035f);
+            strap.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
+            RoomPalette.SafeDestroy(strap.GetComponent<Collider>());
 
-            // Oversized stylized head
+            // Twin telescoping handle rails + horizontal grip bar
+            for (int r = -1; r <= 1; r += 2)
+            {
+                var rail = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                rail.transform.SetParent(_suitcase.transform, false);
+                rail.transform.localPosition = new Vector3(0f, 0.19f, r * 0.045f);
+                rail.transform.localScale = new Vector3(0.018f, 0.09f, 0.018f);
+                rail.GetComponent<Renderer>().sharedMaterial = metalMat;
+                RoomPalette.SafeDestroy(rail.GetComponent<Collider>());
+            }
+
+            var grip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            grip.transform.SetParent(_suitcase.transform, false);
+            grip.transform.localPosition = new Vector3(0f, 0.28f, 0f);
+            grip.transform.localScale = new Vector3(0.025f, 0.026f, 0.11f);
+            grip.GetComponent<Renderer>().sharedMaterial = metalMat;
+            RoomPalette.SafeDestroy(grip.GetComponent<Collider>());
+
+            // Twin rolling bottom wheels
+            for (int w = -1; w <= 1; w += 2)
+            {
+                var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                wheel.transform.SetParent(_suitcase.transform, false);
+                wheel.transform.localPosition = new Vector3(0f, -0.115f, w * 0.068f);
+                wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                wheel.transform.localScale = new Vector3(0.055f, 0.022f, 0.055f);
+                wheel.GetComponent<Renderer>().sharedMaterial = wheelMat;
+                RoomPalette.SafeDestroy(wheel.GetComponent<Collider>());
+            }
+
+            // Oversized stylized head + hair + eyes
             _headPivot = new GameObject("HeadPivot").transform;
             _headPivot.SetParent(_visualRoot, false);
-            _headPivot.localPosition = new Vector3(0f, 0.57f, 0f);
+            _headPivot.localPosition = new Vector3(0f, 0.61f, 0f);
 
             var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             head.name = "Head";
@@ -331,31 +426,29 @@ namespace Hotelium.Presentation.World
             head.transform.localPosition = new Vector3(0f, 0.14f, 0f);
             head.transform.localScale = new Vector3(0.30f, 0.28f, 0.28f);
             _headRenderer = head.GetComponent<Renderer>();
-            Destroy(head.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(head.GetComponent<Collider>());
 
-            Material hairMat = RoomPalette.GetOpaque(RoomPalette.Hex("#4A3525"));
             var hair = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             hair.transform.SetParent(_headPivot, false);
             hair.transform.localPosition = new Vector3(0f, 0.20f, -0.02f);
             hair.transform.localScale = new Vector3(0.31f, 0.18f, 0.29f);
-            hair.GetComponent<Renderer>().sharedMaterial = hairMat;
-            Destroy(hair.GetComponent<Collider>());
+            _hairRenderer = hair.GetComponent<Renderer>();
+            RoomPalette.SafeDestroy(hair.GetComponent<Collider>());
 
-            Material eyeMat = RoomPalette.GetOpaque(RoomPalette.Hex("#1E2228"));
+            Material eyeMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
             for (int side = -1; side <= 1; side += 2)
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 eye.transform.SetParent(_headPivot, false);
                 eye.transform.localPosition = new Vector3(side * 0.055f, 0.145f, 0.125f);
-                eye.transform.localScale = new Vector3(0.034f, 0.034f, 0.022f);
+                eye.transform.localScale = new Vector3(0.034f, 0.036f, 0.022f);
                 eye.GetComponent<Renderer>().sharedMaterial = eyeMat;
-                Destroy(eye.GetComponent<Collider>());
+                RoomPalette.SafeDestroy(eye.GetComponent<Collider>());
             }
 
-            // ASCII mood/state micro-badge
             var badgeGo = new GameObject("StateBadge");
             badgeGo.transform.SetParent(transform, false);
-            badgeGo.transform.localPosition = new Vector3(0f, 1.12f, 0f);
+            badgeGo.transform.localPosition = new Vector3(0f, 1.15f, 0f);
             _stateBadge = badgeGo.AddComponent<TextMesh>();
             _stateBadge.font = RoomPalette.GetBuiltinFont();
             _stateBadge.fontSize = 34;
@@ -366,19 +459,19 @@ namespace Hotelium.Presentation.World
             _stateBadge.gameObject.SetActive(false);
         }
 
-        private static Transform CreateLimbPivot(Transform parent, string name, Vector3 pivotLocal, Vector3 size, out Renderer rend)
+        private static Transform CreateTaperedLimbPivot(Transform parent, string name, Vector3 pivotLocal, Vector3 size, out Renderer rend)
         {
             var pivot = new GameObject(name + "_Pivot").transform;
             pivot.SetParent(parent, false);
             pivot.localPosition = pivotLocal;
 
-            var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var mesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             mesh.name = name;
             mesh.transform.SetParent(pivot, false);
             mesh.transform.localPosition = new Vector3(0f, -size.y * 0.5f, 0f);
-            mesh.transform.localScale = size;
+            mesh.transform.localScale = new Vector3(size.x * 0.92f, size.y * 0.54f, size.z * 0.92f);
             rend = mesh.GetComponent<Renderer>();
-            Destroy(mesh.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(mesh.GetComponent<Collider>());
             return pivot;
         }
     }

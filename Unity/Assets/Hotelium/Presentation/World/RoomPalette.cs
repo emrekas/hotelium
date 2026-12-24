@@ -4,10 +4,41 @@ using UnityEngine;
 
 namespace Hotelium.Presentation.World
 {
+    /*
+     * ============================================================================
+     * HOTELIUM ART BIBLE
+     * ============================================================================
+     * Style:
+     *   Bright charming stylized diorama (Mad Games Tycoon 2 / Two Point Hospital):
+     *   crisp cutaway plaster walls, warm honeyed wood/marble interiors, tapered
+     *   chunky low-poly characters & composite furniture, warm golden afternoon
+     *   key light with cool sky-blue shadow bounce.
+     *
+     * Palette:
+     *   sky              #87CEEB
+     *   sun              #FFF2DC
+     *   cool-ambient-sky #8EC5E8
+     *   warm-equator     #E8D9BE
+     *   ground-bounce    #4A433D
+     *   grass            #79C253
+     *   street           #5C6066
+     *   sidewalk         #DBD5CA
+     *   exteriorWalls    #F5E6CA
+     *   trim             #463930
+     *   cap              #2F353D
+     *   awning           #C0392B
+     *   lobbyMarble      #FAF0E6
+     *   corridorCarpet   #8C4E67
+     *   guestWood        #C8956E
+     *   hkTile           #E4ECEC
+     *   staffCarpet      #557A6D
+     *   accentGold       #F2B134
+     * ============================================================================
+     */
+
     /// <summary>
-    /// Shared Mad Games Tycoon 2 low-poly palette, cached Built-in RP materials,
-    /// and procedural tiling textures (marble, wood planks, carpet runner, tiles, awning stripes, grass).
-    /// Avoids duplicate allocations across pooled room, door, furniture, and character views.
+    /// Single source of truth for Hotelium colors, URP/Built-in safe shader & material caching,
+    /// procedural tiling textures, soft feathered contact shadow discs, and deterministic character variation.
     /// </summary>
     public static class RoomPalette
     {
@@ -15,60 +46,92 @@ namespace Hotelium.Presentation.World
         private static readonly Dictionary<Color32, Material> TransparentCache = new Dictionary<Color32, Material>();
         private static readonly Dictionary<int, Material> EmissiveCache = new Dictionary<int, Material>();
         private static readonly Dictionary<RoomCategory, Material> FloorMaterialCache = new Dictionary<RoomCategory, Material>();
+        private static readonly Dictionary<int, Material> SoftShadowCache = new Dictionary<int, Material>();
         private static readonly List<Texture2D> GeneratedTextures = new List<Texture2D>();
 
         private static Material _awningMaterial;
         private static Material _grassMaterial;
         private static Material _sidewalkMaterial;
         private static Material _asphaltMaterial;
-        private static Shader _opaqueShader;
-        private static Shader _transparentShader;
+        private static Texture2D _softShadowTexture;
+        private static Shader _litShader;
+        private static Shader _unlitShader;
         private static Font _builtinFont;
 
-        // Approved MGT2 core palette
+        // Art Bible core palette
         public static readonly Color SkyDayColor = Hex("#87CEEB");
-        public static readonly Color SunDayColor = Hex("#FFF5D4");
-        public static readonly Color AmbientDayColor = Hex("#F0E6D3");
-        public static readonly Color GrassColor = Hex("#7EC850");
-        public static readonly Color StreetColor = Hex("#6B6B6B");
-        public static readonly Color SidewalkColor = Hex("#D4CFC8");
+        public static readonly Color SkyZenithColor = Hex("#5FA8DC");
+        public static readonly Color SkyHorizonColor = Hex("#D8ECF8");
+        public static readonly Color SunDayColor = Hex("#FFF2DC");
+        public static readonly Color CoolAmbientSkyColor = Hex("#8EC5E8");
+        public static readonly Color WarmEquatorColor = Hex("#E8D9BE");
+        public static readonly Color GroundBounceColor = Hex("#4A433D");
+        public static readonly Color AmbientDayColor = WarmEquatorColor;
+        public static readonly Color GrassColor = Hex("#79C253");
+        public static readonly Color StreetColor = Hex("#5C6066");
+        public static readonly Color SidewalkColor = Hex("#DBD5CA");
         public static readonly Color AwningRedColor = Hex("#C0392B");
         public static readonly Color ExteriorWallColor = Hex("#F5E6CA");
         public static readonly Color LobbyMarbleColor = Hex("#FAF0E6");
-        public static readonly Color CorridorCarpetColor = Hex("#8B4F6F");
+        public static readonly Color CorridorCarpetColor = Hex("#8C4E67");
         public static readonly Color GuestWoodColor = Hex("#C8956E");
-        public static readonly Color HkTileColor = Hex("#E8E8E8");
-        public static readonly Color StaffCarpetColor = Hex("#5B7B6F");
+        public static readonly Color HkTileColor = Hex("#E4ECEC");
+        public static readonly Color StaffCarpetColor = Hex("#557A6D");
+        public static readonly Color AccentGoldColor = Hex("#F2B134");
 
         // Architectural accents & compatibility fields
         public static readonly Color WallColor = ExteriorWallColor;
-        public static readonly Color WallCapColor = Hex("#3A3532");
-        public static readonly Color WallTrimColor = Hex("#5A5550");
+        public static readonly Color WallCapColor = Hex("#2F353D");
+        public static readonly Color WallTrimColor = Hex("#463930");
         public static readonly Color SelectionColor = new Color(0.20f, 0.76f, 1.0f, 1f);
         public static readonly Color DoorConnectedColor = Hex("#27AE60");
         public static readonly Color DoorDisconnectedColor = Hex("#E74C3C");
-        public static readonly Color DoorFrameColor = Hex("#6B4A30");
+        public static readonly Color DoorFrameColor = Hex("#5A3E2A");
         public static readonly Color DoorLeafColor = Hex("#9A6B43");
-        public static readonly Color EntranceColor = Hex("#F1C40F");
+        public static readonly Color EntranceColor = AccentGoldColor;
         public static readonly Color WarningColor = Hex("#E74C3C");
         public static readonly Color BrassColor = Hex("#D4AF37");
+        public static readonly Color GlassDayColor = Hex("#9AD0EE");
+        public static readonly Color GlassWarmNightColor = Hex("#FFD07A");
 
         // Staff uniform colors
         public static readonly Color ReceptionistBlazerColor = Hex("#2C3E6B");
         public static readonly Color ReceptionistCapColor = Hex("#1A2744");
         public static readonly Color HousekeeperTealColor = Hex("#1ABC9C");
-        public static readonly Color HousekeeperApronColor = Hex("#FFFFFF");
+        public static readonly Color HousekeeperApronColor = Hex("#F8F6F2");
         public static readonly Color MaintenanceOrangeColor = Hex("#E67E22");
-        public static readonly Color MaintenanceHardhatColor = Hex("#F1C40F");
+        public static readonly Color MaintenanceHardhatColor = Hex("#F2B134");
+        public static readonly Color SafetyStripeColor = Hex("#F4F76B");
 
-        // Courtyard grid tiles (harmonized with bright grass & cream walls)
-        public static readonly Color GridTileLight = Hex("#E8E2D5");
-        public static readonly Color GridTileDark = Hex("#DDD6C7");
-        public static readonly Color GridBorderColor = Hex("#7A736A");
+        // Courtyard stone patio tiles (cozy low-contrast warm stone, never blinding white or purple at dusk)
+        public static readonly Color GridTileLight = Hex("#D9D3C7");
+        public static readonly Color GridTileDark = Hex("#CEC7B9");
+        public static readonly Color GridBorderColor = Hex("#7C7267");
 
         public static readonly Color GhostValidColor = new Color(0.22f, 0.85f, 0.40f, 0.48f);
         public static readonly Color GhostInvalidColor = new Color(0.92f, 0.22f, 0.22f, 0.50f);
         public static readonly Color GhostDemolishColor = new Color(0.96f, 0.32f, 0.14f, 0.55f);
+
+        private static readonly Color[] SkinTones =
+        {
+            Hex("#F7D8BE"),
+            Hex("#F0C5A2"),
+            Hex("#E2AE84"),
+            Hex("#C98F63"),
+            Hex("#A46D46"),
+            Hex("#7E5035")
+        };
+
+        private static readonly Color[] HairColors =
+        {
+            Hex("#2C221E"),
+            Hex("#4A3525"),
+            Hex("#6D4A2E"),
+            Hex("#9B6B38"),
+            Hex("#C89B54"),
+            Hex("#8D3F2A"),
+            Hex("#524F56")
+        };
 
         public static Color Hex(string hex)
         {
@@ -78,6 +141,191 @@ namespace Hotelium.Presentation.World
             }
 
             return Color.magenta;
+        }
+
+        public static Shader FindLitShader()
+        {
+            if (_litShader != null)
+            {
+                return _litShader;
+            }
+
+            _litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (_litShader == null)
+            {
+                _litShader = Shader.Find("Standard");
+            }
+
+            if (_litShader == null)
+            {
+                _litShader = Shader.Find("Sprites/Default");
+            }
+
+            return _litShader;
+        }
+
+        public static Shader FindUnlitShader()
+        {
+            if (_unlitShader != null)
+            {
+                return _unlitShader;
+            }
+
+            _unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (_unlitShader == null)
+            {
+                _unlitShader = Shader.Find("Unlit/Color");
+            }
+
+            if (_unlitShader == null)
+            {
+                _unlitShader = Shader.Find("Sprites/Default");
+            }
+
+            return _unlitShader;
+        }
+
+        public static void ApplyBaseColor(Material mat, Color color)
+        {
+            if (mat == null) return;
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor"))
+            {
+                mat.SetColor("_BaseColor", color);
+            }
+        }
+
+        public static void ApplySmoothness(Material mat, float smoothness)
+        {
+            if (mat == null) return;
+            if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", smoothness);
+            }
+
+            if (mat.HasProperty("_Glossiness"))
+            {
+                mat.SetFloat("_Glossiness", smoothness);
+            }
+        }
+
+        public static void ApplyMainTexture(Material mat, Texture texture, Vector2 scale)
+        {
+            if (mat == null) return;
+            mat.mainTexture = texture;
+            mat.mainTextureScale = scale;
+            if (mat.HasProperty("_BaseMap"))
+            {
+                mat.SetTexture("_BaseMap", texture);
+                mat.SetTextureScale("_BaseMap", scale);
+            }
+        }
+
+        public static void ApplyEmission(Material mat, Color emissionColor)
+        {
+            if (mat == null) return;
+            mat.EnableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", emissionColor);
+            }
+        }
+
+        public static void SetDynamicColor(Material mat, Color color)
+        {
+            ApplyBaseColor(mat, color);
+        }
+
+        public static Color GetSkinToneForHash(int hash)
+        {
+            int idx = Mathf.Abs(hash) % SkinTones.Length;
+            return SkinTones[idx];
+        }
+
+        public static Color GetHairColorForHash(int hash)
+        {
+            int idx = Mathf.Abs(hash * 31 + 17) % HairColors.Length;
+            return HairColors[idx];
+        }
+
+        /// <summary>
+        /// Creates a soft feathered contact shadow disc (flat horizontal quad) beneath props, furniture,
+        /// trees, lamps, taxi, and characters for instant grounded diorama contact.
+        /// </summary>
+        public static GameObject CreateSoftShadowDisc(
+            Transform parent,
+            Vector3 localPos,
+            float radiusX,
+            float radiusZ,
+            float alpha = 0.24f)
+        {
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            disc.name = "ContactShadow";
+            disc.transform.SetParent(parent, false);
+            disc.transform.localPosition = localPos;
+            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            disc.transform.localScale = new Vector3(radiusX * 2f, radiusZ * 2f, 1f);
+
+            var rend = disc.GetComponent<Renderer>();
+            rend.sharedMaterial = GetSoftShadowMaterial(alpha);
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+
+            Collider col = disc.GetComponent<Collider>();
+            if (col != null)
+            {
+                SafeDestroy(col);
+            }
+
+            return disc;
+        }
+
+        public static void SafeDestroy(Object obj)
+        {
+            if (obj == null)
+            {
+                return;
+            }
+
+            if (UnityEngine.Application.isPlaying)
+            {
+                Object.Destroy(obj);
+            }
+            else
+            {
+                Object.DestroyImmediate(obj);
+            }
+        }
+
+        public static Material GetSoftShadowMaterial(float alpha = 0.24f)
+        {
+            int key = Mathf.RoundToInt(Mathf.Clamp01(alpha) * 100f);
+            if (SoftShadowCache.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            EnsureSoftShadowTexture();
+            Shader sh = FindUnlitShader();
+            if (sh != null && sh.name == "Unlit/Color")
+            {
+                Shader spriteSh = Shader.Find("Sprites/Default");
+                if (spriteSh != null) sh = spriteSh;
+            }
+
+            var mat = new Material(sh)
+            {
+                name = "Hotelium_SoftShadow_" + key
+            };
+
+            Color c = new Color(0.10f, 0.08f, 0.07f, key / 100f);
+            ApplyBaseColor(mat, c);
+            ApplyMainTexture(mat, _softShadowTexture, Vector2.one);
+            ConfigureTransparentMaterial(mat);
+            mat.renderQueue = 2990;
+
+            SoftShadowCache[key] = mat;
+            return mat;
         }
 
         public static Color GetRoomFloorColor(RoomCategory category)
@@ -175,24 +423,24 @@ namespace Hotelium.Presentation.World
             switch (category)
             {
                 case RoomCategory.Reception:
-                    tex = CreateCheckerMarbleTexture(LobbyMarbleColor, Hex("#E3D6C3"));
-                    gloss = 0.42f;
+                    tex = CreateCheckerMarbleTexture(LobbyMarbleColor, Hex("#E5D8C5"));
+                    gloss = 0.44f;
                     break;
                 case RoomCategory.GuestRoom:
                     tex = CreateWoodPlanksTexture(GuestWoodColor, Hex("#A8744E"));
                     gloss = 0.24f;
                     break;
                 case RoomCategory.Corridor:
-                    tex = CreateCarpetRunnerTexture(CorridorCarpetColor, Hex("#733D5A"), Hex("#D8B894"));
-                    gloss = 0.06f;
+                    tex = CreateCarpetRunnerTexture(CorridorCarpetColor, Hex("#733D58"), Hex("#DFC19B"));
+                    gloss = 0.07f;
                     break;
                 case RoomCategory.HousekeepingRoom:
-                    tex = CreateTileGridTexture(HkTileColor, Hex("#C8C8C8"));
+                    tex = CreateTileGridTexture(HkTileColor, Hex("#C3CFCF"));
                     gloss = 0.30f;
                     break;
                 case RoomCategory.StaffRoom:
-                    tex = CreateWovenCarpetTexture(StaffCarpetColor, Hex("#4C6A5F"));
-                    gloss = 0.08f;
+                    tex = CreateWovenCarpetTexture(StaffCarpetColor, Hex("#47665B"));
+                    gloss = 0.09f;
                     break;
                 case RoomCategory.Restaurant:
                     tex = CreateTileGridTexture(Hex("#D68F6F"), Hex("#B86E50"));
@@ -203,7 +451,7 @@ namespace Hotelium.Presentation.World
             }
 
             GeneratedTextures.Add(tex);
-            Material mat = CreateTexturedMaterial("Hotelium_Floor_" + category, tex, gloss);
+            Material mat = CreateTexturedMaterial("Hotelium_Floor_" + category, tex, gloss, Vector2.one);
             FloorMaterialCache[category] = mat;
             return mat;
         }
@@ -215,9 +463,9 @@ namespace Hotelium.Presentation.World
                 return _awningMaterial;
             }
 
-            var tex = CreateStripedTexture(AwningRedColor, Color.white, 64, 8, 8);
+            var tex = CreateStripedTexture(AwningRedColor, Hex("#FAF7F2"), 64, 8, 8);
             GeneratedTextures.Add(tex);
-            _awningMaterial = CreateTexturedMaterial("Hotelium_Awning", tex, 0.12f);
+            _awningMaterial = CreateTexturedMaterial("Hotelium_Awning", tex, 0.14f, Vector2.one);
             return _awningMaterial;
         }
 
@@ -228,10 +476,9 @@ namespace Hotelium.Presentation.World
                 return _grassMaterial;
             }
 
-            var tex = CreateGrassTexture(GrassColor, Hex("#72BC46"), Hex("#8AD05B"));
+            var tex = CreateGrassTexture(GrassColor, Hex("#69B146"), Hex("#88CE5F"));
             GeneratedTextures.Add(tex);
-            _grassMaterial = CreateTexturedMaterial("Hotelium_Grass", tex, 0.05f);
-            _grassMaterial.mainTextureScale = new Vector2(18f, 18f);
+            _grassMaterial = CreateTexturedMaterial("Hotelium_Grass", tex, 0.05f, new Vector2(18f, 18f));
             return _grassMaterial;
         }
 
@@ -242,10 +489,9 @@ namespace Hotelium.Presentation.World
                 return _sidewalkMaterial;
             }
 
-            var tex = CreateTileGridTexture(SidewalkColor, Hex("#BCB6AE"));
+            var tex = CreateTileGridTexture(SidewalkColor, Hex("#BEB7AC"));
             GeneratedTextures.Add(tex);
-            _sidewalkMaterial = CreateTexturedMaterial("Hotelium_Sidewalk", tex, 0.08f);
-            _sidewalkMaterial.mainTextureScale = new Vector2(20f, 1.5f);
+            _sidewalkMaterial = CreateTexturedMaterial("Hotelium_Sidewalk", tex, 0.08f, new Vector2(20f, 1.5f));
             return _sidewalkMaterial;
         }
 
@@ -258,8 +504,7 @@ namespace Hotelium.Presentation.World
 
             var tex = CreateNoiseTexture(StreetColor, 0.045f, 64, 713);
             GeneratedTextures.Add(tex);
-            _asphaltMaterial = CreateTexturedMaterial("Hotelium_Asphalt", tex, 0.10f);
-            _asphaltMaterial.mainTextureScale = new Vector2(24f, 3f);
+            _asphaltMaterial = CreateTexturedMaterial("Hotelium_Asphalt", tex, 0.11f, new Vector2(24f, 3f));
             return _asphaltMaterial;
         }
 
@@ -271,18 +516,13 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            EnsureShaders();
-            var mat = new Material(_opaqueShader)
+            Material mat = new Material(FindLitShader())
             {
-                color = color,
                 name = "Hotelium_Opaque_" + ColorUtility.ToHtmlStringRGB(color)
             };
 
-            if (mat.HasProperty("_Glossiness"))
-            {
-                mat.SetFloat("_Glossiness", 0.14f);
-            }
-
+            ApplyBaseColor(mat, color);
+            ApplySmoothness(mat, 0.16f);
             if (mat.HasProperty("_Metallic"))
             {
                 mat.SetFloat("_Metallic", 0.0f);
@@ -302,22 +542,14 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            EnsureShaders();
-            var mat = new Material(_opaqueShader)
+            Material mat = new Material(FindLitShader())
             {
-                color = baseColor,
                 name = "Hotelium_Emissive_" + ColorUtility.ToHtmlStringRGB(baseColor)
             };
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor"))
-            {
-                mat.SetColor("_EmissionColor", emissionColor * intensity);
-            }
 
-            if (mat.HasProperty("_Glossiness"))
-            {
-                mat.SetFloat("_Glossiness", 0.25f);
-            }
+            ApplyBaseColor(mat, baseColor);
+            ApplyEmission(mat, emissionColor * intensity);
+            ApplySmoothness(mat, 0.28f);
 
             EmissiveCache[hash] = mat;
             return mat;
@@ -325,18 +557,14 @@ namespace Hotelium.Presentation.World
 
         public static Material CreateDynamicEmissiveMaterial(Color baseColor, Color emissionColor, float intensity, string name)
         {
-            EnsureShaders();
-            var mat = new Material(_opaqueShader)
+            Material mat = new Material(FindLitShader())
             {
-                color = baseColor,
                 name = name
             };
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor"))
-            {
-                mat.SetColor("_EmissionColor", emissionColor * intensity);
-            }
 
+            ApplyBaseColor(mat, baseColor);
+            ApplyEmission(mat, emissionColor * intensity);
+            ApplySmoothness(mat, 0.35f);
             return mat;
         }
 
@@ -348,29 +576,14 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
-            EnsureShaders();
-            var mat = new Material(_transparentShader)
+            Material mat = new Material(FindLitShader())
             {
-                color = color,
                 name = "Hotelium_Trans_" + ColorUtility.ToHtmlStringRGBA(color)
             };
 
-            if (mat.HasProperty("_Mode"))
-            {
-                mat.SetFloat("_Mode", 3f);
-                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                mat.SetInt("_ZWrite", 0);
-                mat.DisableKeyword("_ALPHATEST_ON");
-                mat.EnableKeyword("_ALPHABLEND_ON");
-                mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-                mat.renderQueue = 3000;
-            }
-
-            if (mat.HasProperty("_Glossiness"))
-            {
-                mat.SetFloat("_Glossiness", 0.08f);
-            }
+            ApplyBaseColor(mat, color);
+            ConfigureTransparentMaterial(mat);
+            ApplySmoothness(mat, 0.08f);
 
             TransparentCache[key] = mat;
             return mat;
@@ -392,48 +605,102 @@ namespace Hotelium.Presentation.World
             return _builtinFont;
         }
 
-        private static void EnsureShaders()
+        private static void ConfigureTransparentMaterial(Material mat)
         {
-            if (_opaqueShader == null)
+            // URP Lit / URP Unlit transparent setup
+            if (mat.HasProperty("_Surface"))
             {
-                _opaqueShader = Shader.Find("Standard");
-                if (_opaqueShader == null)
-                {
-                    _opaqueShader = Shader.Find("Legacy Shaders/Diffuse");
-                }
+                mat.SetFloat("_Surface", 1f);
             }
 
-            if (_transparentShader == null)
+            if (mat.HasProperty("_Blend"))
             {
-                _transparentShader = Shader.Find("Standard");
-                if (_transparentShader == null)
-                {
-                    _transparentShader = Shader.Find("Sprites/Default");
-                }
+                mat.SetFloat("_Blend", 0f);
             }
+
+            if (mat.HasProperty("_AlphaClip"))
+            {
+                mat.SetFloat("_AlphaClip", 0f);
+            }
+
+            // Built-in Standard transparent setup
+            if (mat.HasProperty("_Mode"))
+            {
+                mat.SetFloat("_Mode", 3f);
+            }
+
+            if (mat.HasProperty("_SrcBlend"))
+            {
+                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            }
+
+            if (mat.HasProperty("_DstBlend"))
+            {
+                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            }
+
+            if (mat.HasProperty("_ZWrite"))
+            {
+                mat.SetInt("_ZWrite", 0);
+            }
+
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
         }
 
-        private static Material CreateTexturedMaterial(string name, Texture2D tex, float gloss)
+        private static Material CreateTexturedMaterial(string name, Texture2D tex, float gloss, Vector2 scale)
         {
-            EnsureShaders();
-            var mat = new Material(_opaqueShader)
+            var mat = new Material(FindLitShader())
             {
-                mainTexture = tex,
-                color = Color.white,
                 name = name
             };
 
-            if (mat.HasProperty("_Glossiness"))
-            {
-                mat.SetFloat("_Glossiness", gloss);
-            }
-
+            ApplyBaseColor(mat, Color.white);
+            ApplyMainTexture(mat, tex, scale);
+            ApplySmoothness(mat, gloss);
             if (mat.HasProperty("_Metallic"))
             {
                 mat.SetFloat("_Metallic", 0f);
             }
 
             return mat;
+        }
+
+        private static void EnsureSoftShadowTexture()
+        {
+            if (_softShadowTexture != null)
+            {
+                return;
+            }
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "Tex_SoftShadowDisc"
+            };
+
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float ny = (y - half) / half;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = 1f - Mathf.SmoothStep(0.18f, 0.98f, r);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+
+            tex.Apply(false, true);
+            _softShadowTexture = tex;
+            GeneratedTextures.Add(tex);
         }
 
         private static Texture2D CreateCheckerMarbleTexture(Color lightColor, Color darkColor)
@@ -452,14 +719,12 @@ namespace Hotelium.Presentation.World
                 {
                     bool alt = ((x / 32) + (y / 32)) % 2 == 0;
                     Color c = alt ? lightColor : darkColor;
-                    // Subtle diagonal marble vein
                     float vein = Mathf.Sin((x * 0.17f) + (y * 0.11f) + Mathf.Sin(y * 0.08f) * 2.1f);
                     if (vein > 0.88f)
                     {
                         c = Color.Lerp(c, new Color(0.76f, 0.72f, 0.67f, 1f), 0.32f);
                     }
 
-                    // Thin tile grout line
                     if (x % 32 == 0 || y % 32 == 0)
                     {
                         c = Color.Lerp(c, new Color(0.68f, 0.64f, 0.58f, 1f), 0.45f);
@@ -612,9 +877,9 @@ namespace Hotelium.Presentation.World
             return tex;
         }
 
-        private static Texture2D CreateStripedTexture(Color colorA, Color colorB, int size, int stripeWidth, int dummy)
+        private static Texture2D CreateStripedTexture(Color colorA, Color colorB, int size, int stripeWidth, int height)
         {
-            var tex = new Texture2D(size, dummy > 0 ? dummy : 8, TextureFormat.RGBA32, false)
+            var tex = new Texture2D(size, height > 0 ? height : 8, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Repeat,

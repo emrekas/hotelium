@@ -1,4 +1,5 @@
 using System.IO;
+using Hotelium.Presentation.Audio;
 using Hotelium.Presentation.Bootstrap;
 using Hotelium.Presentation.Build;
 using Hotelium.Presentation.Camera;
@@ -8,12 +9,14 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace Hotelium.Editor
 {
     /// <summary>
-    /// One-click editor helper generating the playable Main.unity scene wired to Hotelium components.
+    /// One-click editor helper generating the playable Main.unity scene wired to Hotelium components,
+    /// URP lighting, trilight ambient bounce, audio manager, and post-processing.
     /// </summary>
     public static class SceneSetupUtility
     {
@@ -34,24 +37,33 @@ namespace Hotelium.Editor
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<UnityEngine.Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = RoomPalette.SkyDayColor;
             cam.nearClipPlane = 0.2f;
             cam.farClipPlane = 200f;
             cam.fieldOfView = 38f;
             var camController = camGo.AddComponent<IsometricCameraController>();
 
-            // Lighting
+            // Lighting (warm golden afternoon key + cool sky / warm equator / ground trilight bounce)
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = RoomPalette.SunDayColor;
-            light.intensity = 1.15f;
+            light.intensity = 1.2f;
             light.shadows = LightShadows.Soft;
-            lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-            RenderSettings.ambientLight = RoomPalette.AmbientDayColor;
+            lightGo.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
 
-            // EventSystem (for WP-08 uGUI)
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = RoomPalette.CoolAmbientSkyColor;
+            RenderSettings.ambientEquatorColor = RoomPalette.WarmEquatorColor;
+            RenderSettings.ambientGroundColor = RoomPalette.GroundBounceColor;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 42f;
+            RenderSettings.fogEndDistance = 128f;
+            RenderSettings.fogColor = RoomPalette.SkyHorizonColor;
+
+            // EventSystem (for uGUI)
             var esGo = new GameObject("EventSystem");
             esGo.AddComponent<EventSystem>();
             esGo.AddComponent<StandaloneInputModule>();
@@ -69,6 +81,7 @@ namespace Hotelium.Editor
             var guestManager = appGo.AddComponent<GuestProxyManager>();
             var taxiView = appGo.AddComponent<TaxiShuttleView>();
             var feedbackSystem = appGo.AddComponent<WorldFeedbackSystem>();
+            appGo.AddComponent<HoteliumAudioManager>();
             var buildTool = appGo.AddComponent<BuildToolController>();
             var uiRoot = appGo.AddComponent<HoteliumUiRoot>();
 
@@ -119,6 +132,8 @@ namespace Hotelium.Editor
             {
                 new EditorBuildSettingsScene(ScenePath, true)
             };
+
+            UrpSetupUtility.ConfigureUrpAndPostProcessing();
 
             AssetDatabase.Refresh();
             Debug.Log("[Hotelium] Created and registered " + ScenePath);

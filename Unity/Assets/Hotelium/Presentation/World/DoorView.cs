@@ -63,7 +63,7 @@ namespace Hotelium.Presentation.World
             threshold.transform.localPosition = new Vector3(0f, 0.025f, 0f);
             threshold.transform.localScale = new Vector3(0.70f, 0.05f, 0.22f);
             _statusPanelRenderer = threshold.GetComponent<Renderer>();
-            Destroy(threshold.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(threshold.GetComponent<Collider>());
 
             // Side jambs framing the carved doorway.
             var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -72,7 +72,7 @@ namespace Hotelium.Presentation.World
             left.transform.localPosition = new Vector3(-0.34f, 0.36f, 0f);
             left.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
             _frameLeftRenderer = left.GetComponent<Renderer>();
-            Destroy(left.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(left.GetComponent<Collider>());
 
             var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
             right.name = "DoorJamb_R";
@@ -80,7 +80,7 @@ namespace Hotelium.Presentation.World
             right.transform.localPosition = new Vector3(0.34f, 0.36f, 0f);
             right.transform.localScale = new Vector3(0.08f, 0.72f, 0.16f);
             _frameRightRenderer = right.GetComponent<Renderer>();
-            Destroy(right.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(right.GetComponent<Collider>());
 
             // Top lintel header bar.
             var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -89,7 +89,7 @@ namespace Hotelium.Presentation.World
             lintel.transform.localPosition = new Vector3(0f, 0.70f, 0f);
             lintel.transform.localScale = new Vector3(0.76f, 0.08f, 0.17f);
             _lintelRenderer = lintel.GetComponent<Renderer>();
-            Destroy(lintel.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(lintel.GetComponent<Collider>());
 
             // Hinged door leaf + tiny brass knob.
             _hingePivot = new GameObject("DoorHinge").transform;
@@ -102,7 +102,7 @@ namespace Hotelium.Presentation.World
             leaf.transform.localPosition = new Vector3(0.29f, 0.35f, 0f);
             leaf.transform.localScale = new Vector3(0.56f, 0.62f, 0.05f);
             _leafRenderer = leaf.GetComponent<Renderer>();
-            Destroy(leaf.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(leaf.GetComponent<Collider>());
 
             var knob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             knob.name = "DoorKnob";
@@ -110,7 +110,7 @@ namespace Hotelium.Presentation.World
             knob.transform.localPosition = new Vector3(0.49f, 0.32f, -0.045f);
             knob.transform.localScale = new Vector3(0.055f, 0.055f, 0.055f);
             knob.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
-            Destroy(knob.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(knob.GetComponent<Collider>());
         }
     }
 }

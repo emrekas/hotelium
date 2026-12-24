@@ -40,7 +40,7 @@ namespace Hotelium.Presentation.UI
             RectTransform backdrop = UiFactory.CreateModalBackdrop("SaveLoadBackdrop", parent);
             _backdropGo = backdrop.gameObject;
 
-            RectTransform modal = UiFactory.CreatePanel("SaveLoadModal", backdrop, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f);
+            RectTransform modal = UiFactory.CreatePanel("SaveLoadModal", backdrop, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
@@ -58,7 +58,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 90f, 28f);
 
             // Corrupt Primary Recovery Prompt (shown only when LastLoadFailure != null)
-            RectTransform recCard = UiFactory.CreateCard("RecoveryBanner", col, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(10, 10, 8, 8), 6f);
+            RectTransform recCard = UiFactory.CreateCard("RecoveryBanner", col, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(10, 10, 8, 8), 6f, false, UiTheme.Danger);
             _recoveryBanner = UiFactory.GetCardRoot(recCard).gameObject;
 
             Text recTitle = UiFactory.CreateLabel("RecTitle", recCard, "CORRUPT SAVE RECOVERY AVAILABLE", UiTheme.FontSmall, UiTheme.Danger, TextAnchor.MiddleLeft, FontStyle.Bold);

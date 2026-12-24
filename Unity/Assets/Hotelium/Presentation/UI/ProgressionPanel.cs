@@ -26,9 +26,12 @@ namespace Hotelium.Presentation.UI
             RectTransform col = UiFactory.CreateColumn("ProgressionRoot", parent, 8f, new RectOffset(10, 10, 8, 8));
             UiFactory.Stretch(col);
 
-            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 4f);
+            RectTransform summaryCard = UiFactory.CreateCard("Summary", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 8f, horizontal: true, accentStripeColor: UiTheme.AccentGold);
+            RectTransform trophyIcon = UiFactory.CreateRect("TrophyIcon", summaryCard);
+            UiFactory.AddIconImage(trophyIcon.gameObject, UiIcons.Trophy, UiTheme.AccentGold, false);
+            UiFactory.SetLayout(trophyIcon.gameObject, minWidth: 26f, minHeight: 26f, prefWidth: 26f, prefHeight: 26f);
             _summaryLabel = UiFactory.CreateLabel("SummaryLabel", summaryCard, "Current: Tier 1", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
-            UiFactory.SetLayout(_summaryLabel.gameObject, prefHeight: 34f);
+            UiFactory.SetLayout(_summaryLabel.gameObject, flexWidth: 1f, prefHeight: 34f);
 
             RectTransform scroll = UiFactory.CreateScrollView("TiersScroll", col, out _scrollContent, out _, 8f);
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
@@ -70,8 +73,9 @@ namespace Hotelium.Presentation.UI
                 bool isCurrent = t.Tier == prog.CurrentTier;
                 Color border = isCurrent ? UiTheme.BorderAccent : (t.IsUnlocked ? UiTheme.Success : UiTheme.BorderSubtle);
                 Color bg = isCurrent ? UiTheme.InfoBg : UiTheme.BgCard;
+                Color stripe = isCurrent ? UiTheme.AccentGold : (t.IsUnlocked ? UiTheme.Success : UiTheme.BorderSubtle);
 
-                RectTransform card = UiFactory.CreateCard("Tier_" + t.Tier, _scrollContent, bg, border, new RectOffset(10, 10, 8, 8), 4f);
+                RectTransform card = UiFactory.CreateCard("Tier_" + t.Tier, _scrollContent, bg, border, new RectOffset(10, 10, 8, 8), 4f, horizontal: false, accentStripeColor: stripe);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 6f);
                 Text title = UiFactory.CreateLabel("Title", top, UiTheme.FormatTierName(t.Tier), UiTheme.FontSubtitle, t.IsUnlocked ? UiTheme.TextPrimary : UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -79,11 +83,11 @@ namespace Hotelium.Presentation.UI
 
                 if (isCurrent)
                 {
-                    UiFactory.CreateBadge("Status", top, "CURRENT", UiTheme.AccentActive, UiTheme.TextPrimary, 9, 18f);
+                    UiFactory.CreateBadge("Status", top, "CURRENT", UiTheme.AccentActive, UiTheme.TextPrimary, 9, 18f, UiIcons.Trophy);
                 }
                 else if (t.IsUnlocked)
                 {
-                    UiFactory.CreateBadge("Status", top, "UNLOCKED", UiTheme.SuccessBg, UiTheme.Success, 9, 18f);
+                    UiFactory.CreateBadge("Status", top, "UNLOCKED", UiTheme.SuccessBg, UiTheme.Success, 9, 18f, UiIcons.Check);
                 }
                 else
                 {
@@ -112,8 +116,9 @@ namespace Hotelium.Presentation.UI
         private static void AddRequirementLine(Transform parent, string label, bool met, string progress)
         {
             RectTransform row = UiFactory.CreateRow("Req_" + label, parent, 6f);
-            Text check = UiFactory.CreateLabel("Chk", row, met ? "\u2713" : "\u25CB", UiTheme.FontSmall, met ? UiTheme.Success : UiTheme.TextMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiFactory.SetLayout(check.gameObject, minWidth: 16f, prefWidth: 16f, prefHeight: 16f);
+            RectTransform iconRt = UiFactory.CreateRect("Chk", row);
+            UiFactory.AddIconImage(iconRt.gameObject, met ? UiIcons.Check : UiSprites.CircleOutline, met ? UiTheme.Success : UiTheme.TextMuted, false);
+            UiFactory.SetLayout(iconRt.gameObject, minWidth: 14f, minHeight: 14f, prefWidth: 14f, prefHeight: 14f);
 
             Text lbl = UiFactory.CreateLabel("Lbl", row, label, UiTheme.FontCaption, met ? UiTheme.TextPrimary : UiTheme.TextSecondary);
             UiFactory.SetLayout(lbl.gameObject, flexWidth: 1f, prefHeight: 16f);

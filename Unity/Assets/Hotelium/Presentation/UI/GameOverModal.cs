@@ -26,7 +26,7 @@ namespace Hotelium.Presentation.UI
             RectTransform backdrop = UiFactory.CreateModalBackdrop("GameOverBackdrop", parent);
             _backdropGo = backdrop.gameObject;
 
-            RectTransform modal = UiFactory.CreatePanel("GameOverModal", backdrop, UiTheme.BgPanelSolid, UiTheme.Danger, 2f);
+            RectTransform modal = UiFactory.CreatePanel("GameOverModal", backdrop, UiTheme.BgPanelSolid, UiTheme.Danger, 2f, true, 12, true);
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);

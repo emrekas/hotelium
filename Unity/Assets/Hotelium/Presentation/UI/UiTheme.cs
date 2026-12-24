@@ -9,65 +9,66 @@ using UnityEngine.UI;
 namespace Hotelium.Presentation.UI
 {
     /// <summary>
-    /// Shared dark-slate Big Ambitions-inspired visual theme, typography, and formatting helpers.
-    /// Zero business logic — presentation styling only.
+    /// Shared warm-slate + cream visual theme (Mad Games Tycoon 2 / Hearthside palette),
+    /// typography, and formatting helpers. Zero business logic — presentation styling only.
     /// </summary>
     public static class UiTheme
     {
         private static Font _cachedFont;
         private static Sprite _whiteSprite;
 
-        // Core dark-slate surfaces
-        public static readonly Color BgPanelDark = new Color(0.06f, 0.09f, 0.16f, 0.94f);
-        public static readonly Color BgPanelSolid = new Color(0.07f, 0.10f, 0.18f, 0.98f);
-        public static readonly Color BgPanelHeader = new Color(0.11f, 0.16f, 0.24f, 1.0f);
-        public static readonly Color BgCard = new Color(0.10f, 0.14f, 0.22f, 0.98f);
-        public static readonly Color BgCardAlt = new Color(0.08f, 0.12f, 0.19f, 0.98f);
-        public static readonly Color BgInput = new Color(0.04f, 0.07f, 0.12f, 1.0f);
-        public static readonly Color BgTrack = new Color(0.15f, 0.20f, 0.29f, 1.0f);
-        public static readonly Color BgModalBackdrop = new Color(0.01f, 0.02f, 0.06f, 0.76f);
-        public static readonly Color BgOverlayStrip = new Color(0.05f, 0.08f, 0.14f, 0.88f);
+        // Core warm navy-slate surfaces (#17202C / #1E2A3A)
+        public static readonly Color BgPanelDark = new Color(0.090f, 0.125f, 0.173f, 0.93f);
+        public static readonly Color BgPanelSolid = new Color(0.090f, 0.125f, 0.173f, 0.97f);
+        public static readonly Color BgPanelHeader = new Color(0.118f, 0.165f, 0.227f, 0.99f);
+        public static readonly Color BgCard = new Color(0.118f, 0.165f, 0.227f, 0.96f);
+        public static readonly Color BgCardAlt = new Color(0.098f, 0.141f, 0.196f, 0.96f);
+        public static readonly Color BgInput = new Color(0.063f, 0.090f, 0.125f, 1.0f);
+        public static readonly Color BgTrack = new Color(0.145f, 0.204f, 0.278f, 1.0f);
+        public static readonly Color BgModalBackdrop = new Color(0.045f, 0.068f, 0.105f, 0.72f);
+        public static readonly Color BgOverlayStrip = new Color(0.082f, 0.114f, 0.157f, 0.90f);
 
-        // Borders
-        public static readonly Color BorderSubtle = new Color(0.20f, 0.26f, 0.36f, 1.0f);
-        public static readonly Color BorderStrong = new Color(0.32f, 0.40f, 0.52f, 1.0f);
-        public static readonly Color BorderAccent = new Color(0.22f, 0.74f, 0.97f, 1.0f);
+        // Borders (#33475E subtle)
+        public static readonly Color BorderSubtle = new Color(0.200f, 0.278f, 0.369f, 1.0f);
+        public static readonly Color BorderStrong = new Color(0.278f, 0.376f, 0.494f, 1.0f);
+        public static readonly Color BorderAccent = new Color(0.302f, 0.659f, 1.000f, 1.0f);
 
-        // Accents & interactive states
-        public static readonly Color AccentPrimary = new Color(0.05f, 0.65f, 0.91f, 1.0f);
-        public static readonly Color AccentActive = new Color(0.01f, 0.52f, 0.78f, 1.0f);
-        public static readonly Color AccentSoft = new Color(0.10f, 0.30f, 0.46f, 1.0f);
-        public static readonly Color BtnNeutral = new Color(0.16f, 0.22f, 0.31f, 1.0f);
-        public static readonly Color BtnHover = new Color(0.23f, 0.31f, 0.42f, 1.0f);
-        public static readonly Color BtnDisabled = new Color(0.11f, 0.14f, 0.20f, 0.85f);
+        // Accents & interactive states (sky #4DA8FF + amber-gold #F2B134)
+        public static readonly Color AccentPrimary = new Color(0.180f, 0.545f, 0.910f, 1.0f);
+        public static readonly Color AccentActive = new Color(0.129f, 0.427f, 0.741f, 1.0f);
+        public static readonly Color AccentSoft = new Color(0.133f, 0.275f, 0.424f, 1.0f);
+        public static readonly Color AccentGold = new Color(0.949f, 0.694f, 0.204f, 1.0f);
+        public static readonly Color BtnNeutral = new Color(0.165f, 0.227f, 0.310f, 1.0f);
+        public static readonly Color BtnHover = new Color(0.224f, 0.306f, 0.412f, 1.0f);
+        public static readonly Color BtnDisabled = new Color(0.125f, 0.165f, 0.220f, 0.85f);
 
-        // Status colors
-        public static readonly Color Success = new Color(0.13f, 0.77f, 0.37f, 1.0f);
-        public static readonly Color SuccessBtn = new Color(0.08f, 0.50f, 0.24f, 1.0f);
-        public static readonly Color SuccessBg = new Color(0.03f, 0.22f, 0.11f, 0.96f);
+        // Status colors (teal #20C997, amber-gold #F2B134, coral #F05A5B, sky #4DA8FF)
+        public static readonly Color Success = new Color(0.125f, 0.788f, 0.592f, 1.0f);
+        public static readonly Color SuccessBtn = new Color(0.075f, 0.494f, 0.373f, 1.0f);
+        public static readonly Color SuccessBg = new Color(0.051f, 0.216f, 0.176f, 0.96f);
 
-        public static readonly Color Warning = new Color(0.96f, 0.62f, 0.04f, 1.0f);
-        public static readonly Color WarningBtn = new Color(0.71f, 0.33f, 0.04f, 1.0f);
-        public static readonly Color WarningBg = new Color(0.28f, 0.12f, 0.02f, 0.96f);
+        public static readonly Color Warning = new Color(0.949f, 0.694f, 0.204f, 1.0f);
+        public static readonly Color WarningBtn = new Color(0.659f, 0.424f, 0.086f, 1.0f);
+        public static readonly Color WarningBg = new Color(0.263f, 0.184f, 0.055f, 0.96f);
 
-        public static readonly Color Danger = new Color(0.94f, 0.27f, 0.27f, 1.0f);
-        public static readonly Color DangerBtn = new Color(0.68f, 0.13f, 0.13f, 1.0f);
-        public static readonly Color DangerBg = new Color(0.27f, 0.04f, 0.04f, 0.96f);
+        public static readonly Color Danger = new Color(0.941f, 0.353f, 0.357f, 1.0f);
+        public static readonly Color DangerBtn = new Color(0.663f, 0.196f, 0.212f, 1.0f);
+        public static readonly Color DangerBg = new Color(0.267f, 0.086f, 0.102f, 0.96f);
 
-        public static readonly Color Info = new Color(0.22f, 0.74f, 0.97f, 1.0f);
-        public static readonly Color InfoBg = new Color(0.05f, 0.18f, 0.28f, 0.96f);
+        public static readonly Color Info = new Color(0.302f, 0.659f, 1.000f, 1.0f);
+        public static readonly Color InfoBg = new Color(0.082f, 0.196f, 0.310f, 0.96f);
 
-        public static readonly Color Purple = new Color(0.68f, 0.42f, 0.98f, 1.0f);
-        public static readonly Color PurpleBg = new Color(0.16f, 0.08f, 0.28f, 0.96f);
-        public static readonly Color Gold = new Color(0.98f, 0.80f, 0.16f, 1.0f);
-        public static readonly Color GapRed = new Color(0.55f, 0.14f, 0.16f, 0.92f);
-        public static readonly Color StaffedGreen = new Color(0.12f, 0.68f, 0.34f, 0.96f);
+        public static readonly Color Purple = new Color(0.686f, 0.510f, 0.961f, 1.0f);
+        public static readonly Color PurpleBg = new Color(0.176f, 0.125f, 0.286f, 0.96f);
+        public static readonly Color Gold = new Color(0.949f, 0.694f, 0.204f, 1.0f);
+        public static readonly Color GapRed = new Color(0.482f, 0.165f, 0.184f, 0.92f);
+        public static readonly Color StaffedGreen = new Color(0.125f, 0.788f, 0.592f, 0.96f);
 
-        // Typography colors
-        public static readonly Color TextPrimary = new Color(0.95f, 0.96f, 0.98f, 1.0f);
-        public static readonly Color TextSecondary = new Color(0.80f, 0.84f, 0.88f, 1.0f);
-        public static readonly Color TextMuted = new Color(0.58f, 0.64f, 0.72f, 1.0f);
-        public static readonly Color TextDisabled = new Color(0.40f, 0.46f, 0.55f, 1.0f);
+        // Warm cream typography (#F6F2EA)
+        public static readonly Color TextPrimary = new Color(0.965f, 0.949f, 0.918f, 1.0f);
+        public static readonly Color TextSecondary = new Color(0.847f, 0.824f, 0.780f, 1.0f);
+        public static readonly Color TextMuted = new Color(0.612f, 0.659f, 0.718f, 1.0f);
+        public static readonly Color TextDisabled = new Color(0.427f, 0.478f, 0.541f, 1.0f);
 
         // Font sizes
         public const int FontTitle = 18;
@@ -371,15 +372,16 @@ namespace Hotelium.Presentation.UI
         }
 
         /// <summary>
-        /// Builds a tofu-safe 5-block star meter using crisp colored UI quads instead of rare Unicode glyphs.
+        /// Builds a tofu-safe 5-star meter using crisp procedural <see cref="UiIcons.Star"/> sprites.
         /// </summary>
-        public static RectTransform CreateStarRatingMeter(string name, Transform parent, int filledStars, int maxStars = 5, float pipSize = 11f, float spacing = 3f)
+        public static RectTransform CreateStarRatingMeter(string name, Transform parent, int filledStars, int maxStars = 5, float pipSize = 12f, float spacing = 2f)
         {
             RectTransform row = UiFactory.CreateRow(name, parent, spacing, TextAnchor.MiddleLeft);
             for (int i = 0; i < maxStars; i++)
             {
                 RectTransform pip = UiFactory.CreateRect("Star_" + i, row);
-                UiFactory.AddImage(pip.gameObject, i < filledStars ? Gold : BgTrack, false);
+                Image img = UiFactory.AddIconImage(pip.gameObject, UiIcons.Star, i < filledStars ? Gold : BgTrack);
+                img.preserveAspect = true;
                 UiFactory.SetLayout(pip.gameObject, minWidth: pipSize, minHeight: pipSize, prefWidth: pipSize, prefHeight: pipSize);
             }
 
@@ -433,7 +435,7 @@ namespace Hotelium.Presentation.UI
             for (int h = 0; h < 24; h++)
             {
                 RectTransform cell = UiFactory.CreateRect("H" + h, row);
-                Image img = UiFactory.AddImage(cell.gameObject, GapRed, false);
+                Image img = UiFactory.AddSlicedImage(cell.gameObject, UiSprites.Pill(2), GapRed, false);
                 UiFactory.SetLayout(cell.gameObject, minWidth: 2f, prefHeight: rowHeight, flexWidth: 1f);
                 cells[h] = img;
             }

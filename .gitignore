@@ -38,6 +38,7 @@ Unity/[Bb]uilds/
 Unity/[Ll]ogs/
 Unity/[Uu]ser[Ss]ettings/
 Unity/[Mm]emory[Cc]aptures/
+Unity/Assets/Captures/
 Unity/*.csproj
 Unity/*.sln
 Unity/*.unityproj

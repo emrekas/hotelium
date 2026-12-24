@@ -50,7 +50,7 @@ namespace Hotelium.Presentation.UI
             dockRoot.anchoredPosition = Vector2.zero;
 
             // Live hint & ghost status strip above dock
-            RectTransform hintPanel = UiFactory.CreatePanel("HintStrip", dockRoot, UiTheme.BgOverlayStrip, UiTheme.BorderSubtle, 1f);
+            RectTransform hintPanel = UiFactory.CreatePanel("HintStrip", dockRoot, UiTheme.BgOverlayStrip, UiTheme.BorderSubtle, 1f, true, 4, false);
             hintPanel.anchorMin = new Vector2(0f, 1f);
             hintPanel.anchorMax = new Vector2(1f, 1f);
             hintPanel.pivot = new Vector2(0.5f, 1f);
@@ -86,7 +86,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_ghostReadoutLabel.gameObject, minWidth: 320f, prefWidth: 460f);
 
             // Main build bar (bottom 70px)
-            RectTransform mainPanel = UiFactory.CreatePanel("BuildButtons", dockRoot, UiTheme.BgPanelSolid, UiTheme.BorderSubtle, 1f);
+            RectTransform mainPanel = UiFactory.CreatePanel("BuildButtons", dockRoot, UiTheme.BgPanelSolid, UiTheme.BorderSubtle, 1f, true, 4, false);
             mainPanel.anchorMin = new Vector2(0f, 0f);
             mainPanel.anchorMax = new Vector2(1f, 0f);
             mainPanel.pivot = new Vector2(0.5f, 0f);
@@ -95,7 +95,7 @@ namespace Hotelium.Presentation.UI
 
             RectTransform mainFill = UiFactory.GetPanelFill(mainPanel);
             var hlg = mainFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(12, 12, 8, 8);
+            hlg.padding = new RectOffset(10, 10, 6, 6);
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
@@ -103,12 +103,12 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // Core tools
-            _btnSelect = UiFactory.CreateButton("Tool_Select", mainFill, "Select\n[Esc]", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSelectClicked, 11, 74f, 52f);
-            _btnCorridor = UiFactory.CreateButton("Tool_Corridor", mainFill, "Corridor\n1\u00D71", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Corridor), 11, 82f, 52f);
-            _btnReception = UiFactory.CreateButton("Tool_Reception", mainFill, "Reception\n3\u00D73", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Reception), 11, 88f, 52f);
-            _btnHousekeeping = UiFactory.CreateButton("Tool_HK", mainFill, "Housekeep\n2\u00D73", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.HousekeepingRoom), 11, 90f, 52f);
-            _btnStaffRoom = UiFactory.CreateButton("Tool_Staff", mainFill, "Staff Rm\n3\u00D73", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.StaffRoom), 11, 84f, 52f);
+            // Core tools with crisp flat procedural icons
+            _btnSelect = UiFactory.CreateButton("Tool_Select", mainFill, "Select\n[Esc]", UiIcons.Select, UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSelectClicked, 10, 74f, 56f, null, FontStyle.Bold, 17f);
+            _btnCorridor = UiFactory.CreateButton("Tool_Corridor", mainFill, "Corridor\n1\u00D71", UiIcons.Corridor, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Corridor), 10, 82f, 56f, null, FontStyle.Bold, 17f);
+            _btnReception = UiFactory.CreateButton("Tool_Reception", mainFill, "Reception\n3\u00D73", UiIcons.Desk, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Reception), 10, 88f, 56f, null, FontStyle.Bold, 17f);
+            _btnHousekeeping = UiFactory.CreateButton("Tool_HK", mainFill, "Housekeep\n2\u00D73", UiIcons.Broom, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.HousekeepingRoom), 10, 90f, 56f, null, FontStyle.Bold, 17f);
+            _btnStaffRoom = UiFactory.CreateButton("Tool_Staff", mainFill, "Staff Rm\n3\u00D73", UiIcons.Coffee, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.StaffRoom), 10, 84f, 56f, null, FontStyle.Bold, 17f);
 
             UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
 
@@ -151,9 +151,9 @@ namespace Hotelium.Presentation.UI
             UiFactory.CreateDivider(mainFill, UiTheme.BorderStrong, 1f, false);
 
             // Right utility actions
-            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainFill, "Rotate\n[R]", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 11, 68f, 52f);
-            _btnDoor = UiFactory.CreateButton("Tool_Door", mainFill, "Door\n[Tab]", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 11, 66f, 52f);
-            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainFill, "Demolish\n50% Ref.", UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 11, 86f, 52f, UiTheme.Danger);
+            _btnRotate = UiFactory.CreateButton("Tool_Rotate", mainFill, "Rotate\n[R]", UiIcons.Rotate, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnRotateClicked, 10, 68f, 56f, null, FontStyle.Bold, 17f);
+            _btnDoor = UiFactory.CreateButton("Tool_Door", mainFill, "Door\n[Tab]", UiIcons.Door, UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCycleDoorClicked, 10, 66f, 56f, null, FontStyle.Bold, 17f);
+            _btnDemolish = UiFactory.CreateButton("Tool_Demolish", mainFill, "Demolish\n50% Ref.", UiIcons.Trash, UiTheme.DangerBg, UiTheme.Danger, OnDemolishClicked, 10, 86f, 56f, UiTheme.Danger, FontStyle.Bold, 17f);
         }
 
         public void Refresh(IGameApplicationService game, BuildToolController buildTool)
@@ -238,13 +238,16 @@ namespace Hotelium.Presentation.UI
                     "RoomType_" + rt.Code,
                     _roomTypesContainer,
                     shortName + "\n" + line2,
+                    UiIcons.Bed,
                     rt.IsUnlocked ? UiTheme.BtnNeutral : UiTheme.BtnDisabled,
                     rt.IsUnlocked ? UiTheme.TextPrimary : UiTheme.TextDisabled,
                     () => OnPlaceRoomTypeClicked(capturedId),
-                    11,
-                    124f,
-                    52f,
-                    rt.IsUnlocked ? UiTheme.BorderSubtle : UiTheme.BorderSubtle);
+                    10,
+                    130f,
+                    56f,
+                    UiTheme.BorderSubtle,
+                    FontStyle.Bold,
+                    17f);
 
                 btn.interactable = rt.IsUnlocked;
                 _roomTypeButtons.Add(new RoomTypeButtonEntry

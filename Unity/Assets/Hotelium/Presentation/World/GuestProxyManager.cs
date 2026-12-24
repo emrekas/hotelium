@@ -24,11 +24,19 @@ namespace Hotelium.Presentation.World
 
         private void Awake()
         {
+            EnsureInitialized();
+        }
+
+        public void EnsureInitialized()
+        {
             if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
             if (_worldView == null) _worldView = FindAnyObjectByType<HotelWorldView>();
 
-            _guestsRoot = new GameObject("Guests").transform;
-            _guestsRoot.SetParent(transform, false);
+            if (_guestsRoot == null)
+            {
+                _guestsRoot = new GameObject("Guests").transform;
+                _guestsRoot.SetParent(transform, false);
+            }
         }
 
         private void OnEnable()
@@ -76,6 +84,7 @@ namespace Hotelium.Presentation.World
 
         public void SyncGuests()
         {
+            EnsureInitialized();
             IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
             if (game == null || !game.HasActiveGame)
             {

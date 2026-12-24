@@ -3,7 +3,9 @@
     "rootNamespace": "Hotelium.Editor",
     "references": [
         "Hotelium.Presentation",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

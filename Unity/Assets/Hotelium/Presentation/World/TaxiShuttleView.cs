@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Low-poly yellow taxi driving along the south street lane to the hotel entrance drop-off bay
-    /// whenever guests are arriving by taxi or leaving to catch a taxi.
+    /// Sculpted low-poly sedan taxi driving along the south street lane to the hotel entrance drop-off bay:
+    /// lower body with bumpers, recessed cabin, angled windshield/rear glass, 4 wheels with hubcaps,
+    /// glowing yellow roof "TAXI" lightbox, headlights, red taillights, and soft contact shadow disc.
     /// </summary>
     public sealed class TaxiShuttleView : MonoBehaviour
     {
@@ -23,6 +24,8 @@ namespace Hotelium.Presentation.World
 
         private GameObject _carRoot;
         private Material _headlightMat;
+        private Material _signMat;
+        private Material _taillightMat;
         private TaxiState _state = TaxiState.Hidden;
         private float _pauseTimer;
         private float _cooldownTimer;
@@ -36,6 +39,20 @@ namespace Hotelium.Presentation.World
 
             BuildTaxiModel();
             _carRoot.SetActive(false);
+        }
+
+        public void ShowParkedForCapture(Vector3 worldPos)
+        {
+            if (_carRoot == null)
+            {
+                if (_dayNightController == null) _dayNightController = FindAnyObjectByType<DayNightController>();
+                BuildTaxiModel();
+            }
+
+            _carRoot.SetActive(true);
+            _carRoot.transform.position = worldPos;
+            _currentX = worldPos.x;
+            _state = TaxiState.Paused;
         }
 
         private void Update()
@@ -86,7 +103,6 @@ namespace Hotelium.Presentation.World
                     }
                     else if (_pauseTimer <= -1.2f)
                     {
-                        // Don't park forever if continuous stream of guests queues up.
                         _state = TaxiState.Departing;
                     }
                     break;
@@ -109,85 +125,152 @@ namespace Hotelium.Presentation.World
             _carRoot = new GameObject("YellowTaxi");
             _carRoot.transform.SetParent(transform, false);
 
-            Material yellow = RoomPalette.GetOpaque(RoomPalette.Hex("#F4C430"));
-            Material black = RoomPalette.GetOpaque(RoomPalette.Hex("#20242A"));
-            Material window = RoomPalette.GetOpaque(RoomPalette.Hex("#4A6B82"));
-            Material white = RoomPalette.GetOpaque(Color.white);
-            Material tailRed = RoomPalette.GetOpaque(RoomPalette.Hex("#E74C3C"));
+            Material yellow = RoomPalette.GetOpaque(RoomPalette.AccentGoldColor);
+            Material yellowShade = RoomPalette.GetOpaque(RoomPalette.Hex("#D89B22"));
+            Material darkTrim = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
+            Material tireBlack = RoomPalette.GetOpaque(RoomPalette.Hex("#1E2228"));
+            Material hubcap = RoomPalette.GetOpaque(RoomPalette.Hex("#DCE2E8"));
+            Material glass = RoomPalette.GetOpaque(RoomPalette.Hex("#4B6E8A"));
+            Material chrome = RoomPalette.GetOpaque(RoomPalette.Hex("#D0D7DE"));
 
-            // Lower chassis body
-            CreateBox("Chassis", new Vector3(0f, 0.30f, 0f), new Vector3(2.2f, 0.38f, 1.05f), yellow);
-            // Upper cabin
-            CreateBox("Cabin", new Vector3(-0.08f, 0.62f, 0f), new Vector3(1.18f, 0.34f, 0.92f), yellow);
-            // Windows
-            CreateBox("Windshield", new Vector3(0.49f, 0.61f, 0f), new Vector3(0.08f, 0.25f, 0.80f), window);
-            CreateBox("RearWindow", new Vector3(-0.66f, 0.61f, 0f), new Vector3(0.08f, 0.25f, 0.80f), window);
-            CreateBox("SideWindows", new Vector3(-0.08f, 0.61f, 0f), new Vector3(0.95f, 0.22f, 0.95f), window);
+            // Soft grounded contact shadow disc underneath the sedan (above asphalt -0.050)
+            RoomPalette.CreateSoftShadowDisc(_carRoot.transform, new Vector3(0f, -0.045f, 0f), 1.38f, 0.72f, 0.34f);
 
-            // Roof TAXI sign
-            CreateBox("TaxiSign", new Vector3(-0.05f, 0.85f, 0f), new Vector3(0.32f, 0.14f, 0.44f), white);
-            // Side checker trim strip
-            CreateBox("CheckerBand", new Vector3(0f, 0.34f, 0f), new Vector3(2.0f, 0.07f, 1.07f), black);
+            // Lower sedan chassis body (slightly tapered waist + hood + trunk)
+            CreateBox("ChassisCore", new Vector3(0f, 0.31f, 0f), new Vector3(2.26f, 0.34f, 1.06f), yellow);
+            CreateBox("LowerSkirt", new Vector3(0f, 0.16f, 0f), new Vector3(2.14f, 0.10f, 1.08f), yellowShade);
+            CreateBox("HoodSlope", new Vector3(0.84f, 0.44f, 0f), new Vector3(0.62f, 0.10f, 0.96f), yellow);
+            CreateBox("HoodSlopeTilt", new Vector3(0.95f, 0.41f, 0f), new Vector3(0.42f, 0.08f, 0.94f), yellow, Quaternion.Euler(0f, 0f, -10f));
+            CreateBox("TrunkDeck", new Vector3(-0.88f, 0.45f, 0f), new Vector3(0.50f, 0.10f, 0.96f), yellow);
 
-            // 4 Wheels
+            // Chrome front & rear bumpers + radiator grille
+            CreateBox("FrontBumper", new Vector3(1.16f, 0.18f, 0f), new Vector3(0.10f, 0.11f, 1.10f), chrome);
+            CreateBox("RearBumper", new Vector3(-1.16f, 0.18f, 0f), new Vector3(0.10f, 0.11f, 1.10f), chrome);
+            CreateBox("Grille", new Vector3(1.14f, 0.30f, 0f), new Vector3(0.05f, 0.14f, 0.50f), darkTrim);
+
+            // Checker trim band along both sides
+            CreateBox("CheckerBand", new Vector3(0f, 0.33f, 0f), new Vector3(1.94f, 0.065f, 1.08f), darkTrim);
+
+            // Recessed cabin + roof cap + pillars
+            CreateBox("CabinGlassCore", new Vector3(-0.08f, 0.61f, 0f), new Vector3(1.06f, 0.27f, 0.88f), glass);
+            CreateBox("CabinRoof", new Vector3(-0.10f, 0.76f, 0f), new Vector3(1.00f, 0.07f, 0.88f), yellow);
+            CreateBox("WindowPillarMid", new Vector3(-0.08f, 0.62f, 0f), new Vector3(0.08f, 0.28f, 0.91f), yellowShade);
+
+            // Angled windshield & rear glass
+            CreateBox("Windshield", new Vector3(0.49f, 0.60f, 0f), new Vector3(0.07f, 0.34f, 0.82f), glass, Quaternion.Euler(0f, 0f, 30f));
+            CreateBox("RearWindow", new Vector3(-0.65f, 0.60f, 0f), new Vector3(0.07f, 0.34f, 0.82f), glass, Quaternion.Euler(0f, 0f, -28f));
+
+            // Side wing mirrors
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateBox("SideMirror", new Vector3(0.44f, 0.50f, side * 0.56f), new Vector3(0.09f, 0.08f, 0.11f), yellowShade);
+            }
+
+            // Yellow roof "TAXI" lightbox
+            _signMat = RoomPalette.CreateDynamicEmissiveMaterial(
+                RoomPalette.Hex("#FFE87C"),
+                RoomPalette.Hex("#FFD147"),
+                0.35f,
+                "TaxiRoofSign");
+            if (_dayNightController != null)
+            {
+                _dayNightController.RegisterGlowMaterial(
+                    _signMat,
+                    new Color(1.6f, 1.25f, 0.42f, 1f),
+                    RoomPalette.Hex("#FFF1B8"),
+                    RoomPalette.Hex("#FFE270"));
+            }
+
+            CreateBox("TaxiSignBase", new Vector3(-0.08f, 0.81f, 0f), new Vector3(0.26f, 0.04f, 0.46f), darkTrim);
+            CreateBox("TaxiSignBox", new Vector3(-0.08f, 0.88f, 0f), new Vector3(0.22f, 0.12f, 0.40f), _signMat);
+
+            // 4 dark wheels with bright silver hubcaps
             float[] wx = { -0.68f, 0.68f };
-            float[] wz = { -0.52f, 0.52f };
+            float[] wz = { -0.53f, 0.53f };
             for (int ix = 0; ix < wx.Length; ix++)
             {
                 for (int iz = 0; iz < wz.Length; iz++)
                 {
+                    float zSign = wz[iz] < 0f ? -1f : 1f;
                     var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     wheel.name = "Wheel";
                     wheel.transform.SetParent(_carRoot.transform, false);
                     wheel.transform.localPosition = new Vector3(wx[ix], 0.16f, wz[iz]);
                     wheel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     wheel.transform.localScale = new Vector3(0.32f, 0.09f, 0.32f);
-                    wheel.GetComponent<Renderer>().sharedMaterial = black;
-                    Destroy(wheel.GetComponent<Collider>());
+                    wheel.GetComponent<Renderer>().sharedMaterial = tireBlack;
+                    RoomPalette.SafeDestroy(wheel.GetComponent<Collider>());
+
+                    var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    cap.name = "Hubcap";
+                    cap.transform.SetParent(_carRoot.transform, false);
+                    cap.transform.localPosition = new Vector3(wx[ix], 0.16f, wz[iz] + zSign * 0.065f);
+                    cap.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    cap.transform.localScale = new Vector3(0.18f, 0.03f, 0.18f);
+                    cap.GetComponent<Renderer>().sharedMaterial = hubcap;
+                    RoomPalette.SafeDestroy(cap.GetComponent<Collider>());
                 }
             }
 
-            // Headlights (glow softly at dusk/night)
+            // Glowing headlights + red taillights
             _headlightMat = RoomPalette.CreateDynamicEmissiveMaterial(
-                new Color(1f, 0.95f, 0.72f, 1f),
-                new Color(1.2f, 1.0f, 0.55f, 1f),
-                0f,
+                RoomPalette.Hex("#FFF4C8"),
+                new Color(1.4f, 1.15f, 0.65f, 1f),
+                0.2f,
                 "TaxiHeadlights");
+            _taillightMat = RoomPalette.CreateDynamicEmissiveMaterial(
+                RoomPalette.Hex("#E74C3C"),
+                new Color(1.5f, 0.22f, 0.16f, 1f),
+                0.25f,
+                "TaxiTaillights");
             if (_dayNightController != null)
             {
-                _dayNightController.RegisterGlowMaterial(_headlightMat, new Color(1.25f, 1.05f, 0.55f, 1f));
+                _dayNightController.RegisterGlowMaterial(
+                    _headlightMat,
+                    new Color(1.6f, 1.35f, 0.72f, 1f),
+                    RoomPalette.Hex("#F5F0DA"),
+                    RoomPalette.Hex("#FFF7C8"));
+                _dayNightController.RegisterGlowMaterial(
+                    _taillightMat,
+                    new Color(1.7f, 0.25f, 0.18f, 1f),
+                    RoomPalette.Hex("#C0392B"),
+                    RoomPalette.Hex("#FF5E4D"));
             }
 
             for (int side = -1; side <= 1; side += 2)
             {
-                var hl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                hl.transform.SetParent(_carRoot.transform, false);
-                hl.transform.localPosition = new Vector3(1.11f, 0.30f, side * 0.34f);
-                hl.transform.localScale = new Vector3(0.05f, 0.12f, 0.18f);
-                hl.GetComponent<Renderer>().sharedMaterial = _headlightMat;
-                Destroy(hl.GetComponent<Collider>());
-
-                CreateBox("Taillight", new Vector3(-1.11f, 0.30f, side * 0.34f), new Vector3(0.05f, 0.12f, 0.18f), tailRed);
+                CreateBox("Headlight", new Vector3(1.14f, 0.31f, side * 0.36f), new Vector3(0.05f, 0.11f, 0.20f), _headlightMat);
+                CreateBox("Taillight", new Vector3(-1.14f, 0.31f, side * 0.36f), new Vector3(0.05f, 0.11f, 0.20f), _taillightMat);
             }
         }
 
-        private void CreateBox(string name, Vector3 pos, Vector3 scale, Material mat)
+        private void CreateBox(string name, Vector3 pos, Vector3 scale, Material mat, Quaternion? rot = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
             go.transform.SetParent(_carRoot.transform, false);
             go.transform.localPosition = pos;
+            if (rot.HasValue)
+            {
+                go.transform.localRotation = rot.Value;
+            }
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = mat;
-            Destroy(go.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(go.GetComponent<Collider>());
         }
 
         private void OnDestroy()
         {
-            if (_headlightMat != null)
+            if (_dayNightController != null)
             {
-                Destroy(_headlightMat);
+                _dayNightController.UnregisterGlowMaterial(_headlightMat);
+                _dayNightController.UnregisterGlowMaterial(_signMat);
+                _dayNightController.UnregisterGlowMaterial(_taillightMat);
             }
+
+            if (_headlightMat != null) RoomPalette.SafeDestroy(_headlightMat);
+            if (_signMat != null) RoomPalette.SafeDestroy(_signMat);
+            if (_taillightMat != null) RoomPalette.SafeDestroy(_taillightMat);
         }
     }
 }

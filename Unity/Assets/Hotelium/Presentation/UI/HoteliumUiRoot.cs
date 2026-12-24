@@ -280,7 +280,7 @@ namespace Hotelium.Presentation.UI
 
         private void BuildManagementDrawer(RectTransform parent)
         {
-            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f);
+            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f, true, 10, true);
             drawer.anchorMin = new Vector2(1f, 0f);
             drawer.anchorMax = new Vector2(1f, 1f);
             drawer.pivot = new Vector2(1f, 0.5f);
@@ -291,7 +291,7 @@ namespace Hotelium.Presentation.UI
             RectTransform fill = UiFactory.GetPanelFill(drawer);
 
             // Header bar (38px)
-            RectTransform header = UiFactory.CreatePanel("Header", fill, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f);
+            RectTransform header = UiFactory.CreatePanel("Header", fill, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f, true, 8, false);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
@@ -579,7 +579,7 @@ namespace Hotelium.Presentation.UI
                     bg = UiTheme.InfoBg; border = UiTheme.BorderAccent; textColor = UiTheme.TextPrimary; break;
             }
 
-            RectTransform card = UiFactory.CreateCard("Toast", _toastContainer, bg, border, new RectOffset(10, 10, 7, 7), 2f);
+            RectTransform card = UiFactory.CreateCard("Toast", _toastContainer, bg, border, new RectOffset(10, 10, 7, 7), 2f, false, border);
             Text lbl = UiFactory.CreateLabel("Msg", card, message, UiTheme.FontSmall, textColor, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
             UiFactory.SetLayout(lbl.gameObject, minHeight: 20f);
 

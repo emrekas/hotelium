@@ -72,7 +72,7 @@ namespace Hotelium.Presentation.World
             var collider = floorGo.GetComponent<Collider>();
             if (collider != null)
             {
-                Destroy(collider);
+                RoomPalette.SafeDestroy(collider);
             }
 
             // Low architectural foundation slab grounding the building into the lawn.
@@ -82,20 +82,36 @@ namespace Hotelium.Presentation.World
             plinth.transform.localPosition = new Vector3(worldW * 0.5f, -0.055f, worldH * 0.5f);
             plinth.transform.localScale = new Vector3(worldW + 0.36f, 0.095f, worldH + 0.36f);
             plinth.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
-            Destroy(plinth.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(plinth.GetComponent<Collider>());
         }
 
         private void BuildBorderFrame(float worldW, float worldH, float tileSize)
         {
-            float thickness = Mathf.Max(0.12f, tileSize * 0.12f);
-            float height = 0.10f;
-            float y = 0.025f;
-            Material mat = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
+            float thickness = Mathf.Max(0.18f, tileSize * 0.18f);
+            float height = 0.14f;
+            float y = 0.045f;
+            Material curbMat = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
+            Material capMat = RoomPalette.GetOpaque(RoomPalette.Hex("#B8B0A2"));
 
-            CreateBar("Border_South", new Vector3(worldW * 0.5f, y, -thickness * 0.5f), new Vector3(worldW + thickness * 2f, height, thickness), mat);
-            CreateBar("Border_North", new Vector3(worldW * 0.5f, y, worldH + thickness * 0.5f), new Vector3(worldW + thickness * 2f, height, thickness), mat);
-            CreateBar("Border_West", new Vector3(-thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), mat);
-            CreateBar("Border_East", new Vector3(worldW + thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), mat);
+            CreateBar("Border_South", new Vector3(worldW * 0.5f, y, -thickness * 0.5f), new Vector3(worldW + thickness * 2f, height, thickness), curbMat);
+            CreateBar("Border_North", new Vector3(worldW * 0.5f, y, worldH + thickness * 0.5f), new Vector3(worldW + thickness * 2f, height, thickness), curbMat);
+            CreateBar("Border_West", new Vector3(-thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), curbMat);
+            CreateBar("Border_East", new Vector3(worldW + thickness * 0.5f, y, worldH * 0.5f), new Vector3(thickness, height, worldH), curbMat);
+
+            // Soft stone perimeter coping cap + corner capstones framing the buildable hotel plot.
+            CreateBar("Cap_North", new Vector3(worldW * 0.5f, y + height * 0.52f, worldH + thickness * 0.5f), new Vector3(worldW + thickness * 2.2f, 0.035f, thickness + 0.06f), capMat);
+            CreateBar("Cap_West", new Vector3(-thickness * 0.5f, y + height * 0.52f, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH + thickness * 0.2f), capMat);
+            CreateBar("Cap_East", new Vector3(worldW + thickness * 0.5f, y + height * 0.52f, worldH * 0.5f), new Vector3(thickness + 0.06f, 0.035f, worldH + thickness * 0.2f), capMat);
+
+            float[] cx = { -thickness * 0.5f, worldW + thickness * 0.5f };
+            float[] cz = { -thickness * 0.5f, worldH + thickness * 0.5f };
+            for (int ix = 0; ix < cx.Length; ix++)
+            {
+                for (int iz = 0; iz < cz.Length; iz++)
+                {
+                    CreateBar("CornerCap", new Vector3(cx[ix], y + height * 0.62f, cz[iz]), new Vector3(thickness + 0.14f, 0.07f, thickness + 0.14f), capMat);
+                }
+            }
         }
 
         private void BuildEntranceMarker(int ex, int ey, int width, int height, float tileSize)
@@ -120,18 +136,21 @@ namespace Hotelium.Presentation.World
                 ? new Vector3(tileSize * 0.92f, 0.055f, tileSize * 0.24f)
                 : new Vector3(tileSize * 0.24f, 0.055f, tileSize * 0.92f);
             tileStrip.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.EntranceColor);
-            Destroy(tileStrip.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(tileStrip.GetComponent<Collider>());
 
-            // Clean world-space "HOTEL" sign resting neatly above the walkway edge.
+            // Flat threshold label resting cleanly on the entrance carpet, never projecting across the taxi roof.
             var labelGo = new GameObject("EntranceLabel");
             labelGo.transform.SetParent(markerRoot.transform, false);
-            labelGo.transform.localPosition = tileCenter + outward * (tileSize * 1.98f) + new Vector3(0f, 0.05f, 0f);
+            labelGo.transform.localPosition = new Vector3(
+                tileCenter.x + outward.x * 0.15f,
+                0.065f,
+                tileCenter.z + outward.z * 0.15f);
             labelGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var textMesh = labelGo.AddComponent<TextMesh>();
             textMesh.text = "ENTRANCE";
             textMesh.font = RoomPalette.GetBuiltinFont();
             textMesh.fontSize = 36;
-            textMesh.characterSize = 0.062f;
+            textMesh.characterSize = 0.046f;
             textMesh.fontStyle = FontStyle.Bold;
             textMesh.alignment = TextAlignment.Center;
             textMesh.anchor = TextAnchor.MiddleCenter;
@@ -146,53 +165,67 @@ namespace Hotelium.Presentation.World
             bar.transform.localPosition = pos;
             bar.transform.localScale = scale;
             bar.GetComponent<Renderer>().sharedMaterial = mat;
-            Destroy(bar.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(bar.GetComponent<Collider>());
         }
 
         private void EnsureCheckerMaterial(int width, int height)
         {
             if (_checkerTexture == null)
             {
-                _checkerTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+                const int size = 64;
+                _checkerTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
                 {
-                    filterMode = FilterMode.Point,
+                    filterMode = FilterMode.Bilinear,
                     wrapMode = TextureWrapMode.Repeat,
-                    name = "Hotelium_GridChecker"
+                    name = "Hotelium_CourtyardStone"
                 };
-                _checkerTexture.SetPixel(0, 0, RoomPalette.GridTileLight);
-                _checkerTexture.SetPixel(1, 0, RoomPalette.GridTileDark);
-                _checkerTexture.SetPixel(0, 1, RoomPalette.GridTileDark);
-                _checkerTexture.SetPixel(1, 1, RoomPalette.GridTileLight);
+
+                Color seam = RoomPalette.Hex("#BEB6A8");
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        bool alt = ((x / 32) + (y / 32)) % 2 == 0;
+                        Color c = alt ? RoomPalette.GridTileLight : RoomPalette.GridTileDark;
+                        // Subtle organic stone fleck so patio feels handcrafted, never flat plastic.
+                        int h = ((x * 73856093) ^ (y * 19349663)) & 255;
+                        float fleck = ((h / 255f) - 0.5f) * 0.022f;
+                        c = new Color(
+                            Mathf.Clamp01(c.r + fleck),
+                            Mathf.Clamp01(c.g + fleck),
+                            Mathf.Clamp01(c.b + fleck),
+                            1f);
+
+                        if (x % 32 == 0 || y % 32 == 0)
+                        {
+                            c = Color.Lerp(c, seam, 0.55f);
+                        }
+
+                        _checkerTexture.SetPixel(x, y, c);
+                    }
+                }
+
                 _checkerTexture.Apply(false, true);
             }
 
             if (_checkerMaterial == null)
             {
-                Shader shader = Shader.Find("Standard");
-                if (shader == null)
+                _checkerMaterial = new Material(RoomPalette.FindLitShader())
                 {
-                    shader = Shader.Find("Legacy Shaders/Diffuse");
-                }
-
-                _checkerMaterial = new Material(shader)
-                {
-                    mainTexture = _checkerTexture,
                     name = "Hotelium_GridMat"
                 };
-                if (_checkerMaterial.HasProperty("_Glossiness"))
-                {
-                    _checkerMaterial.SetFloat("_Glossiness", 0.08f);
-                }
+                RoomPalette.ApplyBaseColor(_checkerMaterial, Color.white);
+                RoomPalette.ApplySmoothness(_checkerMaterial, 0.06f);
             }
 
-            _checkerMaterial.mainTextureScale = new Vector2(width * 0.5f, height * 0.5f);
+            RoomPalette.ApplyMainTexture(_checkerMaterial, _checkerTexture, new Vector2(width * 0.5f, height * 0.5f));
         }
 
         private void ClearGridObjects()
         {
             if (_gridRoot != null)
             {
-                Destroy(_gridRoot);
+                RoomPalette.SafeDestroy(_gridRoot);
                 _gridRoot = null;
             }
         }
@@ -201,12 +234,12 @@ namespace Hotelium.Presentation.World
         {
             if (_checkerMaterial != null)
             {
-                Destroy(_checkerMaterial);
+                RoomPalette.SafeDestroy(_checkerMaterial);
             }
 
             if (_checkerTexture != null)
             {
-                Destroy(_checkerTexture);
+                RoomPalette.SafeDestroy(_checkerTexture);
             }
         }
     }

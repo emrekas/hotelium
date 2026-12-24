@@ -49,6 +49,11 @@ namespace Hotelium.Presentation.World
 
         private void Awake()
         {
+            EnsureInitialized();
+        }
+
+        public void EnsureInitialized()
+        {
             if (_simulationHost == null) _simulationHost = FindAnyObjectByType<SimulationHost>();
             if (_gridRenderer == null) _gridRenderer = FindAnyObjectByType<GridRenderer>();
             if (_overlayController == null) _overlayController = FindAnyObjectByType<OverlayController>();
@@ -57,11 +62,17 @@ namespace Hotelium.Presentation.World
             if (_dayNightController == null) _dayNightController = FindAnyObjectByType<DayNightController>();
             if (_feedbackSystem == null) _feedbackSystem = FindAnyObjectByType<WorldFeedbackSystem>();
 
-            _roomsRoot = new GameObject("Rooms").transform;
-            _roomsRoot.SetParent(transform, false);
+            if (_roomsRoot == null)
+            {
+                _roomsRoot = new GameObject("Rooms").transform;
+                _roomsRoot.SetParent(transform, false);
+            }
 
-            _doorsRoot = new GameObject("Doors").transform;
-            _doorsRoot.SetParent(transform, false);
+            if (_doorsRoot == null)
+            {
+                _doorsRoot = new GameObject("Doors").transform;
+                _doorsRoot.SetParent(transform, false);
+            }
         }
 
         private void OnEnable()
@@ -107,7 +118,13 @@ namespace Hotelium.Presentation.World
 
         public void ForceRefresh()
         {
+            EnsureInitialized();
             HandleStateDirty();
+        }
+
+        private bool HasRoomAtTile(int x, int y)
+        {
+            return _tileLookup.ContainsKey(new GridCoord(x, y));
         }
 
         public PlacedRoomDto GetRoomDtoAt(GridCoord coord)
@@ -252,11 +269,10 @@ namespace Hotelium.Presentation.World
             _activeDoors.Clear();
 
             IReadOnlyList<PlacedRoomDto> rooms = grid.Rooms;
+            // Pass 1: populate full tile occupancy lookup FIRST so RoomBlockView puts windows only on true exterior walls.
             for (int i = 0; i < rooms.Count; i++)
             {
                 PlacedRoomDto dto = rooms[i];
-                seenIds.Add(dto.Id);
-
                 for (int dy = 0; dy < dto.Height; dy++)
                 {
                     for (int dx = 0; dx < dto.Width; dx++)
@@ -264,6 +280,13 @@ namespace Hotelium.Presentation.World
                         _tileLookup[new GridCoord(dto.X + dx, dto.Y + dy)] = dto;
                     }
                 }
+            }
+
+            // Pass 2: bind room visuals and doors against complete neighborhood occupancy.
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                PlacedRoomDto dto = rooms[i];
+                seenIds.Add(dto.Id);
 
                 bool isNew = false;
                 if (!_activeRooms.TryGetValue(dto.Id, out RoomBlockView view))
@@ -279,7 +302,7 @@ namespace Hotelium.Presentation.World
                     ? _overlayController.EvaluateRoomOverlayColor(dto, mode)
                     : null;
 
-                view.Bind(dto, _tileSize, selected, overlayColor);
+                view.Bind(dto, _tileSize, selected, overlayColor, HasRoomAtTile);
 
                 if (isNew && _hasInitialSynced)
                 {

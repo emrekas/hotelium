@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Hotelium.Application.Queries;
@@ -7,16 +8,20 @@ using UnityEngine;
 namespace Hotelium.Presentation.World
 {
     /// <summary>
-    /// Pooled Mad Games Tycoon 2 low-poly visual representation of a single <see cref="PlacedRoomDto"/>.
-    /// Renders procedural textured floor slab, warm cream cutaway walls with dark top cap strip,
-    /// all 16 InstalledFurnitureKeys as crisp low-poly props, dirty dust quads, out-of-order pulsing
-    /// spark quads, build pop-in bounce, overlay tint plate, selection highlight, and warning beacon.
+    /// Pooled stylized diorama representation of a single <see cref="PlacedRoomDto"/>.
+    /// Renders procedural textured floor slab, cream cutaway plaster walls with dark walnut
+    /// baseboard trim and dark slate top cap, recessed sky/warm-amber exterior windows registered
+    /// with <see cref="DayNightController"/>, composite multi-part furniture silhouettes with contact
+    /// shadows & area rugs, dirty dust quads, out-of-order pulsing sparks, build pop-in bounce,
+    /// overlay tint plate, selection frame, and warning beacon.
     /// </summary>
     public sealed class RoomBlockView : MonoBehaviour
     {
-        private const float WallHeight = 0.72f;
-        private const float WallThickness = 0.09f;
+        private const float WallHeight = 0.76f;
+        private const float WallThickness = 0.095f;
         private const float WallCapHeight = 0.06f;
+        private const float BaseboardHeight = 0.08f;
+        private const float BaseboardThickness = 0.025f;
         private const float BounceDuration = 0.28f;
 
         private GameObject _structureRoot;
@@ -32,11 +37,13 @@ namespace Hotelium.Presentation.World
         private Light _receptionLight;
         private DayNightController _dayNightController;
 
+        private readonly List<Material> _ownedGlowMaterials = new List<Material>();
+        private readonly List<Light> _ownedLights = new List<Light>();
+
         private string _geometrySignature = string.Empty;
         private bool _hasWarning;
         private bool _isOutOfOrder;
         private float _bounceTimer = -1f;
-        private float _tileSize = 1f;
 
         public PlacedRoomId PlacedRoomId { get; private set; }
         public PlacedRoomDto CurrentData { get; private set; }
@@ -44,9 +51,12 @@ namespace Hotelium.Presentation.World
         public void SetDayNightController(DayNightController controller)
         {
             _dayNightController = controller;
-            if (_receptionLight != null && _dayNightController != null)
+            for (int i = 0; i < _ownedLights.Count; i++)
             {
-                _dayNightController.RegisterInteriorLight(_receptionLight, 1.6f);
+                if (_ownedLights[i] != null && _dayNightController != null)
+                {
+                    _dayNightController.RegisterInteriorLight(_ownedLights[i], 1.75f);
+                }
             }
         }
 
@@ -61,9 +71,18 @@ namespace Hotelium.Presentation.World
 
         public void Bind(PlacedRoomDto room, float tileSize, bool isSelected, Color? overlayColor)
         {
+            Bind(room, tileSize, isSelected, overlayColor, null);
+        }
+
+        public void Bind(
+            PlacedRoomDto room,
+            float tileSize,
+            bool isSelected,
+            Color? overlayColor,
+            Func<int, int, bool> hasRoomAt)
+        {
             PlacedRoomId = room.Id;
             CurrentData = room;
-            _tileSize = tileSize;
             _hasWarning = room.HasWarning;
             _isOutOfOrder = room.Category == RoomCategory.GuestRoom &&
                             room.Maintenance.HasValue &&
@@ -73,22 +92,21 @@ namespace Hotelium.Presentation.World
             float worldH = room.Height * tileSize;
             transform.position = new Vector3(room.X * tileSize, 0f, room.Y * tileSize);
 
-            string signature = BuildGeometrySignature(room, tileSize);
+            string signature = BuildGeometrySignature(room, tileSize, hasRoomAt);
             if (_structureRoot == null || signature != _geometrySignature)
             {
                 _geometrySignature = signature;
-                RebuildStructure(room, tileSize, worldW, worldH);
+                RebuildStructure(room, tileSize, worldW, worldH, hasRoomAt);
             }
 
             if (_floorRenderer != null)
             {
-                Material floorMat = RoomPalette.GetRoomFloorMaterial(room.Category);
-                _floorRenderer.sharedMaterial = floorMat;
+                _floorRenderer.sharedMaterial = RoomPalette.GetRoomFloorMaterial(room.Category);
             }
 
             if (_labelMesh != null)
             {
-                _labelMesh.text = room.Category == RoomCategory.Corridor ? string.Empty : room.Label;
+                _labelMesh.text = FormatRoomLabel(room);
             }
 
             SetSelected(isSelected);
@@ -149,7 +167,6 @@ namespace Hotelium.Presentation.World
                 if (t < 0.65f)
                 {
                     float u = t / 0.65f;
-                    // Smoothly overshoot 0 -> 1.12
                     scale = Mathf.Lerp(0.05f, 1.12f, 1f - (1f - u) * (1f - u));
                 }
                 else
@@ -170,7 +187,7 @@ namespace Hotelium.Presentation.World
             {
                 float bob = Mathf.Sin(Time.time * 4.5f) * 0.08f;
                 Vector3 pos = _warningBeacon.transform.localPosition;
-                pos.y = 1.08f + bob;
+                pos.y = 1.12f + bob;
                 _warningBeacon.transform.localPosition = pos;
                 _warningBeacon.transform.Rotate(0f, Time.deltaTime * 65f, 0f, Space.World);
             }
@@ -193,23 +210,110 @@ namespace Hotelium.Presentation.World
 
         private void OnDisable()
         {
-            if (_receptionLight != null && _dayNightController != null)
+            CleanupOwnedDayNightResources();
+        }
+
+        private void OnDestroy()
+        {
+            CleanupOwnedDayNightResources();
+        }
+
+        private void CleanupOwnedDayNightResources()
+        {
+            if (_dayNightController != null)
             {
-                _dayNightController.UnregisterInteriorLight(_receptionLight);
+                for (int i = 0; i < _ownedLights.Count; i++)
+                {
+                    if (_ownedLights[i] != null)
+                    {
+                        _dayNightController.UnregisterInteriorLight(_ownedLights[i]);
+                    }
+                }
+
+                for (int i = 0; i < _ownedGlowMaterials.Count; i++)
+                {
+                    if (_ownedGlowMaterials[i] != null)
+                    {
+                        _dayNightController.UnregisterGlowMaterial(_ownedGlowMaterials[i]);
+                    }
+                }
+            }
+
+            _ownedLights.Clear();
+            _receptionLight = null;
+
+            for (int i = 0; i < _ownedGlowMaterials.Count; i++)
+            {
+                if (_ownedGlowMaterials[i] != null)
+                {
+                    RoomPalette.SafeDestroy(_ownedGlowMaterials[i]);
+                }
+            }
+
+            _ownedGlowMaterials.Clear();
+        }
+
+        private Material CreateRegisteredWindowGlassMaterial(string name)
+        {
+            Material mat = RoomPalette.CreateDynamicEmissiveMaterial(
+                RoomPalette.GlassDayColor,
+                new Color(1.45f, 1.02f, 0.45f, 1f),
+                0.04f,
+                name);
+            _ownedGlowMaterials.Add(mat);
+            if (_dayNightController != null)
+            {
+                _dayNightController.RegisterGlowMaterial(
+                    mat,
+                    new Color(1.55f, 1.12f, 0.50f, 1f),
+                    RoomPalette.GlassDayColor,
+                    RoomPalette.GlassWarmNightColor);
+            }
+
+            return mat;
+        }
+
+        private Material CreateRegisteredLampShadeMaterial(string name)
+        {
+            Material mat = RoomPalette.CreateDynamicEmissiveMaterial(
+                RoomPalette.Hex("#FFF3D0"),
+                new Color(1.45f, 1.10f, 0.52f, 1f),
+                0.28f,
+                name);
+            _ownedGlowMaterials.Add(mat);
+            if (_dayNightController != null)
+            {
+                _dayNightController.RegisterGlowMaterial(
+                    mat,
+                    new Color(1.65f, 1.25f, 0.58f, 1f),
+                    RoomPalette.Hex("#FAF1D8"),
+                    RoomPalette.Hex("#FFE08A"));
+            }
+
+            return mat;
+        }
+
+        private void RegisterRoomLight(Light light, float maxIntensity)
+        {
+            _ownedLights.Add(light);
+            if (_dayNightController != null)
+            {
+                _dayNightController.RegisterInteriorLight(light, maxIntensity);
             }
         }
 
-        private void RebuildStructure(PlacedRoomDto room, float tileSize, float worldW, float worldH)
+        private void RebuildStructure(
+            PlacedRoomDto room,
+            float tileSize,
+            float worldW,
+            float worldH,
+            Func<int, int, bool> hasRoomAt)
         {
-            if (_receptionLight != null && _dayNightController != null)
-            {
-                _dayNightController.UnregisterInteriorLight(_receptionLight);
-                _receptionLight = null;
-            }
+            CleanupOwnedDayNightResources();
 
             if (_structureRoot != null)
             {
-                Destroy(_structureRoot);
+                RoomPalette.SafeDestroy(_structureRoot);
             }
 
             _structureRoot = new GameObject("Structure");
@@ -218,7 +322,6 @@ namespace Hotelium.Presentation.World
             bool isCorridor = room.Category == RoomCategory.Corridor;
             float floorThickness = isCorridor ? 0.042f : 0.06f;
 
-            // Floor slab (keeps BoxCollider for BuildToolController room picking).
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "FloorSlab";
             floor.transform.SetParent(_structureRoot.transform, false);
@@ -228,42 +331,39 @@ namespace Hotelium.Presentation.World
             _floorRenderer.sharedMaterial = RoomPalette.GetRoomFloorMaterial(room.Category);
             _floorRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            // Scale floor texture tiling neatly per room size via MaterialPropertyBlock? Wait: Built-in Standard uses _MainTex_ST.
-            // Using shared material directly keeps draw calls & GC tiny and already looks great!
-
             if (!isCorridor)
             {
-                BuildCutawayWalls(room, tileSize);
+                BuildCutawayWalls(room, tileSize, hasRoomAt);
                 BuildFurnitureProps(room, tileSize, worldW, worldH);
                 BuildLabel(room, worldW, worldH);
 
-                if (room.Category == RoomCategory.Reception)
+                if (room.Category == RoomCategory.Reception || room.Category == RoomCategory.GuestRoom)
                 {
-                    var lightGo = new GameObject("ReceptionWarmLight");
+                    var lightGo = new GameObject("RoomWarmLight");
                     lightGo.transform.SetParent(_structureRoot.transform, false);
-                    lightGo.transform.localPosition = new Vector3(worldW * 0.5f, 1.5f, worldH * 0.5f);
-                    _receptionLight = lightGo.AddComponent<Light>();
-                    _receptionLight.type = LightType.Point;
-                    _receptionLight.color = new Color(1.0f, 0.87f, 0.62f, 1f);
-                    _receptionLight.range = Mathf.Max(6.5f, Mathf.Max(worldW, worldH) * 1.8f);
-                    _receptionLight.intensity = 0f;
-                    _receptionLight.shadows = LightShadows.None;
-                    if (_dayNightController != null)
+                    lightGo.transform.localPosition = new Vector3(worldW * 0.5f, 1.55f, worldH * 0.5f);
+                    Light pt = lightGo.AddComponent<Light>();
+                    pt.type = LightType.Point;
+                    pt.color = new Color(1.0f, 0.86f, 0.58f, 1f);
+                    pt.range = Mathf.Max(6.5f, Mathf.Max(worldW, worldH) * 1.9f);
+                    pt.intensity = 0f;
+                    pt.shadows = LightShadows.None;
+                    float maxInt = room.Category == RoomCategory.Reception ? 2.1f : 1.3f;
+                    if (room.Category == RoomCategory.Reception)
                     {
-                        _dayNightController.RegisterInteriorLight(_receptionLight, 1.6f);
+                        _receptionLight = pt;
                     }
+
+                    RegisterRoomLight(pt, maxInt);
                 }
             }
 
-            // Dirty dust quads on floor
             _dirtyOverlay = BuildDirtyDustOverlay(room, floorThickness, worldW, worldH);
             _dirtyOverlay.SetActive(false);
 
-            // Pulsing orange Out-of-Order spark quads
             _brokenSparksRoot = BuildBrokenSparks(worldW, worldH, out _brokenSparks);
             _brokenSparksRoot.SetActive(false);
 
-            // Overlay tint plate sitting just above the floor.
             _overlayPlate = GameObject.CreatePrimitive(PrimitiveType.Quad);
             _overlayPlate.name = "OverlayPlate";
             _overlayPlate.transform.SetParent(_structureRoot.transform, false);
@@ -272,82 +372,149 @@ namespace Hotelium.Presentation.World
             _overlayPlate.transform.localScale = new Vector3(worldW - 0.06f, worldH - 0.06f, 1f);
             _overlayRenderer = _overlayPlate.GetComponent<Renderer>();
             _overlayRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Destroy(_overlayPlate.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(_overlayPlate.GetComponent<Collider>());
             _overlayPlate.SetActive(false);
 
-            // Selection highlight border frame.
             _selectionRoot = BuildSelectionFrame(worldW, worldH);
             _selectionRoot.SetActive(false);
 
-            // Warning beacon hovering gently
             _warningBeacon = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _warningBeacon.name = "WarningBeacon";
             _warningBeacon.transform.SetParent(_structureRoot.transform, false);
-            _warningBeacon.transform.localPosition = new Vector3(worldW - 0.35f, 1.08f, worldH - 0.35f);
+            _warningBeacon.transform.localPosition = new Vector3(worldW - 0.35f, 1.12f, worldH - 0.35f);
             _warningBeacon.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
             _warningBeacon.transform.localScale = new Vector3(0.22f, 0.22f, 0.22f);
             _warningBeacon.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetEmissiveOpaque(
                 RoomPalette.WarningColor, RoomPalette.WarningColor, 0.8f);
-            Destroy(_warningBeacon.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(_warningBeacon.GetComponent<Collider>());
             _warningBeacon.SetActive(false);
         }
 
-        private void BuildCutawayWalls(PlacedRoomDto room, float tileSize)
+        private void BuildCutawayWalls(PlacedRoomDto room, float tileSize, Func<int, int, bool> hasRoomAt)
         {
             var wallsRoot = new GameObject("Walls");
             wallsRoot.transform.SetParent(_structureRoot.transform, false);
             Material wallMat = RoomPalette.GetOpaque(RoomPalette.ExteriorWallColor);
             Material capMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
+            Material trimMat = RoomPalette.GetOpaque(RoomPalette.WallTrimColor);
+            Material windowGlassMat = CreateRegisteredWindowGlassMaterial("RoomWindowGlass_" + room.Label);
+
             float y = 0.06f + WallHeight * 0.5f;
             float capY = 0.06f + WallHeight + WallCapHeight * 0.5f;
+            float baseY = 0.06f + BaseboardHeight * 0.5f;
 
             // South edge (local y = 0, outward dy = -1)
             for (int lx = 0; lx < room.Width; lx++)
             {
-                if (HasDoorOnEdge(room, room.X + lx, room.Y, 0, -1)) continue;
-                CreateWallSegmentWithCap(wallsRoot.transform,
+                int wx = room.X + lx;
+                int wy = room.Y;
+                if (HasDoorOnEdge(room, wx, wy, 0, -1)) continue;
+                bool outer = hasRoomAt == null ? (room.Y == 0) : !hasRoomAt(wx, wy - 1);
+                bool addWindow = outer && (lx % 2 == 1 || room.Width == 2 && lx == 0);
+                CreateWallSegment(wallsRoot.transform,
                     new Vector3((lx + 0.5f) * tileSize, y, WallThickness * 0.5f),
                     new Vector3(tileSize, WallHeight, WallThickness),
                     new Vector3((lx + 0.5f) * tileSize, capY, WallThickness * 0.5f),
                     new Vector3(tileSize + 0.01f, WallCapHeight, WallThickness + 0.02f),
-                    wallMat, capMat);
+                    new Vector3((lx + 0.5f) * tileSize, baseY, WallThickness + BaseboardThickness * 0.45f),
+                    new Vector3(tileSize, BaseboardHeight, BaseboardThickness),
+                    wallMat, capMat, trimMat,
+                    addWindow, true, 0f, windowGlassMat);
             }
 
             // North edge (local y = Height - 1, outward dy = +1)
             for (int lx = 0; lx < room.Width; lx++)
             {
-                if (HasDoorOnEdge(room, room.X + lx, room.Y + room.Height - 1, 0, 1)) continue;
-                CreateWallSegmentWithCap(wallsRoot.transform,
+                int wx = room.X + lx;
+                int wy = room.Y + room.Height - 1;
+                if (HasDoorOnEdge(room, wx, wy, 0, 1)) continue;
+                bool outer = hasRoomAt == null ? false : !hasRoomAt(wx, wy + 1);
+                bool addWindow = outer && (lx % 2 == 1 || (room.Width == 2 && lx == 0));
+                CreateWallSegment(wallsRoot.transform,
                     new Vector3((lx + 0.5f) * tileSize, y, room.Height * tileSize - WallThickness * 0.5f),
                     new Vector3(tileSize, WallHeight, WallThickness),
                     new Vector3((lx + 0.5f) * tileSize, capY, room.Height * tileSize - WallThickness * 0.5f),
                     new Vector3(tileSize + 0.01f, WallCapHeight, WallThickness + 0.02f),
-                    wallMat, capMat);
+                    new Vector3((lx + 0.5f) * tileSize, baseY, room.Height * tileSize - WallThickness - BaseboardThickness * 0.45f),
+                    new Vector3(tileSize, BaseboardHeight, BaseboardThickness),
+                    wallMat, capMat, trimMat,
+                    addWindow, true, 180f, windowGlassMat);
             }
 
             // West edge (local x = 0, outward dx = -1)
             for (int ly = 0; ly < room.Height; ly++)
             {
-                if (HasDoorOnEdge(room, room.X, room.Y + ly, -1, 0)) continue;
-                CreateWallSegmentWithCap(wallsRoot.transform,
+                int wx = room.X;
+                int wy = room.Y + ly;
+                if (HasDoorOnEdge(room, wx, wy, -1, 0)) continue;
+                bool outer = hasRoomAt == null ? (room.X == 0) : !hasRoomAt(wx - 1, wy);
+                bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
+                CreateWallSegment(wallsRoot.transform,
                     new Vector3(WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness, WallHeight, tileSize),
                     new Vector3(WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness + 0.02f, WallCapHeight, tileSize + 0.01f),
-                    wallMat, capMat);
+                    new Vector3(WallThickness + BaseboardThickness * 0.45f, baseY, (ly + 0.5f) * tileSize),
+                    new Vector3(BaseboardThickness, BaseboardHeight, tileSize),
+                    wallMat, capMat, trimMat,
+                    addWindow, false, 90f, windowGlassMat);
             }
 
             // East edge (local x = Width - 1, outward dx = +1)
             for (int ly = 0; ly < room.Height; ly++)
             {
-                if (HasDoorOnEdge(room, room.X + room.Width - 1, room.Y + ly, 1, 0)) continue;
-                CreateWallSegmentWithCap(wallsRoot.transform,
+                int wx = room.X + room.Width - 1;
+                int wy = room.Y + ly;
+                if (HasDoorOnEdge(room, wx, wy, 1, 0)) continue;
+                bool outer = hasRoomAt == null ? false : !hasRoomAt(wx + 1, wy);
+                bool addWindow = outer && (ly % 2 == 1 || (room.Height == 2 && ly == 0));
+                CreateWallSegment(wallsRoot.transform,
                     new Vector3(room.Width * tileSize - WallThickness * 0.5f, y, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness, WallHeight, tileSize),
                     new Vector3(room.Width * tileSize - WallThickness * 0.5f, capY, (ly + 0.5f) * tileSize),
                     new Vector3(WallThickness + 0.02f, WallCapHeight, tileSize + 0.01f),
-                    wallMat, capMat);
+                    new Vector3(room.Width * tileSize - WallThickness - BaseboardThickness * 0.45f, baseY, (ly + 0.5f) * tileSize),
+                    new Vector3(BaseboardThickness, BaseboardHeight, tileSize),
+                    wallMat, capMat, trimMat,
+                    addWindow, false, -90f, windowGlassMat);
             }
+        }
+
+        private static void CreateWallSegment(
+            Transform parent,
+            Vector3 bodyPos, Vector3 bodyScale,
+            Vector3 capPos, Vector3 capScale,
+            Vector3 basePos, Vector3 baseScale,
+            Material wallMat, Material capMat, Material trimMat,
+            bool addWindow, bool alongX, float yawDegrees, Material glassMat)
+        {
+            CreateBox(parent, "Wall", bodyPos, bodyScale, wallMat);
+            CreateBox(parent, "WallCap", capPos, capScale, capMat);
+            CreateBox(parent, "Baseboard", basePos, baseScale, trimMat);
+
+            if (!addWindow)
+            {
+                return;
+            }
+
+            // Recessed double-sided framed window cutting visually across outer wall face
+            var win = new GameObject("Window");
+            win.transform.SetParent(parent, false);
+            win.transform.localPosition = new Vector3(bodyPos.x, 0.06f + WallHeight * 0.56f, bodyPos.z);
+            win.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
+
+            float frameDepth = (alongX ? bodyScale.z : bodyScale.x) + 0.024f;
+            float glassDepth = (alongX ? bodyScale.z : bodyScale.x) + 0.006f;
+
+            // Glass pane (cool sky-tinted by day, warm amber glow at dusk/night)
+            CreateBox(win.transform, "WindowGlass", Vector3.zero, new Vector3(0.50f, 0.36f, glassDepth), glassMat);
+            // Mullion cross + dark walnut outer frame + protruding sill
+            CreateBox(win.transform, "MullionV", Vector3.zero, new Vector3(0.032f, 0.36f, frameDepth + 0.008f), trimMat);
+            CreateBox(win.transform, "MullionH", Vector3.zero, new Vector3(0.50f, 0.03f, frameDepth + 0.008f), trimMat);
+            CreateBox(win.transform, "FrameTop", new Vector3(0f, 0.195f, 0f), new Vector3(0.58f, 0.042f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameBot", new Vector3(0f, -0.195f, 0f), new Vector3(0.62f, 0.048f, frameDepth + 0.038f), trimMat);
+            CreateBox(win.transform, "FrameL", new Vector3(-0.27f, 0f, 0f), new Vector3(0.045f, 0.38f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameR", new Vector3(0.27f, 0f, 0f), new Vector3(0.045f, 0.38f, frameDepth), trimMat);
         }
 
         private void BuildFurnitureProps(PlacedRoomDto room, float tileSize, float worldW, float worldH)
@@ -397,64 +564,95 @@ namespace Hotelium.Presentation.World
             return counts.TryGetValue(key, out int c) ? c : 0;
         }
 
-        private static void BuildReceptionProps(Transform parent, Dictionary<string, int> counts, float worldW, float worldH)
+        private void BuildReceptionProps(Transform parent, Dictionary<string, int> counts, float worldW, float worldH)
         {
             float cx = worldW * 0.5f;
-            float cz = worldH * 0.56f;
+            // Positioned slightly south of center so the receptionist tile stands cleanly behind the desk.
+            float cz = Mathf.Clamp(worldH * 0.36f, 1.04f, 1.18f);
             bool hasMarble = GetCount(counts, "reception_desk_marble") > 0;
             bool hasOak = GetCount(counts, "reception_desk_oak") > 0;
+            float deskW = Mathf.Min(hasMarble ? 2.4f : 2.0f, worldW * 0.62f);
 
-            float deskW = Mathf.Min(hasMarble ? 2.3f : 1.9f, worldW * 0.62f);
+            // Welcome mat right in front of the desk
+            CreatePropBox(parent, "WelcomeMatBorder", new Vector3(cx, 0.068f, cz - 0.54f), new Vector3(deskW * 0.72f, 0.014f, 0.44f), RoomPalette.BrassColor);
+            CreatePropBox(parent, "WelcomeMat", new Vector3(cx, 0.072f, cz - 0.54f), new Vector3(deskW * 0.66f, 0.014f, 0.36f), RoomPalette.AwningRedColor);
+
+            // Contact shadow disc under front desk
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.064f, cz), deskW * 0.60f, 0.52f, 0.24f);
+
+            Material lampShadeMat = CreateRegisteredLampShadeMaterial("ReceptionLampShade");
 
             if (hasMarble)
             {
-                // reception_desk_marble: prestige cream/veined marble curved-look front counter with brass trim
-                CreatePropBox(parent, "MarbleDeskBase", new Vector3(cx, 0.30f, cz), new Vector3(deskW, 0.50f, 0.60f), RoomPalette.Hex("#EFECE6"));
-                CreatePropBox(parent, "MarbleDeskTop", new Vector3(cx, 0.59f, cz), new Vector3(deskW + 0.12f, 0.08f, 0.70f), RoomPalette.Hex("#FAF6EF"));
-                CreatePropBox(parent, "MarbleBrassStrip", new Vector3(cx, 0.42f, cz - 0.31f), new Vector3(deskW, 0.07f, 0.03f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "MarbleMonitorL", new Vector3(cx - 0.48f, 0.75f, cz + 0.04f), new Vector3(0.36f, 0.24f, 0.05f), RoomPalette.Hex("#20262E"));
-                CreatePropBox(parent, "MarbleMonitorR", new Vector3(cx + 0.20f, 0.75f, cz + 0.04f), new Vector3(0.36f, 0.24f, 0.05f), RoomPalette.Hex("#20262E"));
-                CreatePropCylinder(parent, "MarbleBell", new Vector3(cx + 0.66f, 0.67f, cz - 0.12f), new Vector3(0.14f, 0.05f, 0.14f), RoomPalette.BrassColor);
+                // Grand veined marble L-counter with brass inlay, twin monitors & globe lamp
+                CreatePropBox(parent, "MarbleDeskBase", new Vector3(cx, 0.29f, cz), new Vector3(deskW, 0.48f, 0.58f), RoomPalette.Hex("#EFEAE2"));
+                CreatePropBox(parent, "MarbleReturn", new Vector3(cx - deskW * 0.44f, 0.29f, cz + 0.34f), new Vector3(0.44f, 0.48f, 0.42f), RoomPalette.Hex("#EFEAE2"));
+                CreatePropBox(parent, "MarbleReturnTop", new Vector3(cx - deskW * 0.44f, 0.57f, cz + 0.34f), new Vector3(0.50f, 0.075f, 0.48f), RoomPalette.Hex("#FCF8F2"));
+                CreatePropBox(parent, "MarbleDeskTop", new Vector3(cx, 0.58f, cz), new Vector3(deskW + 0.14f, 0.08f, 0.70f), RoomPalette.Hex("#FCF8F2"));
+                CreatePropBox(parent, "MarbleKickplate", new Vector3(cx, 0.095f, cz - 0.30f), new Vector3(deskW + 0.02f, 0.08f, 0.03f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "MarbleBrassStrip", new Vector3(cx, 0.42f, cz - 0.305f), new Vector3(deskW, 0.065f, 0.03f), RoomPalette.BrassColor);
+                CreateDeskSlats(parent, cx, cz - 0.295f, deskW - 0.12f, 9, RoomPalette.BrassColor, 0.24f);
+
+                BuildPcMonitor(parent, new Vector3(cx - 0.48f, 0.62f, cz + 0.05f));
+                BuildPcMonitor(parent, new Vector3(cx + 0.18f, 0.62f, cz + 0.05f));
+                BuildGlobeLamp(parent, new Vector3(cx - deskW * 0.44f, 0.61f, cz + 0.32f), lampShadeMat);
+                CreatePropCylinder(parent, "MarbleBell", new Vector3(cx + 0.68f, 0.66f, cz - 0.12f), new Vector3(0.14f, 0.045f, 0.14f), RoomPalette.BrassColor);
             }
             else if (hasOak)
             {
-                // reception_desk_oak: rich warm oak front desk with brass kickplate & monitor
-                CreatePropBox(parent, "OakDeskBase", new Vector3(cx, 0.30f, cz), new Vector3(deskW, 0.50f, 0.56f), RoomPalette.Hex("#8B5A2B"));
-                CreatePropBox(parent, "OakDeskTop", new Vector3(cx, 0.58f, cz), new Vector3(deskW + 0.08f, 0.07f, 0.64f), RoomPalette.Hex("#B8804A"));
-                CreatePropBox(parent, "OakKickplate", new Vector3(cx, 0.10f, cz - 0.29f), new Vector3(deskW - 0.06f, 0.08f, 0.02f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "OakMonitor", new Vector3(cx - 0.32f, 0.74f, cz + 0.04f), new Vector3(0.36f, 0.24f, 0.05f), RoomPalette.Hex("#222831"));
-                CreatePropCylinder(parent, "OakBell", new Vector3(cx + 0.48f, 0.65f, cz - 0.12f), new Vector3(0.13f, 0.05f, 0.13f), RoomPalette.BrassColor);
+                // Warm oak L-counter with vertical wood slat front, brass kickplate, monitor & desk lamp
+                CreatePropBox(parent, "OakDeskBase", new Vector3(cx, 0.29f, cz), new Vector3(deskW, 0.48f, 0.56f), RoomPalette.Hex("#8B5A2B"));
+                CreatePropBox(parent, "OakReturn", new Vector3(cx - deskW * 0.42f, 0.29f, cz + 0.32f), new Vector3(0.42f, 0.48f, 0.40f), RoomPalette.Hex("#8B5A2B"));
+                CreatePropBox(parent, "OakReturnTop", new Vector3(cx - deskW * 0.42f, 0.57f, cz + 0.32f), new Vector3(0.48f, 0.07f, 0.46f), RoomPalette.Hex("#BC844C"));
+                CreatePropBox(parent, "OakDeskTop", new Vector3(cx, 0.57f, cz), new Vector3(deskW + 0.10f, 0.075f, 0.66f), RoomPalette.Hex("#BC844C"));
+                CreatePropBox(parent, "OakKickplate", new Vector3(cx, 0.095f, cz - 0.29f), new Vector3(deskW - 0.04f, 0.08f, 0.025f), RoomPalette.BrassColor);
+                CreateDeskSlats(parent, cx, cz - 0.285f, deskW - 0.16f, 8, RoomPalette.Hex("#5B3A1E"), 0.34f);
+
+                BuildPcMonitor(parent, new Vector3(cx - 0.32f, 0.61f, cz + 0.05f));
+                BuildDeskLamp(parent, new Vector3(cx + 0.56f, 0.61f, cz + 0.06f), lampShadeMat);
+                CreatePropCylinder(parent, "OakBell", new Vector3(cx + 0.28f, 0.65f, cz - 0.13f), new Vector3(0.13f, 0.042f, 0.13f), RoomPalette.BrassColor);
             }
             else
             {
-                // Starter reception desk before upgrades
-                CreatePropBox(parent, "StarterDesk", new Vector3(cx, 0.29f, cz), new Vector3(Mathf.Min(1.7f, worldW * 0.56f), 0.48f, 0.52f), RoomPalette.Hex("#7D5638"));
-                CreatePropBox(parent, "StarterCounter", new Vector3(cx, 0.56f, cz), new Vector3(Mathf.Min(1.76f, worldW * 0.58f), 0.06f, 0.60f), RoomPalette.Hex("#EDE6DA"));
-                CreatePropBox(parent, "StarterMonitor", new Vector3(cx - 0.28f, 0.71f, cz + 0.04f), new Vector3(0.30f, 0.22f, 0.05f), RoomPalette.Hex("#232931"));
-                CreatePropCylinder(parent, "StarterBell", new Vector3(cx + 0.40f, 0.63f, cz - 0.10f), new Vector3(0.12f, 0.045f, 0.12f), RoomPalette.BrassColor);
+                // Starter curved/L reception counter with wood slats, brass kickplate, monitor & desk lamp
+                float sw = Mathf.Min(1.75f, worldW * 0.56f);
+                CreatePropBox(parent, "StarterDesk", new Vector3(cx, 0.28f, cz), new Vector3(sw, 0.46f, 0.52f), RoomPalette.Hex("#825838"));
+                CreatePropBox(parent, "StarterReturn", new Vector3(cx - sw * 0.42f, 0.28f, cz + 0.30f), new Vector3(0.38f, 0.46f, 0.36f), RoomPalette.Hex("#825838"));
+                CreatePropBox(parent, "StarterReturnTop", new Vector3(cx - sw * 0.42f, 0.55f, cz + 0.30f), new Vector3(0.44f, 0.065f, 0.42f), RoomPalette.Hex("#EFE6D6"));
+                CreatePropBox(parent, "StarterCounter", new Vector3(cx, 0.55f, cz), new Vector3(sw + 0.10f, 0.065f, 0.62f), RoomPalette.Hex("#EFE6D6"));
+                CreatePropBox(parent, "StarterKickplate", new Vector3(cx, 0.095f, cz - 0.27f), new Vector3(sw - 0.04f, 0.07f, 0.025f), RoomPalette.BrassColor);
+                CreateDeskSlats(parent, cx, cz - 0.265f, sw - 0.16f, 7, RoomPalette.WallTrimColor, 0.30f);
+
+                BuildPcMonitor(parent, new Vector3(cx - 0.26f, 0.58f, cz + 0.04f));
+                BuildDeskLamp(parent, new Vector3(cx + 0.52f, 0.58f, cz + 0.06f), lampShadeMat);
+                CreatePropCylinder(parent, "StarterBell", new Vector3(cx + 0.24f, 0.62f, cz - 0.12f), new Vector3(0.12f, 0.04f, 0.12f), RoomPalette.BrassColor);
             }
 
-            // reception_luggage_rack (MaxPerRoom = 2)
+            // Potted monstera/palm plant welcoming guests in the lobby corner
+            BuildPottedPlant(parent, new Vector3(worldW - 0.48f, 0.06f, worldH - 0.52f), 1.05f);
+            if (worldW >= 3.5f)
+            {
+                BuildPottedPlant(parent, new Vector3(0.48f, 0.06f, worldH - 0.52f), 0.90f);
+            }
+
             int rackCount = Mathf.Min(2, GetCount(counts, "reception_luggage_rack"));
             for (int i = 0; i < rackCount; i++)
             {
-                float rx = worldW - 0.48f;
-                float rz = 0.58f + i * 0.78f;
-                if (rz > worldH - 0.45f) rz = worldH - 0.45f;
-                float rackX = i == 0 ? rx : 0.48f;
+                float rackX = i == 0 ? worldW - 0.50f : 0.50f;
                 float rackZ = 0.58f;
-                CreatePropBox(parent, "LuggageRackBase_" + i, new Vector3(rackX, 0.09f, rackZ), new Vector3(0.56f, 0.08f, 0.42f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "LuggageRackBack_" + i, new Vector3(rackX, 0.34f, rackZ + 0.18f), new Vector3(0.56f, 0.42f, 0.04f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "LuggageSuitcase_" + i, new Vector3(rackX, 0.25f, rackZ), new Vector3(0.38f, 0.24f, 0.26f), i == 0 ? RoomPalette.Hex("#8B3A3A") : RoomPalette.Hex("#2E5A88"));
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(rackX, 0.064f, rackZ), 0.34f, 0.26f, 0.22f);
+                CreatePropBox(parent, "LuggageRackBase_" + i, new Vector3(rackX, 0.12f, rackZ), new Vector3(0.56f, 0.06f, 0.42f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "LuggageRackLegL_" + i, new Vector3(rackX - 0.24f, 0.08f, rackZ), new Vector3(0.05f, 0.12f, 0.36f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "LuggageRackLegR_" + i, new Vector3(rackX + 0.24f, 0.08f, rackZ), new Vector3(0.05f, 0.12f, 0.36f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "LuggageRackBack_" + i, new Vector3(rackX, 0.36f, rackZ + 0.18f), new Vector3(0.56f, 0.42f, 0.04f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "LuggageSuitcase_" + i, new Vector3(rackX, 0.26f, rackZ), new Vector3(0.38f, 0.24f, 0.26f), i == 0 ? RoomPalette.Hex("#8B3A3A") : RoomPalette.Hex("#2E5A88"));
             }
 
-            // reception_key_cabinet (MaxPerRoom = 1) mounted on north wall behind desk
             if (GetCount(counts, "reception_key_cabinet") > 0)
             {
                 float kx = cx;
                 float kz = worldH - 0.20f;
-                CreatePropBox(parent, "KeyCabinet", new Vector3(kx, 0.48f, kz), new Vector3(0.95f, 0.52f, 0.12f), RoomPalette.Hex("#5C3D28"));
-                // Tiny brass key hook pegs
+                CreatePropBox(parent, "KeyCabinet", new Vector3(kx, 0.48f, kz), new Vector3(0.95f, 0.52f, 0.12f), RoomPalette.WallTrimColor);
                 for (int r = 0; r < 2; r++)
                 {
                     for (int c = -2; c <= 2; c++)
@@ -465,98 +663,186 @@ namespace Hotelium.Presentation.World
             }
         }
 
-        private static void BuildGuestRoomProps(Transform parent, Dictionary<string, int> counts, string typeCode, float tileSize, float worldW, float worldH)
+        private void BuildGuestRoomProps(Transform parent, Dictionary<string, int> counts, string typeCode, float tileSize, float worldW, float worldH)
         {
             Color accent = RoomPalette.GetGuestRoomAccent(typeCode);
             bool hasKing = GetCount(counts, "guest_bed_king") > 0;
             bool hasSingle = GetCount(counts, "guest_bed_single") > 0;
-
             float cx = worldW * 0.5f;
+            Material lampShadeMat = CreateRegisteredLampShadeMaterial("BedLampShade");
 
             if (hasKing)
             {
-                // guest_bed_king: plush wide luxury king bed + twin nightstands + runner
-                float bedW = Mathf.Min(1.75f, worldW * 0.56f);
-                float bedL = Mathf.Min(1.90f, worldH * 0.54f);
+                float bedW = Mathf.Min(1.78f, worldW * 0.56f);
+                float bedL = Mathf.Min(1.92f, worldH * 0.54f);
                 float cz = worldH - bedL * 0.5f - 0.24f;
-                CreatePropBox(parent, "KingFrame", new Vector3(cx, 0.16f, cz), new Vector3(bedW, 0.20f, bedL), RoomPalette.Hex("#4A3222"));
-                CreatePropBox(parent, "KingMattress", new Vector3(cx, 0.30f, cz - 0.04f), new Vector3(bedW - 0.08f, 0.14f, bedL - 0.14f), RoomPalette.Hex("#FAF7F2"));
-                CreatePropBox(parent, "KingDuvet", new Vector3(cx, 0.33f, cz - 0.18f), new Vector3(bedW - 0.06f, 0.13f, bedL * 0.66f), accent);
-                CreatePropBox(parent, "KingRunner", new Vector3(cx, 0.40f, cz - bedL * 0.34f), new Vector3(bedW - 0.04f, 0.03f, 0.26f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "KingHeadboard", new Vector3(cx, 0.46f, cz + bedL * 0.5f - 0.05f), new Vector3(bedW + 0.08f, 0.52f, 0.10f), RoomPalette.Hex("#3B281B"));
-                CreatePropBox(parent, "KingPillowL", new Vector3(cx - bedW * 0.24f, 0.39f, cz + bedL * 0.30f), new Vector3(bedW * 0.38f, 0.11f, 0.30f), Color.white);
-                CreatePropBox(parent, "KingPillowR", new Vector3(cx + bedW * 0.24f, 0.39f, cz + bedL * 0.30f), new Vector3(bedW * 0.38f, 0.11f, 0.30f), Color.white);
-
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float nsX = cx + side * (bedW * 0.5f + 0.24f);
-                    if (nsX > 0.25f && nsX < worldW - 0.25f)
-                    {
-                        CreatePropBox(parent, "Nightstand", new Vector3(nsX, 0.22f, cz + bedL * 0.28f), new Vector3(0.32f, 0.32f, 0.32f), RoomPalette.Hex("#5B3F2B"));
-                        CreateEmissiveBox(parent, "LampShade", new Vector3(nsX, 0.46f, cz + bedL * 0.28f), new Vector3(0.16f, 0.18f, 0.16f), RoomPalette.Hex("#FFF1B8"), 0.5f);
-                    }
-                }
+                BuildCompositeBed(parent, cx, cz, bedW, bedL, accent, 2, true, lampShadeMat, worldW);
             }
             else if (hasSingle)
             {
-                // guest_bed_single: neat cozy single bed tucked left of center
-                float bedW = Mathf.Min(1.00f, worldW * 0.36f);
-                float bedL = Mathf.Min(1.75f, worldH * 0.52f);
+                float bedW = Mathf.Min(1.04f, worldW * 0.36f);
+                float bedL = Mathf.Min(1.78f, worldH * 0.52f);
                 float bx = Mathf.Max(bedW * 0.5f + 0.26f, worldW * 0.36f);
                 float cz = worldH - bedL * 0.5f - 0.24f;
-                CreatePropBox(parent, "SingleFrame", new Vector3(bx, 0.15f, cz), new Vector3(bedW, 0.18f, bedL), RoomPalette.Hex("#7A5233"));
-                CreatePropBox(parent, "SingleDuvet", new Vector3(bx, 0.28f, cz - 0.10f), new Vector3(bedW - 0.06f, 0.14f, bedL - 0.26f), accent);
-                CreatePropBox(parent, "SingleHeadboard", new Vector3(bx, 0.38f, cz + bedL * 0.5f - 0.04f), new Vector3(bedW, 0.38f, 0.08f), RoomPalette.Hex("#5A3B24"));
-                CreatePropBox(parent, "SinglePillow", new Vector3(bx, 0.34f, cz + bedL * 0.30f), new Vector3(bedW * 0.72f, 0.10f, 0.30f), Color.white);
-                float nsX = bx + bedW * 0.5f + 0.24f;
-                if (nsX < worldW - 0.24f)
+                BuildCompositeBed(parent, bx, cz, bedW, bedL, accent, 1, false, lampShadeMat, worldW);
+            }
+            else
+            {
+                float bedW = Mathf.Min(1.36f, worldW * 0.46f);
+                float bedL = Mathf.Min(1.78f, worldH * 0.52f);
+                float cz = worldH - bedL * 0.5f - 0.24f;
+                BuildCompositeBed(parent, cx, cz, bedW, bedL, accent, 2, false, lampShadeMat, worldW);
+            }
+
+            // guest_tv_55: console + wall mount bracket + slim bezel + glowing screen
+            if (GetCount(counts, "guest_tv_55") > 0)
+            {
+                float tvX = worldW >= 3f * tileSize ? worldW - 0.72f : worldW * 0.28f;
+                float tvZ = worldH - 0.19f;
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(tvX, 0.064f, tvZ - 0.08f), 0.48f, 0.20f, 0.22f);
+                CreatePropBox(parent, "TvConsole", new Vector3(tvX, 0.19f, tvZ - 0.08f), new Vector3(0.86f, 0.24f, 0.24f), RoomPalette.WallTrimColor);
+                CreatePropBox(parent, "TvConsoleDrawerL", new Vector3(tvX - 0.22f, 0.20f, tvZ - 0.205f), new Vector3(0.32f, 0.10f, 0.02f), RoomPalette.Hex("#5B4A3E"));
+                CreatePropBox(parent, "TvConsoleDrawerR", new Vector3(tvX + 0.22f, 0.20f, tvZ - 0.205f), new Vector3(0.32f, 0.10f, 0.02f), RoomPalette.Hex("#5B4A3E"));
+                CreatePropBox(parent, "TvHandleL", new Vector3(tvX - 0.22f, 0.20f, tvZ - 0.22f), new Vector3(0.08f, 0.02f, 0.02f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "TvHandleR", new Vector3(tvX + 0.22f, 0.20f, tvZ - 0.22f), new Vector3(0.08f, 0.02f, 0.02f), RoomPalette.BrassColor);
+                // Wall mount bracket
+                CreatePropBox(parent, "TvMount", new Vector3(tvX, 0.52f, tvZ + 0.05f), new Vector3(0.22f, 0.18f, 0.06f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "TvBezel", new Vector3(tvX, 0.53f, tvZ - 0.01f), new Vector3(0.80f, 0.45f, 0.045f), RoomPalette.Hex("#1A1D22"));
+                CreateEmissiveBox(parent, "TvScreen", new Vector3(tvX, 0.53f, tvZ - 0.036f), new Vector3(0.72f, 0.37f, 0.02f), RoomPalette.Hex("#58B4E3"), 0.55f);
+            }
+
+            // guest_minibar: fridge with brass vertical handle & bottle sill
+            if (GetCount(counts, "guest_minibar") > 0)
+            {
+                float mx = 0.42f;
+                float mz = 0.46f;
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(mx, 0.064f, mz), 0.30f, 0.28f, 0.24f);
+                CreatePropBox(parent, "MinibarBody", new Vector3(mx, 0.30f, mz), new Vector3(0.44f, 0.48f, 0.40f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "MinibarDoor", new Vector3(mx, 0.30f, mz - 0.21f), new Vector3(0.38f, 0.40f, 0.035f), RoomPalette.Hex("#47515F"));
+                CreatePropBox(parent, "MinibarHandle", new Vector3(mx + 0.13f, 0.34f, mz - 0.238f), new Vector3(0.026f, 0.18f, 0.03f), RoomPalette.BrassColor);
+                CreatePropBox(parent, "MinibarSill", new Vector3(mx, 0.56f, mz), new Vector3(0.40f, 0.04f, 0.34f), RoomPalette.Hex("#DDD6CA"));
+                CreatePropCylinder(parent, "MinibarBottleA", new Vector3(mx - 0.10f, 0.66f, mz), new Vector3(0.06f, 0.09f, 0.06f), RoomPalette.Hex("#27AE60"));
+                CreatePropCylinder(parent, "MinibarBottleB", new Vector3(mx + 0.01f, 0.64f, mz + 0.04f), new Vector3(0.055f, 0.07f, 0.055f), RoomPalette.AccentGoldColor);
+                CreatePropCylinder(parent, "MinibarGlass", new Vector3(mx + 0.11f, 0.61f, mz - 0.02f), new Vector3(0.05f, 0.045f, 0.05f), RoomPalette.GlassDayColor);
+            }
+        }
+
+        private static void BuildCompositeBed(
+            Transform parent,
+            float cx,
+            float cz,
+            float bedW,
+            float bedL,
+            Color accent,
+            int pillowCount,
+            bool isKing,
+            Material lampShadeMat,
+            float worldW)
+        {
+            // Woven area rug under bed extending past both sides & foot
+            CreatePropBox(parent, "RugBorder", new Vector3(cx, 0.066f, cz - 0.14f), new Vector3(bedW + 0.78f, 0.012f, bedL + 0.42f), Color.Lerp(accent, RoomPalette.LobbyMarbleColor, 0.65f));
+            CreatePropBox(parent, "AreaRug", new Vector3(cx, 0.070f, cz - 0.14f), new Vector3(bedW + 0.62f, 0.012f, bedL + 0.26f), Color.Lerp(accent, RoomPalette.ExteriorWallColor, 0.50f));
+
+            // Grounded soft contact shadow
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.074f, cz), bedW * 0.58f, bedL * 0.56f, 0.26f);
+
+            // Framed wooden platform + 4 corner feet
+            Color woodDark = RoomPalette.WallTrimColor;
+            CreatePropBox(parent, "BedPlatform", new Vector3(cx, 0.16f, cz), new Vector3(bedW, 0.14f, bedL), woodDark);
+            float footOffX = bedW * 0.44f;
+            float footOffZ = bedL * 0.44f;
+            for (int fx = -1; fx <= 1; fx += 2)
+            {
+                for (int fz = -1; fz <= 1; fz += 2)
                 {
-                    CreatePropBox(parent, "SingleNightstand", new Vector3(nsX, 0.20f, cz + bedL * 0.26f), new Vector3(0.30f, 0.28f, 0.30f), RoomPalette.Hex("#8A6242"));
-                    CreateEmissiveBox(parent, "SingleLamp", new Vector3(nsX, 0.42f, cz + bedL * 0.26f), new Vector3(0.14f, 0.16f, 0.14f), RoomPalette.Hex("#FFF2B8"), 0.45f);
+                    CreatePropBox(parent, "BedFoot", new Vector3(cx + fx * footOffX, 0.09f, cz + fz * footOffZ), new Vector3(0.10f, 0.10f, 0.10f), RoomPalette.Hex("#312620"));
+                }
+            }
+
+            // Crisp mattress + folded duvet + foot runner blanket with brass piping
+            CreatePropBox(parent, "Mattress", new Vector3(cx, 0.28f, cz - 0.02f), new Vector3(bedW - 0.08f, 0.13f, bedL - 0.12f), RoomPalette.Hex("#FAF7F2"));
+            CreatePropBox(parent, "Duvet", new Vector3(cx, 0.32f, cz - 0.17f), new Vector3(bedW - 0.06f, 0.12f, bedL * 0.64f), accent);
+            CreatePropBox(parent, "FoldedBlanket", new Vector3(cx, 0.388f, cz - bedL * 0.33f), new Vector3(bedW - 0.03f, 0.04f, 0.28f), Color.Lerp(accent, RoomPalette.WallCapColor, 0.32f));
+            CreatePropBox(parent, "BlanketTrim", new Vector3(cx, 0.40f, cz - bedL * 0.33f), new Vector3(bedW - 0.02f, 0.02f, 0.05f), RoomPalette.BrassColor);
+
+            // Tufted headboard (walnut surround + padded tufted cushion cells)
+            float hbH = isKing ? 0.60f : 0.48f;
+            float hbZ = cz + bedL * 0.5f - 0.04f;
+            CreatePropBox(parent, "HeadboardFrame", new Vector3(cx, hbH * 0.5f + 0.14f, hbZ), new Vector3(bedW + (isKing ? 0.14f : 0.08f), hbH, 0.09f), woodDark);
+            int tufts = isKing ? 4 : 3;
+            float tuftSpan = bedW - 0.12f;
+            float tuftW = tuftSpan / tufts - 0.02f;
+            Color tuftColor = Color.Lerp(accent, RoomPalette.ExteriorWallColor, 0.38f);
+            for (int t = 0; t < tufts; t++)
+            {
+                float tx = cx - tuftSpan * 0.5f + (t + 0.5f) * (tuftSpan / tufts);
+                CreatePropBox(parent, "TuftPanel_" + t, new Vector3(tx, hbH * 0.52f + 0.18f, hbZ - 0.052f), new Vector3(tuftW, hbH * 0.66f, 0.045f), tuftColor);
+            }
+
+            // Separate plump tilted pillows
+            Material pillowMat = RoomPalette.GetOpaque(RoomPalette.Hex("#FFFFFF"));
+            if (pillowCount >= 2)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    p.name = side < 0 ? "PillowL" : "PillowR";
+                    p.transform.SetParent(parent, false);
+                    p.transform.localPosition = new Vector3(cx + side * (bedW * 0.23f), 0.39f, cz + bedL * 0.28f);
+                    p.transform.localRotation = Quaternion.Euler(-16f, side * -5f, 0f);
+                    p.transform.localScale = new Vector3(bedW * 0.38f, 0.11f, 0.30f);
+                    p.GetComponent<Renderer>().sharedMaterial = pillowMat;
+                    RoomPalette.SafeDestroy(p.GetComponent<Collider>());
                 }
             }
             else
             {
-                // Default starter bed silhouette
-                float bedW = Mathf.Min(1.30f, worldW * 0.44f);
-                float bedL = Mathf.Min(1.75f, worldH * 0.52f);
-                float cz = worldH - bedL * 0.5f - 0.24f;
-                CreatePropBox(parent, "BedFrame", new Vector3(cx, 0.15f, cz), new Vector3(bedW, 0.18f, bedL), RoomPalette.Hex("#6B4E37"));
-                CreatePropBox(parent, "BedDuvet", new Vector3(cx, 0.28f, cz - 0.08f), new Vector3(bedW - 0.08f, 0.14f, bedL - 0.24f), accent);
-                CreatePropBox(parent, "Headboard", new Vector3(cx, 0.40f, cz + bedL * 0.5f - 0.05f), new Vector3(bedW, 0.42f, 0.08f), RoomPalette.Hex("#4E3726"));
-                CreatePropBox(parent, "Pillow", new Vector3(cx, 0.34f, cz + bedL * 0.30f), new Vector3(bedW * 0.72f, 0.10f, 0.30f), Color.white);
-                if (worldW >= 2.5f * tileSize)
+                var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                p.name = "Pillow";
+                p.transform.SetParent(parent, false);
+                p.transform.localPosition = new Vector3(cx, 0.39f, cz + bedL * 0.28f);
+                p.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+                p.transform.localScale = new Vector3(bedW * 0.68f, 0.11f, 0.30f);
+                p.GetComponent<Renderer>().sharedMaterial = pillowMat;
+                RoomPalette.SafeDestroy(p.GetComponent<Collider>());
+            }
+
+            // Nightstands & warm lamps
+            if (isKing)
+            {
+                for (int side = -1; side <= 1; side += 2)
                 {
-                    float nsX = cx + bedW * 0.5f + 0.26f;
-                    if (nsX < worldW - 0.24f)
+                    float nsX = cx + side * (bedW * 0.5f + 0.26f);
+                    if (nsX > 0.26f && nsX < worldW - 0.26f)
                     {
-                        CreatePropBox(parent, "Nightstand", new Vector3(nsX, 0.21f, cz + bedL * 0.28f), new Vector3(0.30f, 0.30f, 0.30f), RoomPalette.Hex("#7D5B3E"));
-                        CreateEmissiveBox(parent, "Lamp", new Vector3(nsX, 0.43f, cz + bedL * 0.28f), new Vector3(0.14f, 0.16f, 0.14f), RoomPalette.Hex("#FFF0B2"), 0.4f);
+                        BuildNightstandLamp(parent, nsX, cz + bedL * 0.28f, lampShadeMat);
                     }
                 }
             }
-
-            // guest_tv_55: flat-screen 55" Smart TV mounted on the north wall beside/above console
-            if (GetCount(counts, "guest_tv_55") > 0)
+            else
             {
-                float tvX = worldW >= 3f * tileSize ? worldW - 0.72f : worldW * 0.28f;
-                float tvZ = worldH - 0.17f;
-                CreatePropBox(parent, "TvConsole", new Vector3(tvX, 0.20f, tvZ - 0.06f), new Vector3(0.84f, 0.26f, 0.22f), RoomPalette.Hex("#3E3630"));
-                CreatePropBox(parent, "TvBezel", new Vector3(tvX, 0.52f, tvZ), new Vector3(0.78f, 0.44f, 0.05f), RoomPalette.Hex("#1A1D22"));
-                CreateEmissiveBox(parent, "TvScreen", new Vector3(tvX, 0.52f, tvZ - 0.03f), new Vector3(0.70f, 0.36f, 0.02f), RoomPalette.Hex("#58B4E3"), 0.35f);
+                float nsX = cx + bedW * 0.5f + 0.25f;
+                if (nsX < worldW - 0.25f)
+                {
+                    BuildNightstandLamp(parent, nsX, cz + bedL * 0.28f, lampShadeMat);
+                }
             }
+        }
 
-            // guest_minibar: sleek dark fridge cabinet in front-west corner
-            if (GetCount(counts, "guest_minibar") > 0)
-            {
-                float mx = 0.40f;
-                float mz = 0.44f;
-                CreatePropBox(parent, "MinibarBody", new Vector3(mx, 0.30f, mz), new Vector3(0.42f, 0.48f, 0.38f), RoomPalette.Hex("#2F3640"));
-                CreatePropBox(parent, "MinibarDoor", new Vector3(mx, 0.30f, mz - 0.20f), new Vector3(0.36f, 0.40f, 0.04f), RoomPalette.Hex("#4A5568"));
-                CreatePropBox(parent, "MinibarTopTray", new Vector3(mx, 0.56f, mz), new Vector3(0.36f, 0.04f, 0.30f), RoomPalette.Hex("#D5D8DC"));
-                CreatePropCylinder(parent, "MinibarBottle", new Vector3(mx - 0.08f, 0.65f, mz), new Vector3(0.06f, 0.09f, 0.06f), RoomPalette.Hex("#27AE60"));
-                CreatePropCylinder(parent, "MinibarGlass", new Vector3(mx + 0.08f, 0.61f, mz), new Vector3(0.05f, 0.05f, 0.05f), RoomPalette.Hex("#E8F6FF"));
-            }
+        private static void BuildNightstandLamp(Transform parent, float x, float z, Material shadeMat)
+        {
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(x, 0.064f, z), 0.22f, 0.22f, 0.22f);
+            CreatePropBox(parent, "Nightstand", new Vector3(x, 0.21f, z), new Vector3(0.32f, 0.28f, 0.32f), RoomPalette.Hex("#5B3F2B"));
+            CreatePropBox(parent, "NsKnob", new Vector3(x, 0.22f, z - 0.17f), new Vector3(0.06f, 0.025f, 0.025f), RoomPalette.BrassColor);
+            CreatePropCylinder(parent, "LampBase", new Vector3(x, 0.37f, z), new Vector3(0.11f, 0.022f, 0.11f), RoomPalette.BrassColor);
+            CreatePropCylinder(parent, "LampStem", new Vector3(x, 0.43f, z), new Vector3(0.032f, 0.06f, 0.032f), RoomPalette.BrassColor);
+            var shade = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shade.name = "LampShade";
+            shade.transform.SetParent(parent, false);
+            shade.transform.localPosition = new Vector3(x, 0.52f, z);
+            shade.transform.localScale = new Vector3(0.18f, 0.09f, 0.18f);
+            shade.GetComponent<Renderer>().sharedMaterial = shadeMat;
+            RoomPalette.SafeDestroy(shade.GetComponent<Collider>());
         }
 
         private static void BuildHousekeepingProps(Transform parent, Dictionary<string, int> counts, float worldW, float worldH)
@@ -569,105 +855,224 @@ namespace Hotelium.Presentation.World
 
             if (!hasAnyUpgrade)
             {
-                CreatePropBox(parent, "StarterShelf", new Vector3(worldW * 0.5f, 0.42f, worldH - 0.34f), new Vector3(Mathf.Min(1.3f, worldW * 0.65f), 0.72f, 0.36f), RoomPalette.Hex("#707B84"));
-                CreatePropBox(parent, "StarterTowels", new Vector3(worldW * 0.35f, 0.84f, worldH - 0.34f), new Vector3(0.42f, 0.16f, 0.28f), Color.white);
-                CreatePropBox(parent, "StarterCart", new Vector3(worldW * 0.5f, 0.26f, worldH * 0.36f), new Vector3(0.70f, 0.40f, 0.42f), RoomPalette.Hex("#1ABC9C"));
-                CreatePropBox(parent, "StarterBucket", new Vector3(worldW * 0.72f, 0.20f, worldH * 0.36f), new Vector3(0.22f, 0.28f, 0.22f), RoomPalette.Hex("#F1C40F"));
+                BuildLinenRack(parent, worldW * 0.5f, worldH - 0.34f, Mathf.Min(1.3f, worldW * 0.65f));
+                BuildHkTrolley(parent, worldW * 0.5f, worldH * 0.36f, RoomPalette.HousekeeperTealColor, false);
                 return;
             }
 
-            // hk_linen_shelf (up to 2 along north wall)
             for (int i = 0; i < shelves; i++)
             {
                 float sx = shelves == 1 ? worldW * 0.36f : (i == 0 ? worldW * 0.28f : worldW * 0.68f);
-                float sz = worldH - 0.32f;
-                CreatePropBox(parent, "LinenRack_" + i, new Vector3(sx, 0.44f, sz), new Vector3(0.82f, 0.76f, 0.34f), RoomPalette.Hex("#6C7A89"));
-                CreatePropBox(parent, "TowelRow1_" + i, new Vector3(sx - 0.18f, 0.52f, sz), new Vector3(0.32f, 0.12f, 0.26f), Color.white);
-                CreatePropBox(parent, "TowelRow2_" + i, new Vector3(sx + 0.18f, 0.72f, sz), new Vector3(0.32f, 0.12f, 0.26f), RoomPalette.Hex("#D6EAF8"));
+                BuildLinenRack(parent, sx, worldH - 0.32f, 0.84f);
             }
 
-            // hk_ironing_station (east side)
             if (hasIron)
             {
                 float ix = worldW - 0.50f;
                 float iz = worldH * 0.54f;
-                CreatePropBox(parent, "IronBoardTop", new Vector3(ix, 0.48f, iz), new Vector3(0.34f, 0.05f, 0.86f), RoomPalette.Hex("#AED6F1"));
-                CreatePropBox(parent, "IronBoardLeg", new Vector3(ix, 0.26f, iz), new Vector3(0.18f, 0.42f, 0.48f), RoomPalette.Hex("#BDC3C7"));
-                CreatePropBox(parent, "SteamUnit", new Vector3(ix, 0.58f, iz + 0.28f), new Vector3(0.20f, 0.16f, 0.22f), RoomPalette.Hex("#E74C3C"));
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(ix, 0.064f, iz), 0.28f, 0.48f, 0.22f);
+                CreatePropBox(parent, "IronBoardTop", new Vector3(ix, 0.48f, iz), new Vector3(0.36f, 0.05f, 0.86f), RoomPalette.Hex("#AED6F1"));
+                CreatePropBox(parent, "IronBoardTip", new Vector3(ix, 0.48f, iz - 0.44f), new Vector3(0.22f, 0.05f, 0.14f), RoomPalette.Hex("#AED6F1"));
+                var legA = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                legA.transform.SetParent(parent, false);
+                legA.transform.localPosition = new Vector3(ix, 0.26f, iz);
+                legA.transform.localRotation = Quaternion.Euler(28f, 0f, 0f);
+                legA.transform.localScale = new Vector3(0.05f, 0.52f, 0.05f);
+                legA.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#CBD5E1"));
+                RoomPalette.SafeDestroy(legA.GetComponent<Collider>());
+                var legB = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                legB.transform.SetParent(parent, false);
+                legB.transform.localPosition = new Vector3(ix, 0.26f, iz);
+                legB.transform.localRotation = Quaternion.Euler(-28f, 0f, 0f);
+                legB.transform.localScale = new Vector3(0.05f, 0.52f, 0.05f);
+                legB.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#CBD5E1"));
+                RoomPalette.SafeDestroy(legB.GetComponent<Collider>());
+                CreatePropBox(parent, "SteamUnit", new Vector3(ix, 0.58f, iz + 0.28f), new Vector3(0.20f, 0.15f, 0.22f), RoomPalette.AwningRedColor);
             }
 
-            // hk_cart_standard & hk_cart_deluxe along south/center lane
             int cartSlot = 0;
             for (int i = 0; i < stdCarts; i++, cartSlot++)
             {
-                float cx = 0.56f + cartSlot * 0.86f;
-                float cz = 0.54f;
-                CreatePropBox(parent, "StdCartBody_" + i, new Vector3(cx, 0.28f, cz), new Vector3(0.64f, 0.42f, 0.38f), RoomPalette.Hex("#2980B9"));
-                CreatePropBox(parent, "StdCartTowels_" + i, new Vector3(cx - 0.10f, 0.54f, cz), new Vector3(0.26f, 0.14f, 0.28f), Color.white);
-                CreatePropBox(parent, "StdCartBucket_" + i, new Vector3(cx + 0.20f, 0.54f, cz), new Vector3(0.18f, 0.16f, 0.20f), RoomPalette.Hex("#F1C40F"));
+                BuildHkTrolley(parent, 0.58f + cartSlot * 0.90f, 0.54f, RoomPalette.Hex("#2980B9"), false);
             }
 
             for (int i = 0; i < dlxCarts; i++, cartSlot++)
             {
-                float cx = Mathf.Min(worldW - 0.56f, 0.56f + cartSlot * 0.88f);
+                float cx = Mathf.Min(worldW - 0.58f, 0.58f + cartSlot * 0.92f);
                 float cz = cartSlot < 2 ? 0.54f : worldH * 0.52f;
-                CreatePropBox(parent, "DlxCartBody_" + i, new Vector3(cx, 0.32f, cz), new Vector3(0.72f, 0.50f, 0.42f), RoomPalette.Hex("#1ABC9C"));
-                CreatePropBox(parent, "DlxCartTrim_" + i, new Vector3(cx, 0.58f, cz), new Vector3(0.76f, 0.05f, 0.46f), RoomPalette.BrassColor);
-                CreatePropBox(parent, "DlxCartBag_" + i, new Vector3(cx - 0.32f, 0.34f, cz), new Vector3(0.16f, 0.36f, 0.34f), RoomPalette.Hex("#2C3E50"));
-                CreatePropBox(parent, "DlxCartLinens_" + i, new Vector3(cx + 0.06f, 0.66f, cz), new Vector3(0.40f, 0.14f, 0.30f), Color.white);
+                BuildHkTrolley(parent, cx, cz, RoomPalette.HousekeeperTealColor, true);
             }
+        }
+
+        private static void BuildLinenRack(Transform parent, float x, float z, float w)
+        {
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(x, 0.064f, z), w * 0.54f, 0.25f, 0.22f);
+            Material frame = RoomPalette.GetOpaque(RoomPalette.Hex("#6C7A89"));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                CreateBox(parent, "RackPost", new Vector3(x + s * (w * 0.46f), 0.46f, z), new Vector3(0.05f, 0.80f, 0.34f), frame);
+            }
+
+            for (int row = 0; row < 3; row++)
+            {
+                float ry = 0.20f + row * 0.28f;
+                CreateBox(parent, "RackShelf", new Vector3(x, ry, z), new Vector3(w, 0.035f, 0.34f), frame);
+                CreatePropBox(parent, "TowelStackA", new Vector3(x - w * 0.22f, ry + 0.08f, z), new Vector3(w * 0.36f, 0.11f, 0.26f), row == 1 ? RoomPalette.Hex("#D6EAF8") : RoomPalette.HousekeeperApronColor);
+                CreatePropBox(parent, "TowelStackB", new Vector3(x + w * 0.20f, ry + 0.07f, z), new Vector3(w * 0.32f, 0.09f, 0.26f), RoomPalette.HousekeeperApronColor);
+            }
+        }
+
+        private static void BuildHkTrolley(Transform parent, float x, float z, Color bodyColor, bool deluxe)
+        {
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(x, 0.064f, z), 0.44f, 0.28f, 0.24f);
+            Material wheelMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
+            for (int wx = -1; wx <= 1; wx += 2)
+            {
+                for (int wz = -1; wz <= 1; wz += 2)
+                {
+                    var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    wheel.name = "TrolleyWheel";
+                    wheel.transform.SetParent(parent, false);
+                    wheel.transform.localPosition = new Vector3(x + wx * 0.26f, 0.10f, z + wz * 0.15f);
+                    wheel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    wheel.transform.localScale = new Vector3(0.11f, 0.03f, 0.11f);
+                    wheel.GetComponent<Renderer>().sharedMaterial = wheelMat;
+                    RoomPalette.SafeDestroy(wheel.GetComponent<Collider>());
+                }
+            }
+
+            CreatePropBox(parent, "TrolleyLower", new Vector3(x, 0.18f, z), new Vector3(0.66f, 0.06f, 0.40f), bodyColor);
+            CreatePropBox(parent, "TrolleyMid", new Vector3(x, 0.36f, z), new Vector3(0.64f, 0.26f, 0.36f), bodyColor);
+            CreatePropBox(parent, "TrolleyTop", new Vector3(x, 0.51f, z), new Vector3(0.68f, 0.045f, 0.42f), deluxe ? RoomPalette.BrassColor : RoomPalette.Hex("#DCE2E8"));
+
+            // Vertical side handle bar
+            CreatePropCylinder(parent, "HandlePostL", new Vector3(x + 0.35f, 0.42f, z - 0.14f), new Vector3(0.032f, 0.26f, 0.032f), RoomPalette.Hex("#CBD5E1"));
+            CreatePropCylinder(parent, "HandlePostR", new Vector3(x + 0.35f, 0.42f, z + 0.14f), new Vector3(0.032f, 0.26f, 0.032f), RoomPalette.Hex("#CBD5E1"));
+            CreatePropCylinder(parent, "HandleGrip", new Vector3(x + 0.35f, 0.66f, z), new Vector3(0.038f, 0.16f, 0.038f), RoomPalette.WallCapColor);
+            parent.GetChild(parent.childCount - 1).localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            // Laundry bag on opposite end
+            CreatePropBox(parent, "LaundryBag", new Vector3(x - 0.36f, 0.35f, z), new Vector3(0.16f, 0.34f, 0.34f), RoomPalette.WallCapColor);
+
+            // Towel stacks & cleaning spray bottle
+            CreatePropBox(parent, "TowelStack1", new Vector3(x - 0.10f, 0.58f, z), new Vector3(0.28f, 0.10f, 0.28f), RoomPalette.HousekeeperApronColor);
+            CreatePropBox(parent, "TowelStack2", new Vector3(x - 0.10f, 0.66f, z), new Vector3(0.24f, 0.07f, 0.24f), RoomPalette.Hex("#D6EAF8"));
+            CreatePropCylinder(parent, "SprayBottle", new Vector3(x + 0.16f, 0.60f, z + 0.05f), new Vector3(0.06f, 0.08f, 0.06f), RoomPalette.AccentGoldColor);
+            CreatePropBox(parent, "SprayNozzle", new Vector3(x + 0.16f, 0.69f, z + 0.05f), new Vector3(0.04f, 0.04f, 0.07f), RoomPalette.AwningRedColor);
         }
 
         private static void BuildStaffRoomProps(Transform parent, Dictionary<string, int> counts, float worldW, float worldH)
         {
-            // Cozy starter break sofa + coffee table centered in lounge area
             float sofaX = worldW * 0.42f;
-            float sofaZ = worldH * 0.42f;
-            CreatePropBox(parent, "SofaBase", new Vector3(sofaX, 0.20f, sofaZ), new Vector3(Mathf.Min(1.35f, worldW * 0.46f), 0.24f, 0.56f), RoomPalette.Hex("#3F6B56"));
-            CreatePropBox(parent, "SofaBack", new Vector3(sofaX, 0.39f, sofaZ - 0.20f), new Vector3(Mathf.Min(1.35f, worldW * 0.46f), 0.32f, 0.15f), RoomPalette.Hex("#315744"));
-            CreatePropBox(parent, "CoffeeTable", new Vector3(sofaX, 0.16f, sofaZ + 0.58f), new Vector3(0.84f, 0.18f, 0.42f), RoomPalette.Hex("#8B6240"));
+            float sofaZ = worldH * 0.40f;
+            float sofaW = Mathf.Min(1.50f, worldW * 0.50f);
 
-            // staff_locker_basic (up to 2 along west-north wall)
+            // Woven lounge rug under sofa & coffee table
+            CreatePropBox(parent, "LoungeRugBorder", new Vector3(sofaX, 0.066f, sofaZ + 0.26f), new Vector3(sofaW + 0.50f, 0.012f, 1.46f), RoomPalette.Hex("#3E5B4F"));
+            CreatePropBox(parent, "LoungeRug", new Vector3(sofaX, 0.070f, sofaZ + 0.26f), new Vector3(sofaW + 0.34f, 0.012f, 1.30f), RoomPalette.WarmEquatorColor);
+
+            // Plump multi-cushion sofa with armrests & legs
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.074f, sofaZ), sofaW * 0.56f, 0.36f, 0.24f);
+            Color sofaColor = RoomPalette.Hex("#3B6A56");
+            Color cushionColor = RoomPalette.Hex("#4D826B");
+            CreatePropBox(parent, "SofaPlinth", new Vector3(sofaX, 0.14f, sofaZ), new Vector3(sofaW, 0.12f, 0.56f), RoomPalette.WallTrimColor);
+            CreatePropBox(parent, "SofaArmL", new Vector3(sofaX - sofaW * 0.48f, 0.30f, sofaZ), new Vector3(0.14f, 0.28f, 0.58f), sofaColor);
+            CreatePropBox(parent, "SofaArmR", new Vector3(sofaX + sofaW * 0.48f, 0.30f, sofaZ), new Vector3(0.14f, 0.28f, 0.58f), sofaColor);
+            CreatePropBox(parent, "SofaBackShell", new Vector3(sofaX, 0.42f, sofaZ - 0.22f), new Vector3(sofaW, 0.36f, 0.13f), sofaColor);
+
+            float cSpan = sofaW - 0.26f;
+            float cw = cSpan / 3f - 0.02f;
+            for (int c = 0; c < 3; c++)
+            {
+                float cx = sofaX - cSpan * 0.5f + (c + 0.5f) * (cSpan / 3f);
+                CreatePropBox(parent, "SeatCushion_" + c, new Vector3(cx, 0.25f, sofaZ + 0.03f), new Vector3(cw, 0.11f, 0.44f), cushionColor);
+                var back = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                back.name = "BackCushion_" + c;
+                back.transform.SetParent(parent, false);
+                back.transform.localPosition = new Vector3(cx, 0.42f, sofaZ - 0.12f);
+                back.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+                back.transform.localScale = new Vector3(cw, 0.26f, 0.12f);
+                back.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(cushionColor);
+                RoomPalette.SafeDestroy(back.GetComponent<Collider>());
+            }
+
+            // Coffee table with legs + ceramic mug + small magazine
+            float tz = sofaZ + 0.62f;
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(sofaX, 0.074f, tz), 0.48f, 0.28f, 0.20f);
+            CreatePropBox(parent, "CoffeeTableTop", new Vector3(sofaX, 0.25f, tz), new Vector3(0.86f, 0.05f, 0.44f), RoomPalette.Hex("#8B6240"));
+            for (int lx = -1; lx <= 1; lx += 2)
+            {
+                for (int lz = -1; lz <= 1; lz += 2)
+                {
+                    CreatePropBox(parent, "TableLeg", new Vector3(sofaX + lx * 0.35f, 0.14f, tz + lz * 0.16f), new Vector3(0.05f, 0.18f, 0.05f), RoomPalette.WallTrimColor);
+                }
+            }
+
+            CreatePropCylinder(parent, "CoffeeMug", new Vector3(sofaX - 0.18f, 0.315f, tz + 0.04f), new Vector3(0.075f, 0.045f, 0.075f), RoomPalette.HousekeeperApronColor);
+            CreatePropBox(parent, "Magazine", new Vector3(sofaX + 0.16f, 0.285f, tz - 0.02f), new Vector3(0.24f, 0.02f, 0.18f), RoomPalette.AccentGoldColor);
+
+            // Potted plant in lounge corner
+            BuildPottedPlant(parent, new Vector3(0.46f, 0.06f, 0.46f), 0.85f);
+
             int lockers = Mathf.Min(2, GetCount(counts, "staff_locker_basic"));
             for (int i = 0; i < lockers; i++)
             {
-                float lx = 0.46f + i * 0.64f;
+                float lx = 0.48f + i * 0.66f;
                 float lz = worldH - 0.32f;
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(lx, 0.064f, lz), 0.32f, 0.24f, 0.22f);
                 CreatePropBox(parent, "Locker_" + i, new Vector3(lx, 0.48f, lz), new Vector3(0.56f, 0.84f, 0.36f), RoomPalette.Hex("#5D6D7E"));
-                CreatePropBox(parent, "LockerSeam_" + i, new Vector3(lx, 0.48f, lz - 0.19f), new Vector3(0.03f, 0.72f, 0.02f), RoomPalette.Hex("#2C3E50"));
+                CreatePropBox(parent, "LockerSeam_" + i, new Vector3(lx, 0.48f, lz - 0.19f), new Vector3(0.03f, 0.72f, 0.02f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "LockerVents_" + i, new Vector3(lx - 0.14f, 0.76f, lz - 0.19f), new Vector3(0.16f, 0.08f, 0.02f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "LockerVentsR_" + i, new Vector3(lx + 0.14f, 0.76f, lz - 0.19f), new Vector3(0.16f, 0.08f, 0.02f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "LockerHandleL_" + i, new Vector3(lx - 0.06f, 0.48f, lz - 0.20f), new Vector3(0.025f, 0.08f, 0.025f), RoomPalette.Hex("#CBD5E1"));
+                CreatePropBox(parent, "LockerHandleR_" + i, new Vector3(lx + 0.06f, 0.48f, lz - 0.20f), new Vector3(0.025f, 0.08f, 0.025f), RoomPalette.Hex("#CBD5E1"));
             }
 
-            // staff_coffee_machine (counter + espresso unit)
             if (GetCount(counts, "staff_coffee_machine") > 0)
             {
                 float cx = worldW * 0.60f;
                 float cz = worldH - 0.34f;
-                CreatePropBox(parent, "CoffeeCounter", new Vector3(cx, 0.28f, cz), new Vector3(0.68f, 0.44f, 0.42f), RoomPalette.Hex("#D5CCB8"));
-                CreatePropBox(parent, "EspressoBody", new Vector3(cx, 0.62f, cz), new Vector3(0.42f, 0.30f, 0.30f), RoomPalette.Hex("#C0392B"));
-                CreatePropBox(parent, "EspressoChrome", new Vector3(cx, 0.58f, cz - 0.16f), new Vector3(0.30f, 0.18f, 0.04f), RoomPalette.Hex("#BDC3C7"));
-                CreatePropCylinder(parent, "CoffeeCup", new Vector3(cx + 0.22f, 0.55f, cz - 0.08f), new Vector3(0.08f, 0.06f, 0.08f), Color.white);
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(cx, 0.064f, cz), 0.38f, 0.26f, 0.22f);
+                CreatePropBox(parent, "CoffeeCounter", new Vector3(cx, 0.28f, cz), new Vector3(0.72f, 0.44f, 0.44f), RoomPalette.SidewalkColor);
+                CreatePropBox(parent, "CoffeeTop", new Vector3(cx, 0.51f, cz), new Vector3(0.76f, 0.045f, 0.48f), RoomPalette.WallTrimColor);
+                CreatePropBox(parent, "EspressoBody", new Vector3(cx - 0.06f, 0.66f, cz + 0.02f), new Vector3(0.42f, 0.28f, 0.30f), RoomPalette.AwningRedColor);
+                CreatePropBox(parent, "EspressoChrome", new Vector3(cx - 0.06f, 0.60f, cz - 0.14f), new Vector3(0.32f, 0.14f, 0.04f), RoomPalette.Hex("#DCE2E8"));
+                CreatePropBox(parent, "EspressoDripTray", new Vector3(cx - 0.06f, 0.54f, cz - 0.16f), new Vector3(0.34f, 0.025f, 0.10f), RoomPalette.WallCapColor);
+                CreateEmissiveBox(parent, "EspressoLed", new Vector3(cx + 0.10f, 0.74f, cz - 0.135f), new Vector3(0.05f, 0.035f, 0.02f), RoomPalette.DoorConnectedColor, 1.3f);
+                // Cup tray on top + cup
+                CreatePropBox(parent, "CupTray", new Vector3(cx + 0.24f, 0.545f, cz - 0.04f), new Vector3(0.18f, 0.025f, 0.22f), RoomPalette.Hex("#CBD5E1"));
+                CreatePropCylinder(parent, "CoffeeCup1", new Vector3(cx + 0.24f, 0.59f, cz - 0.08f), new Vector3(0.07f, 0.045f, 0.07f), RoomPalette.HousekeeperApronColor);
+                CreatePropCylinder(parent, "CoffeeCup2", new Vector3(cx - 0.06f, 0.585f, cz - 0.16f), new Vector3(0.06f, 0.035f, 0.06f), RoomPalette.HousekeeperApronColor);
             }
 
-            // staff_vending_snacks (tall vending machine with lit display front)
             if (GetCount(counts, "staff_vending_snacks") > 0)
             {
-                float vx = worldW - 0.42f;
+                float vx = worldW - 0.44f;
                 float vz = worldH - 0.38f;
-                CreatePropBox(parent, "VendingBody", new Vector3(vx, 0.52f, vz), new Vector3(0.56f, 0.92f, 0.48f), RoomPalette.Hex("#2E86C1"));
-                CreateEmissiveBox(parent, "VendingGlass", new Vector3(vx, 0.58f, vz - 0.25f), new Vector3(0.42f, 0.58f, 0.03f), RoomPalette.Hex("#EAF2F8"), 0.28f);
-                CreatePropBox(parent, "VendingSlot", new Vector3(vx, 0.20f, vz - 0.25f), new Vector3(0.38f, 0.12f, 0.04f), RoomPalette.Hex("#1B2631"));
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(vx, 0.064f, vz), 0.34f, 0.30f, 0.24f);
+                CreatePropBox(parent, "VendingBody", new Vector3(vx, 0.52f, vz), new Vector3(0.58f, 0.92f, 0.48f), RoomPalette.Hex("#2E86C1"));
+                CreateEmissiveBox(parent, "VendingGlass", new Vector3(vx - 0.05f, 0.60f, vz - 0.245f), new Vector3(0.38f, 0.56f, 0.03f), RoomPalette.Hex("#EAF6FF"), 0.55f);
+                // Colorful snack rows behind lit display window
+                Color[] snacks = { RoomPalette.AwningRedColor, RoomPalette.AccentGoldColor, RoomPalette.DoorConnectedColor };
+                for (int r = 0; r < 3; r++)
+                {
+                    CreatePropBox(parent, "SnackRow_" + r, new Vector3(vx - 0.05f, 0.45f + r * 0.15f, vz - 0.258f), new Vector3(0.30f, 0.06f, 0.02f), snacks[r]);
+                }
+
+                CreatePropBox(parent, "VendingPad", new Vector3(vx + 0.20f, 0.58f, vz - 0.245f), new Vector3(0.10f, 0.28f, 0.03f), RoomPalette.WallCapColor);
+                CreatePropBox(parent, "VendingSlot", new Vector3(vx, 0.20f, vz - 0.25f), new Vector3(0.42f, 0.13f, 0.04f), RoomPalette.WallCapColor);
             }
 
-            // staff_tool_cabinet (bright red rolling workshop cabinet)
             if (GetCount(counts, "staff_tool_cabinet") > 0)
             {
-                float tx = worldW - 0.42f;
-                float tz = 0.52f;
-                CreatePropBox(parent, "ToolCabinet", new Vector3(tx, 0.38f, tz), new Vector3(0.58f, 0.64f, 0.40f), RoomPalette.Hex("#C0392B"));
-                CreatePropBox(parent, "ToolTop", new Vector3(tx, 0.72f, tz), new Vector3(0.62f, 0.05f, 0.44f), RoomPalette.Hex("#2C3E50"));
+                float tx = worldW - 0.44f;
+                float cabZ = 0.52f;
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(tx, 0.064f, cabZ), 0.34f, 0.26f, 0.24f);
+                CreatePropBox(parent, "ToolCabinet", new Vector3(tx, 0.39f, cabZ), new Vector3(0.58f, 0.62f, 0.40f), RoomPalette.AwningRedColor);
+                CreatePropBox(parent, "ToolTop", new Vector3(tx, 0.72f, cabZ), new Vector3(0.62f, 0.05f, 0.44f), RoomPalette.WallCapColor);
                 for (int d = 0; d < 3; d++)
                 {
-                    CreatePropBox(parent, "ToolDrawer_" + d, new Vector3(tx, 0.22f + d * 0.17f, tz - 0.21f), new Vector3(0.46f, 0.04f, 0.03f), RoomPalette.Hex("#BDC3C7"));
+                    CreatePropBox(parent, "ToolDrawer_" + d, new Vector3(tx, 0.23f + d * 0.17f, cabZ - 0.21f), new Vector3(0.46f, 0.045f, 0.03f), RoomPalette.Hex("#CBD5E1"));
                 }
             }
         }
@@ -677,8 +1082,8 @@ namespace Hotelium.Presentation.World
             int cols = Mathf.Max(1, Mathf.FloorToInt(worldW / 2.2f));
             int rows = Mathf.Max(1, Mathf.FloorToInt(worldH / 2.2f));
             Color tableColor = RoomPalette.Hex("#8E5A3C");
-            Color clothColor = RoomPalette.Hex("#FAF3E0");
-            Color chairColor = RoomPalette.Hex("#4A3B31");
+            Color clothColor = RoomPalette.LobbyMarbleColor;
+            Color chairColor = RoomPalette.WallTrimColor;
 
             for (int r = 0; r < rows; r++)
             {
@@ -686,11 +1091,93 @@ namespace Hotelium.Presentation.World
                 {
                     float x = (c + 0.5f) * (worldW / cols);
                     float z = (r + 0.5f) * (worldH / rows);
-                    CreatePropBox(parent, "Table_" + r + "_" + c, new Vector3(x, 0.28f, z), new Vector3(0.84f, 0.42f, 0.84f), tableColor);
-                    CreatePropBox(parent, "Cloth_" + r + "_" + c, new Vector3(x, 0.50f, z), new Vector3(0.68f, 0.03f, 0.68f), clothColor);
-                    CreatePropBox(parent, "ChairL_" + r + "_" + c, new Vector3(x - 0.60f, 0.20f, z), new Vector3(0.28f, 0.28f, 0.28f), chairColor);
-                    CreatePropBox(parent, "ChairR_" + r + "_" + c, new Vector3(x + 0.60f, 0.20f, z), new Vector3(0.28f, 0.28f, 0.28f), chairColor);
+                    RoomPalette.CreateSoftShadowDisc(parent, new Vector3(x, 0.064f, z), 0.62f, 0.52f, 0.22f);
+                    CreatePropCylinder(parent, "TablePedestal", new Vector3(x, 0.24f, z), new Vector3(0.14f, 0.20f, 0.14f), tableColor);
+                    CreatePropBox(parent, "TableTop", new Vector3(x, 0.45f, z), new Vector3(0.84f, 0.06f, 0.84f), tableColor);
+                    CreatePropBox(parent, "Cloth", new Vector3(x, 0.485f, z), new Vector3(0.68f, 0.03f, 0.68f), clothColor);
+                    CreateEmissiveBox(parent, "Candle", new Vector3(x, 0.54f, z), new Vector3(0.06f, 0.08f, 0.06f), RoomPalette.GlassWarmNightColor, 0.7f);
+                    CreatePropBox(parent, "ChairSeatL", new Vector3(x - 0.60f, 0.23f, z), new Vector3(0.28f, 0.06f, 0.28f), chairColor);
+                    CreatePropBox(parent, "ChairBackL", new Vector3(x - 0.72f, 0.38f, z), new Vector3(0.05f, 0.28f, 0.28f), chairColor);
+                    CreatePropBox(parent, "ChairSeatR", new Vector3(x + 0.60f, 0.23f, z), new Vector3(0.28f, 0.06f, 0.28f), chairColor);
+                    CreatePropBox(parent, "ChairBackR", new Vector3(x + 0.72f, 0.38f, z), new Vector3(0.05f, 0.28f, 0.28f), chairColor);
                 }
+            }
+        }
+
+        private static void BuildPcMonitor(Transform parent, Vector3 deskSurfacePos)
+        {
+            CreatePropBox(parent, "MonBase", deskSurfacePos + new Vector3(0f, 0.015f, 0f), new Vector3(0.16f, 0.025f, 0.14f), RoomPalette.WallCapColor);
+            CreatePropBox(parent, "MonNeck", deskSurfacePos + new Vector3(0f, 0.075f, 0.02f), new Vector3(0.05f, 0.11f, 0.04f), RoomPalette.WallCapColor);
+            CreatePropBox(parent, "MonBezel", deskSurfacePos + new Vector3(0f, 0.175f, 0.01f), new Vector3(0.36f, 0.22f, 0.035f), RoomPalette.Hex("#1A1D22"));
+            CreateEmissiveBox(parent, "MonScreen", deskSurfacePos + new Vector3(0f, 0.175f, -0.012f), new Vector3(0.31f, 0.17f, 0.015f), RoomPalette.Hex("#6BC5F2"), 0.65f);
+        }
+
+        private static void BuildDeskLamp(Transform parent, Vector3 deskSurfacePos, Material shadeMat)
+        {
+            CreatePropCylinder(parent, "DeskLampBase", deskSurfacePos + new Vector3(0f, 0.018f, 0f), new Vector3(0.11f, 0.018f, 0.11f), RoomPalette.BrassColor);
+            CreatePropCylinder(parent, "DeskLampStem", deskSurfacePos + new Vector3(0f, 0.10f, 0f), new Vector3(0.028f, 0.08f, 0.028f), RoomPalette.BrassColor);
+            var shade = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shade.name = "DeskLampShade";
+            shade.transform.SetParent(parent, false);
+            shade.transform.localPosition = deskSurfacePos + new Vector3(0f, 0.20f, 0f);
+            shade.transform.localScale = new Vector3(0.16f, 0.07f, 0.16f);
+            shade.GetComponent<Renderer>().sharedMaterial = shadeMat;
+            RoomPalette.SafeDestroy(shade.GetComponent<Collider>());
+        }
+
+        private static void BuildGlobeLamp(Transform parent, Vector3 deskSurfacePos, Material globeMat)
+        {
+            CreatePropCylinder(parent, "GlobeBase", deskSurfacePos + new Vector3(0f, 0.02f, 0f), new Vector3(0.12f, 0.02f, 0.12f), RoomPalette.BrassColor);
+            CreatePropCylinder(parent, "GlobeStem", deskSurfacePos + new Vector3(0f, 0.11f, 0f), new Vector3(0.03f, 0.09f, 0.03f), RoomPalette.BrassColor);
+            var globe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            globe.name = "GlobeOrb";
+            globe.transform.SetParent(parent, false);
+            globe.transform.localPosition = deskSurfacePos + new Vector3(0f, 0.24f, 0f);
+            globe.transform.localScale = new Vector3(0.16f, 0.16f, 0.16f);
+            globe.GetComponent<Renderer>().sharedMaterial = globeMat;
+            RoomPalette.SafeDestroy(globe.GetComponent<Collider>());
+        }
+
+        private static void BuildPottedPlant(Transform parent, Vector3 floorPos, float scale)
+        {
+            RoomPalette.CreateSoftShadowDisc(parent, floorPos + new Vector3(0f, 0.004f, 0f), 0.24f * scale, 0.24f * scale, 0.24f);
+
+            // Terracotta pot + rim + soil
+            CreatePropCylinder(parent, "TerracottaPot", floorPos + new Vector3(0f, 0.13f * scale, 0f), new Vector3(0.24f * scale, 0.13f * scale, 0.24f * scale), RoomPalette.Hex("#C26A48"));
+            CreatePropCylinder(parent, "PotRim", floorPos + new Vector3(0f, 0.25f * scale, 0f), new Vector3(0.28f * scale, 0.03f * scale, 0.28f * scale), RoomPalette.Hex("#D47B58"));
+            CreatePropCylinder(parent, "PotSoil", floorPos + new Vector3(0f, 0.26f * scale, 0f), new Vector3(0.22f * scale, 0.015f * scale, 0.22f * scale), RoomPalette.Hex("#4B3626"));
+
+            // Fanned angled monstera/palm leaf blades
+            Material leafA = RoomPalette.GetOpaque(RoomPalette.Hex("#3E9B47"));
+            Material leafB = RoomPalette.GetOpaque(RoomPalette.Hex("#5DBE5E"));
+            const int leafCount = 6;
+            for (int i = 0; i < leafCount; i++)
+            {
+                float yaw = i * (360f / leafCount) + 18f;
+                float tilt = (i % 2 == 0) ? 34f : 50f;
+                var stem = new GameObject("LeafPivot_" + i);
+                stem.transform.SetParent(parent, false);
+                stem.transform.localPosition = floorPos + new Vector3(0f, 0.28f * scale, 0f);
+                stem.transform.localRotation = Quaternion.Euler(tilt, yaw, 0f);
+
+                var blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                blade.name = "LeafBlade";
+                blade.transform.SetParent(stem.transform, false);
+                blade.transform.localPosition = new Vector3(0f, 0.18f * scale, 0f);
+                blade.transform.localScale = new Vector3(0.11f * scale, 0.30f * scale, 0.025f * scale);
+                blade.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? leafA : leafB;
+                RoomPalette.SafeDestroy(blade.GetComponent<Collider>());
+            }
+        }
+
+        private static void CreateDeskSlats(Transform parent, float cx, float frontZ, float width, int count, Color color, float height)
+        {
+            if (count <= 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                float u = count == 1 ? 0.5f : (float)i / (count - 1);
+                float sx = cx - width * 0.5f + u * width;
+                CreatePropBox(parent, "DeskSlat_" + i, new Vector3(sx, 0.28f, frontZ), new Vector3(0.032f, height, 0.024f), color);
             }
         }
 
@@ -715,7 +1202,7 @@ namespace Hotelium.Presentation.World
                 q.transform.localScale = new Vector3(sz * 1.4f, sz, 1f);
                 q.GetComponent<Renderer>().sharedMaterial = dustMat;
                 q.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                Destroy(q.GetComponent<Collider>());
+                RoomPalette.SafeDestroy(q.GetComponent<Collider>());
             }
 
             return root;
@@ -749,7 +1236,7 @@ namespace Hotelium.Presentation.World
                 sp.transform.localScale = new Vector3(0.18f, 0.18f, 0.18f);
                 sp.GetComponent<Renderer>().sharedMaterial = sparkMat;
                 sp.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                Destroy(sp.GetComponent<Collider>());
+                RoomPalette.SafeDestroy(sp.GetComponent<Collider>());
                 sparkTransforms[i] = sp.transform;
             }
 
@@ -758,19 +1245,44 @@ namespace Hotelium.Presentation.World
 
         private void BuildLabel(PlacedRoomDto room, float worldW, float worldH)
         {
+            string display = FormatRoomLabel(room);
             var labelGo = new GameObject("RoomLabel");
             labelGo.transform.SetParent(_structureRoot.transform, false);
-            labelGo.transform.localPosition = new Vector3(worldW * 0.5f, 0.12f, 0.42f);
+            // Crisp blueprint-style room tag centered cleanly along the dark slate north wall cap (zero wall/window/door clipping).
+            labelGo.transform.localPosition = new Vector3(worldW * 0.5f, 0.06f + WallHeight + WallCapHeight + 0.025f, worldH - WallThickness * 0.5f);
             labelGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
             _labelMesh = labelGo.AddComponent<TextMesh>();
-            _labelMesh.text = room.Label;
+            _labelMesh.text = display;
             _labelMesh.font = RoomPalette.GetBuiltinFont();
-            _labelMesh.fontSize = 32;
-            _labelMesh.characterSize = 0.08f;
+            _labelMesh.fontSize = 36;
+            _labelMesh.characterSize = 0.044f;
+            _labelMesh.fontStyle = FontStyle.Bold;
             _labelMesh.alignment = TextAlignment.Center;
             _labelMesh.anchor = TextAnchor.MiddleCenter;
-            _labelMesh.color = new Color(0.18f, 0.15f, 0.12f, 0.90f);
+            _labelMesh.color = RoomPalette.LobbyMarbleColor;
+        }
+
+        private static string FormatRoomLabel(PlacedRoomDto room)
+        {
+            if (room == null || room.Category == RoomCategory.Corridor)
+            {
+                return string.Empty;
+            }
+
+            switch (room.Category)
+            {
+                case RoomCategory.Reception:
+                    return "LOBBY";
+                case RoomCategory.HousekeepingRoom:
+                    return "HK";
+                case RoomCategory.StaffRoom:
+                    return "STAFF";
+                case RoomCategory.Restaurant:
+                    return "CAFE";
+                default:
+                    return room.Label ?? string.Empty;
+            }
         }
 
         private GameObject BuildSelectionFrame(float worldW, float worldH)
@@ -779,23 +1291,13 @@ namespace Hotelium.Presentation.World
             root.transform.SetParent(_structureRoot.transform, false);
             Material selMat = RoomPalette.GetEmissiveOpaque(RoomPalette.SelectionColor, RoomPalette.SelectionColor, 0.45f);
             float t = 0.11f;
-            float y = 0.84f;
+            float y = 0.88f;
 
             CreateBox(root.transform, "SelS", new Vector3(worldW * 0.5f, y, 0f), new Vector3(worldW + t, 0.07f, t), selMat);
             CreateBox(root.transform, "SelN", new Vector3(worldW * 0.5f, y, worldH), new Vector3(worldW + t, 0.07f, t), selMat);
             CreateBox(root.transform, "SelW", new Vector3(0f, y, worldH * 0.5f), new Vector3(t, 0.07f, worldH + t), selMat);
             CreateBox(root.transform, "SelE", new Vector3(worldW, y, worldH * 0.5f), new Vector3(t, 0.07f, worldH + t), selMat);
             return root;
-        }
-
-        private static void CreateWallSegmentWithCap(
-            Transform parent,
-            Vector3 bodyPos, Vector3 bodyScale,
-            Vector3 capPos, Vector3 capScale,
-            Material wallMat, Material capMat)
-        {
-            CreateBox(parent, "Wall", bodyPos, bodyScale, wallMat);
-            CreateBox(parent, "WallCap", capPos, capScale, capMat);
         }
 
         private static void CreateBox(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
@@ -806,7 +1308,7 @@ namespace Hotelium.Presentation.World
             go.transform.localPosition = localPos;
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = mat;
-            Destroy(go.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(go.GetComponent<Collider>());
         }
 
         private static void CreatePropBox(Transform parent, string name, Vector3 localPos, Vector3 scale, Color color)
@@ -827,7 +1329,7 @@ namespace Hotelium.Presentation.World
             go.transform.localPosition = localPos;
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(color);
-            Destroy(go.GetComponent<Collider>());
+            RoomPalette.SafeDestroy(go.GetComponent<Collider>());
         }
 
         private static bool HasDoorOnEdge(PlacedRoomDto room, int worldTileX, int worldTileY, int dx, int dy)
@@ -852,9 +1354,9 @@ namespace Hotelium.Presentation.World
             return false;
         }
 
-        private static string BuildGeometrySignature(PlacedRoomDto room, float tileSize)
+        private static string BuildGeometrySignature(PlacedRoomDto room, float tileSize, Func<int, int, bool> hasRoomAt)
         {
-            var sb = new StringBuilder(128);
+            var sb = new StringBuilder(160);
             sb.Append((int)room.Category).Append('|')
               .Append(room.Width).Append('x').Append(room.Height).Append('|')
               .Append(tileSize.ToString("F2")).Append('|')
@@ -871,10 +1373,26 @@ namespace Hotelium.Presentation.World
             }
 
             sb.Append('|');
+            if (hasRoomAt != null && room.Category != RoomCategory.Corridor)
+            {
+                for (int lx = 0; lx < room.Width; lx++)
+                {
+                    sb.Append(hasRoomAt(room.X + lx, room.Y - 1) ? '1' : '0');
+                    sb.Append(hasRoomAt(room.X + lx, room.Y + room.Height) ? '1' : '0');
+                }
+
+                for (int ly = 0; ly < room.Height; ly++)
+                {
+                    sb.Append(hasRoomAt(room.X - 1, room.Y + ly) ? '1' : '0');
+                    sb.Append(hasRoomAt(room.X + room.Width, room.Y + ly) ? '1' : '0');
+                }
+            }
+
+            sb.Append('|');
             if (room.InstalledFurnitureKeys != null && room.InstalledFurnitureKeys.Count > 0)
             {
                 var sorted = new List<string>(room.InstalledFurnitureKeys);
-                sorted.Sort(System.StringComparer.Ordinal);
+                sorted.Sort(StringComparer.Ordinal);
                 for (int i = 0; i < sorted.Count; i++)
                 {
                     sb.Append(sorted[i]).Append(',');

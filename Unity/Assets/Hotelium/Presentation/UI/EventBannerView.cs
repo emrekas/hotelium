@@ -50,7 +50,7 @@ namespace Hotelium.Presentation.UI
 
         public void Initialize(RectTransform parent)
         {
-            _bannerRt = UiFactory.CreatePanel("EventBanner", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 2f, false);
+            _bannerRt = UiFactory.CreatePanel("EventBanner", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 2f, false, 10, true);
             _bannerRt.anchorMin = new Vector2(0.5f, 1f);
             _bannerRt.anchorMax = new Vector2(0.5f, 1f);
             _bannerRt.pivot = new Vector2(0.5f, 1f);

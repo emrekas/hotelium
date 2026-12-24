@@ -38,7 +38,7 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("GuestInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f);
+            _panelRt = UiFactory.CreatePanel("GuestInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f, true, 10, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
