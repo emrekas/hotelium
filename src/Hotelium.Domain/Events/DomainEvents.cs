@@ -602,4 +602,206 @@ namespace Hotelium.Domain.Events
             DirectSharePercent = 100f - otaSharePercent;
         }
     }
+
+    public interface ICriticalAlertEvent
+    {
+        bool RequiresAutoPause { get; }
+    }
+
+    public sealed class InsolvencyWarningEvent : DomainEventBase, ICriticalAlertEvent
+    {
+        public int ConsecutiveNegativeDays { get; }
+        public int RecoveryDaysRemaining { get; }
+        public Money CurrentCash { get; }
+        public bool RequiresAutoPause => true;
+
+        public InsolvencyWarningEvent(long atMinute, int consecutiveNegativeDays, int recoveryDaysRemaining, Money currentCash)
+            : base(atMinute)
+        {
+            ConsecutiveNegativeDays = consecutiveNegativeDays;
+            RecoveryDaysRemaining = recoveryDaysRemaining;
+            CurrentCash = currentCash;
+        }
+    }
+
+    public sealed class InsolvencyClearedEvent : DomainEventBase
+    {
+        public Money CurrentCash { get; }
+
+        public InsolvencyClearedEvent(long atMinute, Money currentCash)
+            : base(atMinute)
+        {
+            CurrentCash = currentCash;
+        }
+    }
+
+    public sealed class RivalActionTriggeredEvent : DomainEventBase, ICriticalAlertEvent
+    {
+        public string RivalId { get; }
+        public string RivalName { get; }
+        public RivalActionKind ActionKind { get; }
+        public float Magnitude { get; }
+        public int DurationDays { get; }
+        public string Description { get; }
+        public bool RequiresAutoPause { get; }
+
+        public RivalActionTriggeredEvent(
+            long atMinute,
+            string rivalId,
+            string rivalName,
+            RivalActionKind actionKind,
+            float magnitude,
+            int durationDays,
+            string description)
+            : base(atMinute)
+        {
+            RivalId = rivalId ?? string.Empty;
+            RivalName = rivalName ?? string.Empty;
+            ActionKind = actionKind;
+            Magnitude = magnitude;
+            DurationDays = durationDays;
+            Description = description ?? string.Empty;
+            RequiresAutoPause = actionKind == RivalActionKind.TargetedRateUndercut || actionKind == RivalActionKind.StaffPoachAttempt;
+        }
+    }
+
+    public sealed class RivalCounterplayEvent : DomainEventBase
+    {
+        public string RivalId { get; }
+        public string ActionName { get; }
+        public string Description { get; }
+
+        public RivalCounterplayEvent(long atMinute, string rivalId, string actionName, string description)
+            : base(atMinute)
+        {
+            RivalId = rivalId ?? string.Empty;
+            ActionName = actionName ?? string.Empty;
+            Description = description ?? string.Empty;
+        }
+    }
+
+    public sealed class EmployeePoachWarningEvent : DomainEventBase, ICriticalAlertEvent
+    {
+        public EmployeeId EmployeeId { get; }
+        public string DisplayName { get; }
+        public string RivalId { get; }
+        public string RivalName { get; }
+        public decimal OfferSalary { get; }
+        public int ExpiresOnDayNumber { get; }
+        public bool RequiresAutoPause => true;
+
+        public EmployeePoachWarningEvent(
+            long atMinute,
+            EmployeeId employeeId,
+            string displayName,
+            string rivalId,
+            string rivalName,
+            decimal offerSalary,
+            int expiresOnDayNumber)
+            : base(atMinute)
+        {
+            EmployeeId = employeeId;
+            DisplayName = displayName ?? string.Empty;
+            RivalId = rivalId ?? string.Empty;
+            RivalName = rivalName ?? string.Empty;
+            OfferSalary = offerSalary;
+            ExpiresOnDayNumber = expiresOnDayNumber;
+        }
+    }
+
+    public sealed class EmployeePoachedEvent : DomainEventBase, ICriticalAlertEvent
+    {
+        public EmployeeId EmployeeId { get; }
+        public string DisplayName { get; }
+        public string RivalId { get; }
+        public bool RequiresAutoPause => true;
+
+        public EmployeePoachedEvent(long atMinute, EmployeeId employeeId, string displayName, string rivalId)
+            : base(atMinute)
+        {
+            EmployeeId = employeeId;
+            DisplayName = displayName ?? string.Empty;
+            RivalId = rivalId ?? string.Empty;
+        }
+    }
+
+    public sealed class EconomicPhaseChangedEvent : DomainEventBase
+    {
+        public EconomicPhase PreviousPhase { get; }
+        public EconomicPhase NewPhase { get; }
+        public float LaggedDemandIndex { get; }
+
+        public EconomicPhaseChangedEvent(long atMinute, EconomicPhase previousPhase, EconomicPhase newPhase, float laggedDemandIndex)
+            : base(atMinute)
+        {
+            PreviousPhase = previousPhase;
+            NewPhase = newPhase;
+            LaggedDemandIndex = laggedDemandIndex;
+        }
+    }
+
+    public sealed class InspectionCompletedEvent : DomainEventBase, ICriticalAlertEvent
+    {
+        public InspectionType InspectionType { get; }
+        public int Score { get; }
+        public bool Passed { get; }
+        public Guid? ViolationId { get; }
+        public string Summary { get; }
+        public bool RequiresAutoPause => !Passed;
+
+        public InspectionCompletedEvent(
+            long atMinute,
+            InspectionType inspectionType,
+            int score,
+            bool passed,
+            Guid? violationId,
+            string summary)
+            : base(atMinute)
+        {
+            InspectionType = inspectionType;
+            Score = score;
+            Passed = passed;
+            ViolationId = violationId;
+            Summary = summary ?? string.Empty;
+        }
+    }
+
+    public sealed class InspectionViolationResolvedEvent : DomainEventBase
+    {
+        public Guid ViolationId { get; }
+        public InspectionType InspectionType { get; }
+        public decimal RemediationCost { get; }
+        public bool AutoCleared { get; }
+
+        public InspectionViolationResolvedEvent(
+            long atMinute,
+            Guid violationId,
+            InspectionType inspectionType,
+            decimal remediationCost,
+            bool autoCleared)
+            : base(atMinute)
+        {
+            ViolationId = violationId;
+            InspectionType = inspectionType;
+            RemediationCost = remediationCost;
+            AutoCleared = autoCleared;
+        }
+    }
+
+    public sealed class RoomRenovatedEvent : DomainEventBase
+    {
+        public PlacedRoomId PlacedRoomId { get; }
+        public UnitId? UnitId { get; }
+        public Money Cost { get; }
+        public int BoostUntilDayNumber { get; }
+
+        public RoomRenovatedEvent(long atMinute, PlacedRoomId placedRoomId, UnitId? unitId, Money cost, int boostUntilDayNumber)
+            : base(atMinute)
+        {
+            PlacedRoomId = placedRoomId;
+            UnitId = unitId;
+            Cost = cost;
+            BoostUntilDayNumber = boostUntilDayNumber;
+        }
+    }
 }

@@ -30,6 +30,9 @@ namespace Hotelium.Application.Abstractions
         public List<HotelIncidentSaveData> Incidents { get; set; } = new List<HotelIncidentSaveData>();
         public List<NightReportSaveData> NightReports { get; set; } = new List<NightReportSaveData>();
         public List<RoomBlueprintSaveData> RoomTemplates { get; set; } = new List<RoomBlueprintSaveData>();
+        public List<RivalHotelSaveData> Rivals { get; set; } = new List<RivalHotelSaveData>();
+        public MacroEconomySaveData? MacroEconomy { get; set; }
+        public ComplianceSaveData? Compliance { get; set; }
     }
 
     public sealed class ExternalRefSaveData
@@ -65,6 +68,11 @@ namespace Hotelium.Application.Abstractions
         public int PeakBookableRooms { get; set; }
         public float PeakReputation { get; set; }
         public decimal PeakRevPar { get; set; }
+        public DifficultyPreset Difficulty { get; set; } = DifficultyPreset.Normal;
+        public bool IsInsolvencyWarning { get; set; }
+        public int InsolvencyRecoveryDaysRemaining { get; set; }
+        public int CrisisRecoveryUntilDay { get; set; }
+        public decimal TotalRenovationSpend { get; set; }
     }
 
     public sealed class GridCoordSaveData
@@ -150,6 +158,8 @@ namespace Hotelium.Application.Abstractions
         public bool IsOccupied { get; set; }
         public Guid? CurrentReservationId { get; set; }
         public bool IsConnected { get; set; }
+        public int RenovatedUntilDay { get; set; }
+        public int LastRenovatedOnDay { get; set; }
     }
 
     public sealed class GuestSaveData
@@ -253,6 +263,11 @@ namespace Hotelium.Application.Abstractions
         public int BreakMinutesRemaining { get; set; }
         public float ActiveTaskSpeedMultiplier { get; set; } = 1.0f;
         public float ActiveTaskFatigueMultiplier { get; set; } = 1.0f;
+        public bool PoachRiskActive { get; set; }
+        public int PoachExpiresOnDay { get; set; }
+        public string PoachRivalId { get; set; } = string.Empty;
+        public decimal PoachOfferSalary { get; set; }
+        public int RetentionProtectedUntilDay { get; set; }
     }
 
     public sealed class EmployeeCandidateSaveData
@@ -455,6 +470,14 @@ namespace Hotelium.Application.Abstractions
         public string TopPositiveDriver { get; set; } = string.Empty;
         public string TopNegativeDriver { get; set; } = string.Empty;
         public string SuggestedTip { get; set; } = string.Empty;
+        public decimal DailyRent { get; set; }
+        public decimal DailyUtilities { get; set; }
+        public decimal DailyPropertyTaxAccrual { get; set; }
+        public decimal DailyInterest { get; set; }
+        public decimal DailyInspectionFines { get; set; }
+        public bool InsolvencyWarningActive { get; set; }
+        public int InsolvencyDaysRemaining { get; set; }
+        public EconomicPhase EconomicPhase { get; set; } = EconomicPhase.Normal;
     }
 
     public sealed class RoomBlueprintSaveData
@@ -490,5 +513,78 @@ namespace Hotelium.Application.Abstractions
         public decimal NightlyRate { get; set; }
         public int StateTimerMinutes { get; set; }
         public int WanderCooldownMinutes { get; set; }
+    }
+
+    public sealed class RivalActionSaveData
+    {
+        public RivalActionKind Kind { get; set; }
+        public int OccurredOnDay { get; set; }
+        public float Magnitude { get; set; }
+        public int DurationDays { get; set; }
+        public Guid? TargetEmployeeId { get; set; }
+        public string PublicDescription { get; set; } = string.Empty;
+    }
+
+    public sealed class RivalHotelSaveData
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public RivalArchetype Archetype { get; set; }
+        public float Stars { get; set; } = 3f;
+        public decimal BaseRate { get; set; } = 100m;
+        public decimal CurrentRate { get; set; } = 100m;
+        public decimal OperatingCostFloor { get; set; } = 60m;
+        public float Occupancy { get; set; } = 0.65f;
+        public float MarketShare { get; set; } = 0.25f;
+        public float MarketingBudget { get; set; } = 1.0f;
+        public float PricingAggressiveness { get; set; } = 0.5f;
+        public RivalActionKind ActiveAction { get; set; }
+        public int ActiveActionUntilDay { get; set; }
+        public float ActiveActionMagnitude { get; set; }
+        public int PlayerCounterPromoUntilDay { get; set; }
+        public int? LastMatchedOnDay { get; set; }
+        public int CooldownUntilDay { get; set; }
+        public List<RivalActionSaveData> RecentActions { get; set; } = new List<RivalActionSaveData>();
+    }
+
+    public sealed class MacroEconomySaveData
+    {
+        public EconomicPhase Phase { get; set; } = EconomicPhase.Normal;
+        public float LaggedDemandIndex { get; set; } = 1.0f;
+        public int WeeksInPhase { get; set; }
+        public int LastUpdatedWeekIndex { get; set; }
+    }
+
+    public sealed class ComplianceViolationSaveData
+    {
+        public Guid Id { get; set; }
+        public InspectionType Type { get; set; }
+        public int Severity { get; set; } = 1;
+        public decimal DailyFineRate { get; set; }
+        public int IssuedOnDay { get; set; }
+        public int DaysOpen { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public bool IsResolved { get; set; }
+        public int? ResolvedOnDay { get; set; }
+    }
+
+    public sealed class InspectionRecordSaveData
+    {
+        public Guid Id { get; set; }
+        public int DayIndex { get; set; }
+        public InspectionType Type { get; set; }
+        public int Score { get; set; }
+        public bool Passed { get; set; }
+        public string Summary { get; set; } = string.Empty;
+    }
+
+    public sealed class ComplianceSaveData
+    {
+        public int NextInspectionDayIndex { get; set; } = 20;
+        public InspectionType NextInspectionType { get; set; } = InspectionType.Hygiene;
+        public int? LastInspectionScore { get; set; }
+        public int? LastInspectionDayIndex { get; set; }
+        public List<ComplianceViolationSaveData> Violations { get; set; } = new List<ComplianceViolationSaveData>();
+        public List<InspectionRecordSaveData> History { get; set; } = new List<InspectionRecordSaveData>();
     }
 }

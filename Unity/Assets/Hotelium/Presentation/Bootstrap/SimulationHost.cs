@@ -57,6 +57,12 @@ namespace Hotelium.Presentation.Bootstrap
         /// </summary>
         public event Action OnEscapePressed;
 
+        /// <summary>
+        /// Raised when the simulation returns <see cref="TickResultDto.RequiresAutoPause"/>.
+        /// SimulationHost pauses speed before raising this event.
+        /// </summary>
+        public event Action<TickResultDto> OnAutoPauseTriggered;
+
         private void Awake()
         {
             if (_bootstrap == null)
@@ -109,7 +115,17 @@ namespace Hotelium.Presentation.Bootstrap
             if (game.HasActiveGame)
             {
                 TickResultDto result = game.Advance(Time.deltaTime);
-                if (result.TicksExecuted > 0 || result.EventsPublished > 0 || result.StoppedDueToBankruptcy)
+                if (result.RequiresAutoPause && !result.StoppedDueToBankruptcy)
+                {
+                    game.SetSpeed(SimulationSpeed.Paused);
+                    _isDirty = true;
+                    Action<TickResultDto> pauseHandler = OnAutoPauseTriggered;
+                    if (pauseHandler != null)
+                    {
+                        pauseHandler(result);
+                    }
+                }
+                else if (result.TicksExecuted > 0 || result.EventsPublished > 0 || result.StoppedDueToBankruptcy)
                 {
                     _isDirty = true;
                 }

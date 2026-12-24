@@ -20,6 +20,10 @@ namespace Hotelium.Presentation.UI
         private Button _btnPrev;
         private Button _btnNext;
         private Text _dayTitle;
+        private RectTransform _difficultyBadge;
+        private RectTransform _phaseBadge;
+        private GameObject _insolvencyStripGo;
+        private Text _insolvencyStripLabel;
         private RectTransform _bodyContainer;
         private Text _emptyLabel;
 
@@ -38,6 +42,11 @@ namespace Hotelium.Presentation.UI
         private Text _satisfactionVal;
         private Text _criticsVal;
         private Text _incidentsVal;
+        private Text _fixedRentVal;
+        private Text _fixedUtilVal;
+        private Text _fixedTaxVal;
+        private Text _fixedIntVal;
+        private Text _fixedFineVal;
         private Text _posDriverVal;
         private Text _negDriverVal;
         private Text _tipVal;
@@ -55,7 +64,7 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(760f, 580f);
+            modal.sizeDelta = new Vector2(780f, 650f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
             RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
@@ -69,6 +78,9 @@ namespace Hotelium.Presentation.UI
 
             Text title = UiFactory.CreateLabel("Title", header, "NIGHT REPORT DIGEST", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
+
+            _difficultyBadge = UiFactory.CreateBadge("DiffBadge", header, "NORMAL", UiTheme.InfoBg, UiTheme.Info, 9, 19f);
+            _phaseBadge = UiFactory.CreateBadge("PhaseBadge", header, "NORMAL", UiTheme.BgCard, UiTheme.TextSecondary, 9, 19f);
 
             _btnPrev = UiFactory.CreateButton("PrevDay", header, "< Prev", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnPrevClicked, 11, 70f, 36f);
             _dayTitle = UiFactory.CreateLabel("DayTitle", header, "Day -", 15, UiTheme.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -112,6 +124,24 @@ namespace Hotelium.Presentation.UI
             _satisfactionVal = CreateStatTile(row3, "AVG SATISFACTION", "0 / 100", UiTheme.Info);
             _criticsVal = CreateStatTile(row3, "CRITIC VISITS", "0", UiTheme.AccentGold);
             _incidentsVal = CreateStatTile(row3, "INCIDENTS (RES/ESC)", "0 / 0", UiTheme.TextSecondary);
+
+            // Row 4: Daily Fixed-Cost Breakdown
+            RectTransform fixedCard = UiFactory.CreateCard("FixedCostsCard", _bodyContainer, UiTheme.BgCardAlt, UiTheme.BorderCard, new RectOffset(12, 12, 8, 8), 4f);
+            Text fxHdr = UiFactory.CreateLabel("FxHdr", fixedCard, "DAILY FIXED COSTS & ACCRUALS", 9, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(fxHdr.gameObject, prefHeight: 12f);
+            RectTransform fxRow = UiFactory.CreateRow("FxRow", fixedCard, 8f);
+            _fixedRentVal = CreateMiniCost(fxRow, "RENT / LEASE", "\u20AC0");
+            _fixedUtilVal = CreateMiniCost(fxRow, "UTILITIES", "\u20AC0");
+            _fixedTaxVal = CreateMiniCost(fxRow, "PROP. TAX", "\u20AC0");
+            _fixedIntVal = CreateMiniCost(fxRow, "INTEREST", "\u20AC0");
+            _fixedFineVal = CreateMiniCost(fxRow, "FINES", "\u20AC0");
+
+            // Conditional Insolvency Warning strip
+            RectTransform insolvCard = UiFactory.CreateCard("InsolvStrip", _bodyContainer, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(12, 12, 7, 7), 4f, true, UiTheme.Danger);
+            _insolvencyStripGo = UiFactory.GetCardRoot(insolvCard).gameObject;
+            _insolvencyStripLabel = UiFactory.CreateLabel("InsolvTxt", insolvCard, string.Empty, UiTheme.FontSmall, UiTheme.Warning, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_insolvencyStripLabel.gameObject, flexWidth: 1f, prefHeight: 18f);
+            _insolvencyStripGo.SetActive(false);
 
             // Grounded Review "Why" Drivers
             Text drvHdr = UiFactory.CreateLabel("DrvHdr", _bodyContainer, "REVIEW \"WHY\" DRIVERS", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -218,9 +248,30 @@ namespace Hotelium.Presentation.UI
             }
 
             NightReportDto r = _reports[_selectedIndex];
-            string sym = _root != null && _root.Game != null && _root.Game.HasActiveGame
-                ? UiTheme.GetCurrencySymbol(_root.Game.GetKpiSummary().CurrencyCode)
+            KpiSummaryDto kpi = _root != null && _root.Game != null && _root.Game.HasActiveGame
+                ? _root.Game.GetKpiSummary()
+                : null;
+            string sym = kpi != null
+                ? UiTheme.GetCurrencySymbol(kpi.CurrencyCode)
                 : "\u20AC";
+
+            if (_difficultyBadge != null && kpi != null)
+            {
+                UiFactory.SetBadgeText(
+                    _difficultyBadge,
+                    UiTheme.FormatDifficulty(kpi.Difficulty).ToUpperInvariant(),
+                    UiTheme.GetDifficultyBgColor(kpi.Difficulty),
+                    UiTheme.GetDifficultyColor(kpi.Difficulty));
+            }
+
+            if (_phaseBadge != null)
+            {
+                UiFactory.SetBadgeText(
+                    _phaseBadge,
+                    UiTheme.FormatEconomicPhaseShort(r.EconomicPhase),
+                    UiTheme.GetEconomicPhaseBgColor(r.EconomicPhase),
+                    UiTheme.GetEconomicPhaseColor(r.EconomicPhase));
+            }
 
             _dayTitle.text = "Day " + r.DayNumber;
             _occVal.text = r.OccupancyPercent.ToString("0.0") + "%";
@@ -248,6 +299,23 @@ namespace Hotelium.Presentation.UI
             _incidentsVal.text = r.IncidentsResolved + " res / " + r.IncidentsEscalated + " esc";
             _incidentsVal.color = r.IncidentsEscalated > 0 ? UiTheme.Danger : UiTheme.Success;
 
+            _fixedRentVal.text = UiTheme.FormatMoney(r.DailyRentAmount, sym);
+            _fixedUtilVal.text = UiTheme.FormatMoney(r.DailyUtilitiesAmount, sym);
+            _fixedTaxVal.text = UiTheme.FormatMoney(r.DailyPropertyTaxAccrual, sym);
+            _fixedIntVal.text = UiTheme.FormatMoney(r.DailyInterestAmount, sym);
+            _fixedIntVal.color = r.DailyInterestAmount > 0m ? UiTheme.Warning : UiTheme.TextPrimary;
+            _fixedFineVal.text = UiTheme.FormatMoney(r.DailyInspectionFinesAmount, sym);
+            _fixedFineVal.color = r.DailyInspectionFinesAmount > 0m ? UiTheme.Danger : UiTheme.TextPrimary;
+
+            if (_insolvencyStripGo != null)
+            {
+                _insolvencyStripGo.SetActive(r.InsolvencyWarningActive);
+                if (r.InsolvencyWarningActive)
+                {
+                    _insolvencyStripLabel.text = "INSOLVENCY WARNING \u2014 " + r.InsolvencyDaysRemaining + " day(s) remaining to restore positive cash balance.";
+                }
+            }
+
             _posDriverVal.text = string.IsNullOrEmpty(r.TopPositiveDriver) ? "No standout positive driver logged." : r.TopPositiveDriver;
             _negDriverVal.text = string.IsNullOrEmpty(r.TopNegativeDriver) ? "No major complaints logged." : r.TopNegativeDriver;
             _tipVal.text = string.IsNullOrEmpty(r.SuggestedTip) ? "Keep balancing pricing, cleanliness, and staffing shifts." : r.SuggestedTip;
@@ -269,6 +337,17 @@ namespace Hotelium.Presentation.UI
                 _selectedIndex++;
                 RenderCurrent();
             }
+        }
+
+        private static Text CreateMiniCost(Transform parent, string label, string initialValue)
+        {
+            RectTransform col = UiFactory.CreateColumn("Cost_" + label, parent, 1f);
+            UiFactory.SetLayout(col.gameObject, flexWidth: 1f);
+            Text lbl = UiFactory.CreateLabel("Lbl", col, label, 9, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(lbl.gameObject, prefHeight: 12f);
+            Text val = UiFactory.CreateLabel("Val", col, initialValue, 13, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(val.gameObject, prefHeight: 18f);
+            return val;
         }
 
         private static Text CreateStatTile(Transform parent, string label, string initialValue, Color valueColor)

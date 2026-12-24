@@ -125,17 +125,67 @@ namespace Hotelium.Simulation.Systems
                 soldRooms++;
             }
 
-            // 2. Daily utilities (base + per built guest room — GDD §12.1, §12.4).
+            // 2. Daily utilities (base + per built guest room, scaled by star tier & difficulty CostOfGoods).
+            DifficultyPresetConfig preset = cfg.GetDifficultyPreset(world.Hotel.Difficulty);
+            int tierIndex = Math.Max(1, (int)world.Hotel.CurrentTier);
             context.Navigation.EnsureCacheValid(world.FloorGrid);
             int builtGuestRooms = context.Navigation.BuiltGuestRoomCount;
-            decimal utilitiesAmount = cfg.BaseDailyUtilities + (cfg.UtilitiesPerRoom * builtGuestRooms);
+            decimal utilitiesAmount = ComputeDailyUtilities(cfg, preset, tierIndex, builtGuestRooms);
             if (utilitiesAmount > 0m)
             {
                 PostTransaction(
                     context,
                     TransactionCategory.Utilities,
                     Money.Of(-utilitiesAmount, currency),
-                    $"Daily utilities ({builtGuestRooms} rooms)",
+                    $"Daily utilities ({builtGuestRooms} rooms, Tier {tierIndex})",
+                    businessDay: auditDay);
+            }
+
+            // 2b. Daily property rent (footprint + tier + gentle age escalation).
+            decimal rentAmount = ComputeDailyRent(cfg, preset, tierIndex, world.FloorGrid.Width * world.FloorGrid.Height, auditDay.DayIndex);
+            if (rentAmount > 0m)
+            {
+                PostTransaction(
+                    context,
+                    TransactionCategory.PropertyRent,
+                    Money.Of(-rentAmount, currency),
+                    $"Daily property lease ({world.FloorGrid.Width}x{world.FloorGrid.Height}, Tier {tierIndex})",
+                    businessDay: auditDay);
+            }
+
+            // 2c. Quadratic star-prestige upkeep.
+            decimal prestigeUpkeepAmount = ComputeDailyPrestigeUpkeep(cfg, preset, tierIndex);
+            if (prestigeUpkeepAmount > 0m)
+            {
+                PostTransaction(
+                    context,
+                    TransactionCategory.PrestigeUpkeep,
+                    Money.Of(-prestigeUpkeepAmount, currency),
+                    $"Star-tier prestige upkeep (Tier {tierIndex})",
+                    businessDay: auditDay);
+            }
+
+            // 2d. Daily municipal inspection violation fines.
+            decimal dailyFinesAmount = world.Compliance.ComputeDailyFineTotal();
+            if (dailyFinesAmount > 0m)
+            {
+                PostTransaction(
+                    context,
+                    TransactionCategory.InspectionFine,
+                    Money.Of(-dailyFinesAmount, currency),
+                    $"Compliance violation fines ({world.Compliance.UnresolvedViolationCount} active)",
+                    businessDay: auditDay);
+            }
+
+            // 2e. Immediate overdraft daily interest (1%/day when cash < 0).
+            decimal overdraftInterestAmount = ComputeDailyOverdraftInterest(cfg, world.Ledger.CurrentBalance.Amount);
+            if (overdraftInterestAmount > 0m)
+            {
+                PostTransaction(
+                    context,
+                    TransactionCategory.OverdraftInterest,
+                    Money.Of(-overdraftInterestAmount, currency),
+                    $"Overdraft interest ({cfg.Challenge.OverdraftDailyInterestRate * 100m:0.##}%/day)",
                     businessDay: auditDay);
             }
 
@@ -210,9 +260,15 @@ namespace Hotelium.Simulation.Systems
                     case TransactionCategory.MaintenanceRepair:
                     case TransactionCategory.EmergencyRepair:
                     case TransactionCategory.MarketingSpend:
+                    case TransactionCategory.MarketingPromo:
                     case TransactionCategory.RecruitingFee:
                     case TransactionCategory.ServiceRecovery:
                     case TransactionCategory.ChannelCommission:
+                    case TransactionCategory.PropertyRent:
+                    case TransactionCategory.PropertyTax:
+                    case TransactionCategory.PrestigeUpkeep:
+                    case TransactionCategory.InspectionFine:
+                    case TransactionCategory.RetentionBonus:
                         cashOpEx -= tx.SignedAmount; // outflows are negative
                         break;
 
@@ -222,6 +278,7 @@ namespace Hotelium.Simulation.Systems
 
                     case TransactionCategory.ConstructionCapEx:
                     case TransactionCategory.ExpansionCapEx:
+                    case TransactionCategory.RenovationCapEx:
                     case TransactionCategory.DemolishRefund:
                         capExNet += tx.SignedAmount;
                         break;
@@ -229,6 +286,7 @@ namespace Hotelium.Simulation.Systems
                     case TransactionCategory.LoanInterest:
                     case TransactionCategory.LoanPrincipal:
                     case TransactionCategory.LoanRepayment:
+                    case TransactionCategory.OverdraftInterest:
                         debtService -= tx.SignedAmount;
                         break;
                 }
@@ -277,6 +335,11 @@ namespace Hotelium.Simulation.Systems
             decimal totalDayRevenue = snapshot.RoomRevenue.Amount + snapshot.AncillaryRevenue.Amount;
             decimal netProfit = totalDayRevenue - snapshot.OperatingExpenses.Amount;
 
+            decimal dailyTaxAccrual = ComputeDailyPropertyTaxAccrual(
+                preset,
+                snapshot.OperatingProfit.Amount,
+                snapshot.AvailableRooms);
+
             world.RecordNightReport(new NightReportRecord(
                 auditDay.DayNumber,
                 snapshot.OccupancyPercent,
@@ -294,7 +357,15 @@ namespace Hotelium.Simulation.Systems
                 world.IncidentsEscalatedToday,
                 topPos,
                 topNeg,
-                tip));
+                tip,
+                dailyRent: rentAmount,
+                dailyUtilities: utilitiesAmount,
+                dailyPropertyTaxAccrual: dailyTaxAccrual,
+                dailyInterest: overdraftInterestAmount,
+                dailyInspectionFines: dailyFinesAmount,
+                insolvencyWarningActive: world.Hotel.IsInsolvencyWarning,
+                insolvencyDaysRemaining: world.Hotel.InsolvencyRecoveryDaysRemaining,
+                economicPhase: world.MacroEconomy.Phase));
             world.ResetDailyReportCounters();
 
             context.Emit(new NightAuditCompletedEvent(
@@ -426,6 +497,21 @@ namespace Hotelium.Simulation.Systems
                 monthOpProfit += snapshots[i].OperatingProfit;
             }
 
+            // 3b. Periodic property & corporate tax settlement (scaled by DifficultyPreset.TaxRate).
+            DifficultyPresetConfig preset = cfg.GetDifficultyPreset(world.Hotel.Difficulty);
+            int bookableRooms = world.CountBookableUnits();
+            decimal profitTax = monthOpProfit.Amount > 0m ? monthOpProfit.Amount * preset.TaxRate : 0m;
+            decimal footprintTax = bookableRooms * 25m * preset.TaxRate;
+            decimal totalTax = decimal.Round(profitTax + footprintTax, 2, MidpointRounding.AwayFromZero);
+            if (totalTax > 0m)
+            {
+                PostTransaction(
+                    context,
+                    TransactionCategory.PropertyTax,
+                    Money.Of(-totalTax, currency),
+                    $"Monthly property & corporate tax ({preset.TaxRate * 100m:0}%, Month {monthIndex})");
+            }
+
             bool wasProfitable = snapshots.Count > 0 && monthOpProfit.Amount > 0m;
             if (wasProfitable)
             {
@@ -438,6 +524,42 @@ namespace Hotelium.Simulation.Systems
                 wasProfitable,
                 totalPayroll,
                 totalLoanPayment));
+        }
+
+        public static decimal ComputeDailyUtilities(BalanceConfig cfg, DifficultyPresetConfig preset, int tierIndex, int builtGuestRooms)
+        {
+            decimal baseUtil = cfg.BaseDailyUtilities + (cfg.UtilitiesPerRoom * builtGuestRooms);
+            decimal tierMult = 1m + (cfg.Challenge.StarTierUtilityStep * Math.Max(0, tierIndex - 1));
+            return decimal.Round(baseUtil * tierMult * preset.CostOfGoodsMultiplier, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public static decimal ComputeDailyRent(BalanceConfig cfg, DifficultyPresetConfig preset, int tierIndex, int gridArea, int dayIndex)
+        {
+            decimal baseRent = cfg.Challenge.BaseDailyRent + (gridArea * cfg.Challenge.RentPerGridTile);
+            decimal tierMult = 1m + (0.25m * Math.Max(0, tierIndex - 1));
+            int ageMonths = Math.Max(0, dayIndex / 30);
+            decimal ageMult = 1m + (cfg.Challenge.RentAgeEscalationPer30Days * ageMonths);
+            return decimal.Round(baseRent * tierMult * ageMult * preset.CostOfGoodsMultiplier, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public static decimal ComputeDailyPrestigeUpkeep(BalanceConfig cfg, DifficultyPresetConfig preset, int tierIndex)
+        {
+            int t = Math.Max(1, tierIndex);
+            decimal raw = t * t * cfg.Challenge.StarPrestigeUpkeepBase;
+            return decimal.Round(raw * preset.CostOfGoodsMultiplier, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public static decimal ComputeDailyOverdraftInterest(BalanceConfig cfg, decimal currentBalance)
+        {
+            if (currentBalance >= 0m) return 0m;
+            return decimal.Round(Math.Abs(currentBalance) * cfg.Challenge.OverdraftDailyInterestRate, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public static decimal ComputeDailyPropertyTaxAccrual(DifficultyPresetConfig preset, decimal dailyOperatingProfit, int availableRooms)
+        {
+            decimal profitPart = dailyOperatingProfit > 0m ? dailyOperatingProfit * preset.TaxRate : 0m;
+            decimal footprintPart = (availableRooms * 25m * preset.TaxRate) / 30m;
+            return decimal.Round(profitPart + footprintPart, 2, MidpointRounding.AwayFromZero);
         }
 
         private static float ComputeCashRunwayDays(Ledger ledger, Money todayOpProfit, Money endingCash)

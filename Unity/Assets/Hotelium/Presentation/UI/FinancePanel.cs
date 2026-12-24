@@ -57,6 +57,15 @@ namespace Hotelium.Presentation.UI
         private Text _ancillaryVal;
         private Text _serviceRecVal;
         private Text _avgMetricsLabel;
+        private Text _projNetVal;
+        private Text _rentVal;
+        private Text _utilVal;
+        private Text _taxVal;
+        private Text _interestVal;
+        private Text _finesVal;
+        private Text _renovVal;
+        private GameObject _insolvencyPillGo;
+        private Text _insolvencyPillText;
 
         private RectTransform _snapshotsContent;
         private RectTransform _transactionsContent;
@@ -81,6 +90,10 @@ namespace Hotelium.Presentation.UI
             Text cashTitle = UiFactory.CreateLabel("CashLbl", titleRow, "EXECUTIVE CASH BALANCE", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(cashTitle.gameObject, flexWidth: 1f, prefHeight: 16f);
             _integrityBadge = UiFactory.CreateBadge("IntegrityBadge", titleRow, "LEDGER OK", UiTheme.SuccessBg, UiTheme.Success, 9, 18f);
+            RectTransform insolvBadge = UiFactory.CreateBadge("InsolvBadge", titleRow, "INSOLV 0d", UiTheme.DangerBg, UiTheme.Danger, 9, 18f);
+            _insolvencyPillGo = insolvBadge.gameObject;
+            _insolvencyPillText = insolvBadge.GetComponentInChildren<Text>();
+            _insolvencyPillGo.SetActive(false);
 
             // Compact range selector capsule (7d / 14d / 30d)
             RectTransform rangeCapsule = UiFactory.CreatePanel("RangeCapsule", titleRow, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 6, false);
@@ -209,6 +222,22 @@ namespace Hotelium.Presentation.UI
 
             _avgMetricsLabel = UiFactory.CreateLabel("AvgMetrics", ratiosCard, "Avg Occ: 0.0%  \u00B7  ADR: \u20AC0  \u00B7  RevPAR: \u20AC0", UiTheme.FontCaption, UiTheme.TextMuted);
             UiFactory.SetLayout(_avgMetricsLabel.gameObject, prefHeight: 16f);
+
+            // Daily Fixed Costs, Accruals & Projected Cash Flow Card
+            RectTransform fixedCard = UiFactory.CreateCard("FixedCostsCard", body, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 5f);
+            RectTransform fxHdrRow = UiFactory.CreateRow("FxHdrRow", fixedCard, 6f);
+            Text fxHdr = UiFactory.CreateLabel("FxHdr", fxHdrRow, "DAILY FIXED COSTS & PROJECTED CASH FLOW", 9, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(fxHdr.gameObject, flexWidth: 1f, prefHeight: 14f);
+            _projNetVal = UiFactory.CreateLabel("ProjNet", fxHdrRow, "Proj. Net: \u20AC0/d", 11, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_projNetVal.gameObject, minWidth: 140f, prefWidth: 160f, prefHeight: 14f);
+
+            RectTransform fxRow = UiFactory.CreateRow("FxRow", fixedCard, 8f);
+            _rentVal = CreateMiniMetric(fxRow, "RENT/LEASE", "\u20AC0");
+            _utilVal = CreateMiniMetric(fxRow, "UTILITIES", "\u20AC0");
+            _taxVal = CreateMiniMetric(fxRow, "PROP. TAX", "\u20AC0");
+            _interestVal = CreateMiniMetric(fxRow, "INTEREST", "\u20AC0");
+            _finesVal = CreateMiniMetric(fxRow, "FINES", "\u20AC0");
+            _renovVal = CreateMiniMetric(fxRow, "RENOV. CAPEX", "\u20AC0");
 
             // --- Daily Snapshots Table ---
             Text snapHeader = UiFactory.CreateLabel("SnapHeader", body, "DAILY SNAPSHOTS", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -355,6 +384,27 @@ namespace Hotelium.Presentation.UI
                                     "ADR: " + UiTheme.FormatMoney(fin.AverageAdr, sym) + "  \u00B7  " +
                                     "RevPAR: " + UiTheme.FormatMoney(fin.AverageRevPar, sym) + "  \u00B7  " +
                                     "Avg GOPPAR: " + UiTheme.FormatMoney(fin.AverageGoppar, sym);
+
+            _projNetVal.text = "Proj. Net: " + UiTheme.FormatMoney(fin.ProjectedDailyNetCashFlow, sym, includePlus: true) + "/d";
+            _projNetVal.color = SignColor(fin.ProjectedDailyNetCashFlow);
+            _rentVal.text = UiTheme.FormatMoney(fin.DailyRentAmount, sym);
+            _utilVal.text = UiTheme.FormatMoney(fin.DailyUtilitiesAmount, sym);
+            _taxVal.text = UiTheme.FormatMoney(fin.DailyPropertyTaxAccrual, sym);
+            _interestVal.text = UiTheme.FormatMoney(fin.DailyInterestAmount, sym);
+            _interestVal.color = fin.DailyInterestAmount > 0m ? UiTheme.Warning : UiTheme.TextPrimary;
+            _finesVal.text = UiTheme.FormatMoney(fin.DailyInspectionFinesAmount, sym);
+            _finesVal.color = fin.DailyInspectionFinesAmount > 0m ? UiTheme.Danger : UiTheme.TextPrimary;
+            _renovVal.text = UiTheme.FormatMoney(fin.TotalRenovationSpend, sym);
+            _renovVal.color = fin.TotalRenovationSpend > 0m ? UiTheme.Info : UiTheme.TextPrimary;
+
+            if (_insolvencyPillGo != null)
+            {
+                _insolvencyPillGo.SetActive(fin.InsolvencyWarningActive);
+                if (fin.InsolvencyWarningActive && _insolvencyPillText != null)
+                {
+                    _insolvencyPillText.text = "INSOLV " + fin.InsolvencyDaysRemaining + "d";
+                }
+            }
 
             int snapCount = fin.DailySnapshots != null ? fin.DailySnapshots.Count : 0;
             int txCount = fin.RecentTransactions != null ? fin.RecentTransactions.Count : 0;

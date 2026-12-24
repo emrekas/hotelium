@@ -31,6 +31,7 @@ namespace Hotelium.Presentation.Bootstrap
         [SerializeField] private string _defaultDemoPropertyId = LocalDemoHotelDataProvider.DemoMunichId;
         [SerializeField] private ulong _defaultSeed = 42UL;
         [SerializeField] private PropertyStartMode _defaultStartMode = PropertyStartMode.AutoPlaceImportedRooms;
+        [SerializeField] private DifficultyPreset _defaultDifficulty = DifficultyPreset.Normal;
         [SerializeField] private SimulationSpeed _initialSpeed = SimulationSpeed.Normal1x;
         [SerializeField] private bool _enableAutosave = true;
         [SerializeField] private int _autosaveDayInterval = 1;
@@ -55,6 +56,7 @@ namespace Hotelium.Presentation.Bootstrap
         public bool AutoStartDemoOnLaunch { get { return _autoStartDemoOnLaunch; } }
         public string DefaultDemoPropertyId { get { return _defaultDemoPropertyId; } }
         public PropertyStartMode DefaultStartMode { get { return _defaultStartMode; } }
+        public DifficultyPreset DefaultDifficulty { get { return _defaultDifficulty; } }
 
         public event Action<IGameApplicationService> OnGameInitialized;
         public event Action<bool> OnProviderSwitched;
@@ -142,7 +144,7 @@ namespace Hotelium.Presentation.Bootstrap
         {
             if (_autoStartDemoOnLaunch && Game != null && !Game.HasActiveGame)
             {
-                StartLocalDemoGame(_defaultDemoPropertyId, _defaultSeed, _defaultStartMode, _initialSpeed);
+                StartLocalDemoGame(_defaultDemoPropertyId, _defaultSeed, _defaultStartMode, _initialSpeed, _defaultDifficulty);
             }
         }
 
@@ -276,7 +278,8 @@ namespace Hotelium.Presentation.Bootstrap
             string propertyId = LocalDemoHotelDataProvider.DemoMunichId,
             ulong seed = 42UL,
             PropertyStartMode? startMode = null,
-            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x)
+            SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
+            DifficultyPreset? difficulty = null)
         {
             if (_facade == null || _localDemoProvider == null)
             {
@@ -307,7 +310,10 @@ namespace Hotelium.Presentation.Bootstrap
                 snapshotResult.Value,
                 seed,
                 startMode ?? _defaultStartMode,
-                initialSpeed);
+                initialSpeed,
+                includeStarterTeam: true,
+                seedOpeningArrivals: true,
+                difficulty: difficulty ?? _defaultDifficulty);
 
             if (!startResult.IsSuccess)
             {

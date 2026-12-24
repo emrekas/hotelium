@@ -15,6 +15,8 @@ namespace Hotelium.Presentation.UI
     {
         private HoteliumUiRoot _root;
         private Text _summaryLabel;
+        private GameObject _covenantBannerGo;
+        private Text _covenantLabel;
         private RectTransform _scrollContent;
         private string _lastSig = string.Empty;
 
@@ -30,6 +32,12 @@ namespace Hotelium.Presentation.UI
             _summaryLabel = UiFactory.CreateLabel("SummaryLabel", summaryCard, "Active Loans: 0/2  \u00B7  Total Debt: \u20AC0", UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_summaryLabel.gameObject, prefHeight: 20f);
 
+            RectTransform covCard = UiFactory.CreateCard("CovenantWarning", col, UiTheme.WarningBg, UiTheme.Warning, new RectOffset(12, 12, 8, 8), 3f, false, UiTheme.Warning);
+            _covenantBannerGo = UiFactory.GetCardRoot(covCard).gameObject;
+            _covenantLabel = UiFactory.CreateLabel("CovTxt", covCard, string.Empty, UiTheme.FontCaption, UiTheme.Warning, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
+            UiFactory.SetLayout(_covenantLabel.gameObject, minHeight: 18f);
+            _covenantBannerGo.SetActive(false);
+
             RectTransform scroll = UiFactory.CreateScrollView("LoansScroll", col, out _scrollContent, out _, 8f);
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
         }
@@ -43,6 +51,18 @@ namespace Hotelium.Presentation.UI
 
             _summaryLabel.text = "Active Loans: " + loans.ActiveLoanCount + "/" + loans.MaxConcurrentLoans +
                                  "  \u00B7  Total Remaining Debt: " + UiTheme.FormatMoney(loans.TotalRemainingDebt, sym);
+
+            bool showCovenant = loans.RecentLoansInWindow > 0 || loans.NextLoanCovenantSurchargePct > 0m;
+            if (_covenantBannerGo != null)
+            {
+                _covenantBannerGo.SetActive(showCovenant);
+                if (showCovenant)
+                {
+                    _covenantLabel.text = "90-day borrowing covenant: " + loans.RecentLoansInWindow +
+                                          " recent loan(s) in window  \u00B7  Next loan rate surcharge: +" +
+                                          loans.NextLoanCovenantSurchargePct.ToString("0.0") + "%";
+                }
+            }
 
             var sb = new System.Text.StringBuilder();
             if (loans.Loans != null)

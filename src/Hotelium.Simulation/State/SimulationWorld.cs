@@ -38,6 +38,9 @@ namespace Hotelium.Simulation.State
         public List<HotelIncident> Incidents { get; } = new List<HotelIncident>();
         public List<NightReportRecord> NightReports { get; } = new List<NightReportRecord>();
         public List<RoomBlueprint> RoomTemplates { get; } = new List<RoomBlueprint>();
+        public List<RivalHotelState> Rivals { get; } = new List<RivalHotelState>();
+        public MacroEconomyState MacroEconomy { get; private set; } = new MacroEconomyState();
+        public ComplianceState Compliance { get; private set; } = new ComplianceState();
 
         // Wave G+H policy, dual-currency, channel mix, scheduler state
         public StaffPolicySettings StaffPolicy { get; private set; } = new StaffPolicySettings();
@@ -186,6 +189,44 @@ namespace Hotelium.Simulation.State
             }
 
             return null;
+        }
+
+        public RivalHotelState? GetRival(string rivalId)
+        {
+            if (string.IsNullOrWhiteSpace(rivalId)) return null;
+            for (int i = 0; i < Rivals.Count; i++)
+            {
+                if (string.Equals(Rivals[i].Id, rivalId, StringComparison.Ordinal))
+                {
+                    return Rivals[i];
+                }
+            }
+
+            return null;
+        }
+
+        public void SetMacroEconomy(MacroEconomyState macro)
+        {
+            MacroEconomy = macro ?? new MacroEconomyState();
+        }
+
+        public void SetCompliance(ComplianceState compliance)
+        {
+            Compliance = compliance ?? new ComplianceState();
+        }
+
+        public int CountLoansOriginatedSince(int minDayIndex)
+        {
+            int count = 0;
+            for (int i = 0; i < SortedLoans.Count; i++)
+            {
+                if (SortedLoans[i].OriginatedOnDay.DayIndex >= minDayIndex)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         public bool RemoveRoomTemplate(Guid templateId)

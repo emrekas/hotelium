@@ -221,7 +221,8 @@ namespace Hotelium.Application.Services
             PropertyStartMode? startMode = null,
             SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
             bool includeStarterTeam = true,
-            bool seedOpeningArrivals = true)
+            bool seedOpeningArrivals = true,
+            DifficultyPreset difficulty = DifficultyPreset.Normal)
         {
             if (snapshot is null)
             {
@@ -244,7 +245,8 @@ namespace Hotelium.Application.Services
                 resolvedMode,
                 initialSpeed,
                 includeStarterTeam,
-                seedOpeningArrivals);
+                seedOpeningArrivals,
+                difficulty);
 
             _engine = engine;
             _lastSnapshot = snapshot;
@@ -281,7 +283,7 @@ namespace Hotelium.Application.Services
                 return CommandResult.Fail(cached.ErrorCode ?? "CACHE_NOT_FOUND", cached.ErrorMessage ?? "Cached property not found.");
             }
 
-            return StartNewGameFromSnapshot(cached.Value, command.Seed, command.StartMode, command.InitialSpeed, command.IncludeStarterTeam, command.SeedOpeningArrivals);
+            return StartNewGameFromSnapshot(cached.Value, command.Seed, command.StartMode, command.InitialSpeed, command.IncludeStarterTeam, command.SeedOpeningArrivals, command.Difficulty);
         }
 
         public CommandResult RestartProperty(RestartPropertyCommand? command = null)
@@ -299,7 +301,8 @@ namespace Hotelium.Application.Services
 
             ulong seed = command?.NewSeed ?? _lastSeed;
             PropertyStartMode? mode = command?.StartMode ?? _engine?.World.Hotel.StartMode;
-            return StartNewGameFromSnapshot(snapshot, seed, mode, SimulationSpeed.Normal1x);
+            DifficultyPreset difficulty = command?.Difficulty ?? _engine?.World.Hotel.Difficulty ?? DifficultyPreset.Normal;
+            return StartNewGameFromSnapshot(snapshot, seed, mode, SimulationSpeed.Normal1x, difficulty: difficulty);
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -923,6 +926,206 @@ namespace Hotelium.Application.Services
             return MapNightReportDto(_engine.World.NightReports[_engine.World.NightReports.Count - 1]);
         }
 
+        // ─────────────────────────────────────────────────────────────────────
+        // Wave I: Rival Counterplays, Room Renovation & Compliance Remediation
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult MatchRivalRate(string rivalId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.MatchRivalRate(rivalId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "MATCH_RATE_FAILED", res.ErrorMessage ?? "Failed to match rival rate.");
+            Journal.Record(engine.TotalGameMinutes, nameof(MatchRivalRate), new { rivalId }, result);
+            return result;
+        }
+
+        public CommandResult LaunchCounterPromo(string rivalId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.LaunchCounterPromo(rivalId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "COUNTER_PROMO_FAILED", res.ErrorMessage ?? "Failed to launch counter-promo.");
+            Journal.Record(engine.TotalGameMinutes, nameof(LaunchCounterPromo), new { rivalId }, result);
+            return result;
+        }
+
+        public CommandResult PayRetentionBonus(EmployeeId employeeId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.PayRetentionBonus(employeeId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "RETENTION_FAILED", res.ErrorMessage ?? "Failed to pay retention bonus.");
+            Journal.Record(engine.TotalGameMinutes, nameof(PayRetentionBonus), new { employeeId }, result);
+            return result;
+        }
+
+        public CommandResult<decimal> RenovateRoom(PlacedRoomId roomId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return CommandResult<decimal>.Fail(guardErr!.ErrorCode!, guardErr.ErrorMessage!);
+            }
+
+            DomainResult<Money> res = engine!.RenovateRoom(roomId);
+            DrainAndPublishEvents(engine);
+            CommandResult<decimal> result = res.IsSuccess
+                ? CommandResult<decimal>.Ok(res.Value.Amount)
+                : CommandResult<decimal>.Fail(res.ErrorCode ?? "RENOVATE_FAILED", res.ErrorMessage ?? "Failed to renovate room.");
+            Journal.Record(engine.TotalGameMinutes, nameof(RenovateRoom), new { roomId }, result);
+            return result;
+        }
+
+        public CommandResult ResolveInspectionViolation(Guid violationId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.ResolveInspectionViolation(violationId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "VIOLATION_RESOLVE_FAILED", res.ErrorMessage ?? "Failed to resolve violation.");
+            Journal.Record(engine.TotalGameMinutes, nameof(ResolveInspectionViolation), new { violationId }, result);
+            return result;
+        }
+
+        public IReadOnlyList<RivalHotelDto> GetRivalsView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<RivalHotelDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            int dayIndex = _engine.Clock.DayIndex;
+            var list = new List<RivalHotelDto>(w.Rivals.Count);
+            for (int i = 0; i < w.Rivals.Count; i++)
+            {
+                RivalHotelState r = w.Rivals[i];
+                var actions = new List<RivalActionDto>(r.RecentActions.Count);
+                for (int a = r.RecentActions.Count - 1; a >= 0; a--)
+                {
+                    RivalActionRecord rec = r.RecentActions[a];
+                    actions.Add(new RivalActionDto
+                    {
+                        Kind = rec.Kind,
+                        OccurredOnDayNumber = rec.OccurredOnDay + 1,
+                        Magnitude = rec.Magnitude,
+                        DurationDays = rec.DurationDays,
+                        TargetEmployeeId = rec.TargetEmployeeId,
+                        PublicDescription = rec.PublicDescription
+                    });
+                }
+
+                list.Add(new RivalHotelDto
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Archetype = r.Archetype,
+                    Stars = r.Stars,
+                    BaseRate = r.BaseRate,
+                    CurrentRate = r.CurrentRate,
+                    OperatingCostFloor = r.OperatingCostFloor,
+                    Occupancy = r.Occupancy,
+                    MarketShare = r.MarketShare,
+                    PricingAggressiveness = r.PricingAggressiveness,
+                    ActiveAction = r.ActiveAction,
+                    ActiveActionUntilDayNumber = r.ActiveAction != RivalActionKind.None ? r.ActiveActionUntilDay + 1 : 0,
+                    IsCounterPromoActive = dayIndex < r.PlayerCounterPromoUntilDay,
+                    CounterPromoUntilDayNumber = dayIndex < r.PlayerCounterPromoUntilDay ? r.PlayerCounterPromoUntilDay + 1 : 0,
+                    LastMatchedDayNumber = r.LastMatchedOnDay.HasValue ? r.LastMatchedOnDay.Value + 1 : (int?)null,
+                    RecentActions = actions
+                });
+            }
+
+            return list;
+        }
+
+        public ComplianceReadModel GetComplianceView()
+        {
+            if (_engine == null)
+            {
+                return new ComplianceReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            BalanceConfig cfg = _engine.Config;
+            DifficultyPresetConfig preset = cfg.GetDifficultyPreset(w.Hotel.Difficulty);
+            _engine.Navigation.EnsureCacheValid(w.FloorGrid);
+            int rooms = Math.Max(1, _engine.Navigation.BuiltGuestRoomCount);
+            decimal estRemediation = decimal.Round(
+                (cfg.Challenge.InspectionRemediationBaseCost + (rooms * cfg.Challenge.InspectionRemediationPerRoomCost)) * preset.CostOfGoodsMultiplier,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            ComplianceState c = w.Compliance;
+            var violations = new List<ComplianceViolationDto>(c.Violations.Count);
+            for (int i = c.Violations.Count - 1; i >= 0; i--)
+            {
+                ComplianceViolation v = c.Violations[i];
+                violations.Add(new ComplianceViolationDto
+                {
+                    Id = v.Id,
+                    Type = v.Type,
+                    Severity = v.Severity,
+                    CurrentDailyFine = v.CurrentDailyFine,
+                    EstimatedRemediationCost = estRemediation,
+                    IssuedOnDayNumber = v.IssuedOnDay + 1,
+                    DaysOpen = v.DaysOpen,
+                    Reason = v.Reason,
+                    IsResolved = v.IsResolved
+                });
+            }
+
+            var history = new List<InspectionRecordDto>(c.History.Count);
+            for (int i = c.History.Count - 1; i >= 0; i--)
+            {
+                InspectionRecord rec = c.History[i];
+                history.Add(new InspectionRecordDto
+                {
+                    Id = rec.Id,
+                    DayNumber = rec.DayIndex + 1,
+                    Type = rec.Type,
+                    Score = rec.Score,
+                    Passed = rec.Passed,
+                    Summary = rec.Summary
+                });
+            }
+
+            return new ComplianceReadModel
+            {
+                NextInspectionDayNumber = c.NextInspectionDayIndex + 1,
+                NextInspectionType = c.NextInspectionType,
+                LastInspectionScore = c.LastInspectionScore,
+                LastInspectionDayNumber = c.LastInspectionDayIndex.HasValue ? c.LastInspectionDayIndex.Value + 1 : (int?)null,
+                UnresolvedViolationCount = c.UnresolvedViolationCount,
+                TotalDailyFines = c.ComputeDailyFineTotal(),
+                Violations = violations,
+                History = history
+            };
+        }
+
         public CommandResult RefreshCandidates(bool chargeFee = true)
         {
             if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
@@ -1100,8 +1303,9 @@ namespace Hotelium.Application.Services
             }
 
             TickBatchResult batch = _engine.Advance(realDeltaSeconds);
-            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
-            return MapTickResult(_engine, batch, published);
+            var criticalAlerts = new List<string>();
+            int published = PublishEvents(batch.Events, criticalAlerts) + DrainAndPublishEvents(_engine, criticalAlerts);
+            return MapTickResult(_engine, batch, published, criticalAlerts);
         }
 
         public TickResultDto AdvanceTicks(int count)
@@ -1112,8 +1316,9 @@ namespace Hotelium.Application.Services
             }
 
             TickBatchResult batch = _engine.AdvanceTicks(count);
-            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
-            return MapTickResult(_engine, batch, published);
+            var criticalAlerts = new List<string>();
+            int published = PublishEvents(batch.Events, criticalAlerts) + DrainAndPublishEvents(_engine, criticalAlerts);
+            return MapTickResult(_engine, batch, published, criticalAlerts);
         }
 
         public TickResultDto AdvanceDays(int days)
@@ -1124,8 +1329,9 @@ namespace Hotelium.Application.Services
             }
 
             TickBatchResult batch = _engine.AdvanceDays(days);
-            int published = PublishEvents(batch.Events) + DrainAndPublishEvents(_engine);
-            return MapTickResult(_engine, batch, published);
+            var criticalAlerts = new List<string>();
+            int published = PublishEvents(batch.Events, criticalAlerts) + DrainAndPublishEvents(_engine, criticalAlerts);
+            return MapTickResult(_engine, batch, published, criticalAlerts);
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -1334,6 +1540,30 @@ namespace Hotelium.Application.Services
             decimal cash = w.Ledger.CurrentBalance.Amount;
             bool isOverdraft = cash < 0m;
             int daysRemaining = Math.Max(0, cfg.OverdraftGraceDays - w.Hotel.ConsecutiveOverdraftDays);
+            int tierIndex = Math.Max(1, (int)w.Hotel.CurrentTier);
+            DifficultyPresetConfig preset = cfg.GetDifficultyPreset(w.Hotel.Difficulty);
+            int builtRooms = _engine.Navigation.BuiltGuestRoomCount;
+            decimal dailyRent = Hotelium.Simulation.Systems.EconomyAndAuditSystem.ComputeDailyRent(
+                cfg, preset, tierIndex, w.FloorGrid.Width * w.FloorGrid.Height, _engine.Clock.DayIndex);
+            decimal dailyUtilities = Hotelium.Simulation.Systems.EconomyAndAuditSystem.ComputeDailyUtilities(
+                cfg, preset, tierIndex, builtRooms);
+            decimal dailyInterest = Hotelium.Simulation.Systems.EconomyAndAuditSystem.ComputeDailyOverdraftInterest(cfg, cash);
+            decimal dailyFines = w.Compliance.ComputeDailyFineTotal();
+            decimal dailyTaxAccrual = Hotelium.Simulation.Systems.EconomyAndAuditSystem.ComputeDailyPropertyTaxAccrual(
+                preset, latestSnap?.OperatingProfit.Amount ?? 0m, latestSnap?.AvailableRooms ?? w.CountBookableUnits());
+            decimal dailyPrestige = Hotelium.Simulation.Systems.EconomyAndAuditSystem.ComputeDailyPrestigeUpkeep(cfg, preset, tierIndex);
+            decimal dailyPayroll = 0m;
+            for (int i = 0; i < w.SortedEmployees.Count; i++)
+            {
+                if (w.SortedEmployees[i].State != EmployeeState.Resigned)
+                {
+                    dailyPayroll += w.SortedEmployees[i].DailySalaryAccrual.Amount;
+                }
+            }
+            decimal dailyMkt = cfg.GetMarketingTierConfig(w.Marketing.ActiveTier).DailyCost;
+            decimal projectedNet = (latestSnap?.RoomRevenue.Amount ?? 0m) - (dailyRent + dailyUtilities + dailyPrestige + dailyFines + dailyInterest + dailyPayroll + dailyMkt);
+            bool crisisActive = w.Hotel.IsInCrisisRecovery(_engine.Clock.DayIndex);
+            int crisisDaysLeft = crisisActive ? Math.Max(0, w.Hotel.CrisisRecoveryUntilDay - _engine.Clock.DayIndex) : 0;
 
             return new KpiSummaryDto
             {
@@ -1379,7 +1609,27 @@ namespace Hotelium.Application.Services
                 Goppar = latestSnap?.Goppar.Amount ?? 0m,
                 DirectSharePct = 100f - w.OtaSharePercent,
                 PrestigePoints = w.PrestigePoints,
-                ActiveIncidentCount = w.CountActiveIncidents()
+                ActiveIncidentCount = w.CountActiveIncidents(),
+                Difficulty = w.Hotel.Difficulty,
+                ProjectedDailyNetCashFlow = decimal.Round(projectedNet, 2, MidpointRounding.AwayFromZero),
+                DailyRentAmount = dailyRent,
+                DailyUtilitiesAmount = dailyUtilities,
+                DailyPropertyTaxAccrual = dailyTaxAccrual,
+                DailyInterestAmount = dailyInterest,
+                DailyInspectionFinesAmount = dailyFines,
+                TotalRenovationSpend = w.Hotel.TotalRenovationSpend,
+                InsolvencyWarningActive = w.Hotel.IsInsolvencyWarning,
+                InsolvencyDaysRemaining = w.Hotel.InsolvencyRecoveryDaysRemaining,
+                ConsecutiveNegativeDays = w.Hotel.ConsecutiveOverdraftDays,
+                OverdraftInterestRateDaily = cfg.Challenge.OverdraftDailyInterestRate,
+                EconomicPhase = w.MacroEconomy.Phase,
+                MacroDemandMultiplier = w.MacroEconomy.LaggedDemandIndex,
+                MacroWageMultiplier = w.MacroEconomy.PhaseWageMultiplier,
+                EconomicForecast = w.MacroEconomy.ForecastSummary,
+                NextInspectionDayNumber = w.Compliance.NextInspectionDayIndex + 1,
+                UnresolvedViolationCount = w.Compliance.UnresolvedViolationCount,
+                CrisisRecoveryActive = crisisActive,
+                CrisisRecoveryDaysRemaining = crisisDaysLeft
             };
         }
 
@@ -1397,7 +1647,7 @@ namespace Hotelium.Application.Services
             var rooms = new List<PlacedRoomDto>(g.Rooms.Count);
             for (int i = 0; i < g.Rooms.Count; i++)
             {
-                rooms.Add(MapPlacedRoomDto(w, cfg, g.Rooms[i]));
+                rooms.Add(MapPlacedRoomDto(w, cfg, g.Rooms[i], _engine.Clock.DayIndex));
             }
 
             bool canExpand = (int)w.Hotel.CurrentTier >= (int)ProgressionTier.Tier3CityHotel &&
@@ -1433,7 +1683,7 @@ namespace Hotelium.Application.Services
                 return null;
             }
 
-            PlacedRoomDto dto = MapPlacedRoomDto(w, _engine.Config, room);
+            PlacedRoomDto dto = MapPlacedRoomDto(w, _engine.Config, room, _engine.Clock.DayIndex);
             Unit? unit = room.LinkedUnitId.HasValue ? w.GetUnit(room.LinkedUnitId.Value) : null;
             RoomType? rt = room.RoomTypeId.HasValue ? w.GetRoomType(room.RoomTypeId.Value) : null;
 
@@ -1608,7 +1858,12 @@ namespace Hotelium.Application.Services
                     MoveProgress = e.MoveProgress,
                     CurrentTaskId = e.CurrentTaskId,
                     CurrentTaskType = task?.Type,
-                    TargetPlacedRoomId = task?.TargetPlacedRoomId
+                    TargetPlacedRoomId = task?.TargetPlacedRoomId,
+                    PoachRiskActive = e.PoachRiskActive,
+                    PoachExpiresOnDayNumber = e.PoachRiskActive ? e.PoachExpiresOnDay + 1 : 0,
+                    PoachRivalId = e.PoachRivalId,
+                    PoachOfferSalary = e.PoachOfferSalary,
+                    RetentionProtectedUntilDayNumber = e.RetentionProtectedUntilDay > _engine.Clock.DayIndex ? e.RetentionProtectedUntilDay + 1 : 0
                 });
             }
 
@@ -1774,6 +2029,11 @@ namespace Hotelium.Application.Services
                 });
             }
 
+            KpiSummaryDto kpi = GetKpiSummary();
+            int lookbackMin = Math.Max(0, _engine.Clock.DayIndex - _engine.Config.Challenge.LoanCovenantLookbackDays);
+            int recentLoans = _engine.World.CountLoansOriginatedSince(lookbackMin);
+            decimal covenantPct = recentLoans * _engine.Config.Challenge.LoanCovenantSurchargePerPriorLoan * 100m;
+
             return new FinanceDashboardReadModel
             {
                 CurrencyCode = currency,
@@ -1798,7 +2058,20 @@ namespace Hotelium.Application.Services
                 DirectSharePct = 100f - _engine.World.OtaSharePercent,
                 TotalChannelCommissions = totalCommissions,
                 TotalAncillaryRevenue = totalAncillary,
-                TotalServiceRecovery = totalServiceRecovery
+                TotalServiceRecovery = totalServiceRecovery,
+                ProjectedDailyNetCashFlow = kpi.ProjectedDailyNetCashFlow,
+                DailyRentAmount = kpi.DailyRentAmount,
+                DailyUtilitiesAmount = kpi.DailyUtilitiesAmount,
+                DailyPropertyTaxAccrual = kpi.DailyPropertyTaxAccrual,
+                DailyInterestAmount = kpi.DailyInterestAmount,
+                DailyInspectionFinesAmount = kpi.DailyInspectionFinesAmount,
+                TotalRenovationSpend = kpi.TotalRenovationSpend,
+                InsolvencyWarningActive = kpi.InsolvencyWarningActive,
+                InsolvencyDaysRemaining = kpi.InsolvencyDaysRemaining,
+                ConsecutiveNegativeDays = kpi.ConsecutiveNegativeDays,
+                OverdraftInterestRateDaily = kpi.OverdraftInterestRateDaily,
+                RecentLoansInWindow = recentLoans,
+                LoanCovenantSurchargePct = covenantPct
             };
         }
 
@@ -1868,12 +2141,18 @@ namespace Hotelium.Application.Services
                 });
             }
 
+            int lookbackMin = Math.Max(0, _engine.Clock.DayIndex - cfg.Challenge.LoanCovenantLookbackDays);
+            int recentLoans = w.CountLoansOriginatedSince(lookbackMin);
+            decimal covenantPct = recentLoans * cfg.Challenge.LoanCovenantSurchargePerPriorLoan * 100m;
+
             return new LoansReadModel
             {
                 CurrencyCode = currency,
                 MaxConcurrentLoans = cfg.MaxConcurrentLoans,
                 ActiveLoanCount = activeCount,
                 TotalRemainingDebt = totalRemaining,
+                RecentLoansInWindow = recentLoans,
+                NextLoanCovenantSurchargePct = covenantPct,
                 Loans = loans,
                 Offers = offers
             };
@@ -1954,6 +2233,7 @@ namespace Hotelium.Application.Services
             decimal latestGoppar = w.Ledger.DailySnapshots.Count > 0
                 ? w.Ledger.DailySnapshots[w.Ledger.DailySnapshots.Count - 1].Goppar.Amount
                 : 0m;
+            var shareRes = Hotelium.Simulation.Systems.RivalCompetitionSystem.ComputeCurrentMarketShare(w, cfg, dayIdx);
 
             return new MarketDashboardReadModel
             {
@@ -1972,7 +2252,15 @@ namespace Hotelium.Application.Services
                 IsWeekend = _engine.Clock.CurrentDate.IsFridayOrSaturday,
                 ActiveCalendarEvent = cfg.Calendar.GetActiveEvent(dayIdx)?.Name ?? string.Empty,
                 UpcomingEvents = upcomingEvents,
-                Goppar = latestGoppar
+                Goppar = latestGoppar,
+                PlayerMarketShare = shareRes.PlayerShare,
+                RivalDemandShareMultiplier = shareRes.DemandShareMultiplier,
+                Rivals = GetRivalsView(),
+                EconomicPhase = w.MacroEconomy.Phase,
+                MacroDemandMultiplier = w.MacroEconomy.LaggedDemandIndex,
+                MacroWageMultiplier = w.MacroEconomy.PhaseWageMultiplier,
+                EconomicForecast = w.MacroEconomy.ForecastSummary,
+                Compliance = GetComplianceView()
             };
         }
 
@@ -2183,7 +2471,10 @@ namespace Hotelium.Application.Services
                     TargetPlacedRoomId = task?.TargetPlacedRoomId,
                     TargetTileX = targetRoom?.WorkAnchorTile.X,
                     TargetTileY = targetRoom?.WorkAnchorTile.Y,
-                    LowMoraleWarning = e.LowMoraleWarningIssued || e.Morale < _engine.Config.LowMoraleSpeedThreshold
+                    LowMoraleWarning = e.LowMoraleWarningIssued || e.Morale < _engine.Config.LowMoraleSpeedThreshold,
+                    PoachRiskActive = e.PoachRiskActive,
+                    PoachExpiresOnDayNumber = e.PoachRiskActive ? e.PoachExpiresOnDay + 1 : 0,
+                    PoachOfferSalary = e.PoachOfferSalary
                 });
             }
 
@@ -2353,7 +2644,9 @@ namespace Hotelium.Application.Services
             BankruptcyReason reason = w.Hotel.BankruptcyCause ?? BankruptcyReason.OverdraftLimitExceeded;
             string reasonText = reason == BankruptcyReason.OverdraftLimitExceeded
                 ? "Cash balance fell below the allowed overdraft limit."
-                : "Overdraft grace period expired with no eligible loans remaining.";
+                : reason == BankruptcyReason.InsolvencyCountdownExpired
+                    ? "Insolvency recovery countdown expired with cash balance still negative."
+                    : "Overdraft grace period expired with no eligible loans remaining.";
 
             return new GameOverSummaryDto
             {
@@ -2441,10 +2734,10 @@ namespace Hotelium.Application.Services
             return true;
         }
 
-        private int DrainAndPublishEvents(SimulationEngine engine)
-            => PublishEvents(engine.DrainEvents());
+        private int DrainAndPublishEvents(SimulationEngine engine, List<string>? criticalAlerts = null)
+            => PublishEvents(engine.DrainEvents(), criticalAlerts);
 
-        private int PublishEvents(IReadOnlyList<IDomainEvent> events)
+        private int PublishEvents(IReadOnlyList<IDomainEvent> events, List<string>? criticalAlerts = null)
         {
             if (events.Count == 0)
             {
@@ -2454,14 +2747,20 @@ namespace Hotelium.Application.Services
             for (int i = 0; i < events.Count; i++)
             {
                 IDomainEvent evt = events[i];
-                AppendLog(evt.OccurredAtGameMinute, evt.GetType().Name, DomainEventPublisher.FormatEventMessage(evt));
+                bool requiresPause = evt is ICriticalAlertEvent crit && crit.RequiresAutoPause;
+                string message = DomainEventPublisher.FormatEventMessage(evt);
+                AppendLog(evt.OccurredAtGameMinute, evt.GetType().Name, message, requiresPause);
+                if (requiresPause && criticalAlerts != null)
+                {
+                    criticalAlerts.Add(message);
+                }
             }
 
             DomainEventPublisher.PublishAll(_eventBus, events);
             return events.Count;
         }
 
-        private void AppendLog(long totalGameMinutes, string eventType, string message)
+        private void AppendLog(long totalGameMinutes, string eventType, string message, bool requiresAutoPause = false)
         {
             if (_eventLog.Count >= MaxEventLogEntries)
             {
@@ -2474,23 +2773,27 @@ namespace Hotelium.Application.Services
                 TotalGameMinutes = totalGameMinutes,
                 DayNumber = (int)(totalGameMinutes / GameDate.MinutesPerDay) + 1,
                 EventType = eventType,
-                Message = message
+                Message = message,
+                RequiresAutoPause = requiresAutoPause
             });
         }
 
-        private static TickResultDto MapTickResult(SimulationEngine engine, TickBatchResult batch, int published)
+        private static TickResultDto MapTickResult(SimulationEngine engine, TickBatchResult batch, int published, List<string>? criticalAlerts = null)
         {
+            bool autoPause = criticalAlerts != null && criticalAlerts.Count > 0;
             return new TickResultDto
             {
                 TicksExecuted = batch.TicksExecuted,
                 TotalGameMinutes = batch.TotalGameMinutes,
                 DayNumber = engine.Clock.DayNumber,
                 StoppedDueToBankruptcy = batch.StoppedDueToBankruptcy,
-                EventsPublished = published
+                EventsPublished = published,
+                RequiresAutoPause = autoPause,
+                CriticalAlerts = autoPause ? criticalAlerts!.ToArray() : Array.Empty<string>()
             };
         }
 
-        private static PlacedRoomDto MapPlacedRoomDto(SimulationWorld w, BalanceConfig cfg, PlacedRoom r)
+        private static PlacedRoomDto MapPlacedRoomDto(SimulationWorld w, BalanceConfig cfg, PlacedRoom r, int currentDayIndex)
         {
             Unit? unit = r.LinkedUnitId.HasValue ? w.GetUnit(r.LinkedUnitId.Value) : null;
             RoomType? rt = r.RoomTypeId.HasValue ? w.GetRoomType(r.RoomTypeId.Value) : null;
@@ -2546,7 +2849,12 @@ namespace Hotelium.Application.Services
                 HasWarning = hasWarning,
                 InstalledFurnitureKeys = new List<string>(r.InstalledFurnitureKeys),
                 RoomQualityScore = qualityScore,
-                RoomQualityStars = qualityStars
+                RoomQualityStars = qualityStars,
+                ConditionScore = unit?.ConditionScore ?? 100f,
+                RenovationQuote = unit != null
+                    ? SimulationEngine.ComputeRenovationQuote(cfg, cfg.GetDifficultyPreset(w.Hotel.Difficulty), unit, currentDayIndex)
+                    : 0m,
+                IsRenovationBoostActive = unit != null && currentDayIndex < unit.RenovatedUntilDay
             };
         }
 
@@ -2585,7 +2893,15 @@ namespace Hotelium.Application.Services
                 IncidentsEscalated = r.IncidentsEscalated,
                 TopPositiveDriver = r.TopPositiveDriver,
                 TopNegativeDriver = r.TopNegativeDriver,
-                SuggestedTip = r.SuggestedTip
+                SuggestedTip = r.SuggestedTip,
+                DailyRentAmount = r.DailyRent,
+                DailyUtilitiesAmount = r.DailyUtilities,
+                DailyPropertyTaxAccrual = r.DailyPropertyTaxAccrual,
+                DailyInterestAmount = r.DailyInterest,
+                DailyInspectionFinesAmount = r.DailyInspectionFines,
+                InsolvencyWarningActive = r.InsolvencyWarningActive,
+                InsolvencyDaysRemaining = r.InsolvencyDaysRemaining,
+                EconomicPhase = r.EconomicPhase
             };
         }
 

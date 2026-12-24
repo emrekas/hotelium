@@ -28,6 +28,7 @@ namespace Hotelium.Application.Commands
         public SimulationSpeed InitialSpeed { get; }
         public bool IncludeStarterTeam { get; }
         public bool SeedOpeningArrivals { get; }
+        public DifficultyPreset Difficulty { get; }
 
         public StartNewGameCommand(
             string providerName,
@@ -36,7 +37,8 @@ namespace Hotelium.Application.Commands
             PropertyStartMode? startMode = null,
             SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
             bool includeStarterTeam = true,
-            bool seedOpeningArrivals = true)
+            bool seedOpeningArrivals = true,
+            DifficultyPreset difficulty = DifficultyPreset.Normal)
         {
             ProviderName = providerName ?? string.Empty;
             ExternalPropertyId = externalPropertyId ?? string.Empty;
@@ -45,6 +47,7 @@ namespace Hotelium.Application.Commands
             InitialSpeed = initialSpeed;
             IncludeStarterTeam = includeStarterTeam;
             SeedOpeningArrivals = seedOpeningArrivals;
+            Difficulty = difficulty;
         }
     }
 
@@ -52,11 +55,13 @@ namespace Hotelium.Application.Commands
     {
         public ulong? NewSeed { get; }
         public PropertyStartMode? StartMode { get; }
+        public DifficultyPreset? Difficulty { get; }
 
-        public RestartPropertyCommand(ulong? newSeed = null, PropertyStartMode? startMode = null)
+        public RestartPropertyCommand(ulong? newSeed = null, PropertyStartMode? startMode = null, DifficultyPreset? difficulty = null)
         {
             NewSeed = newSeed;
             StartMode = startMode;
+            Difficulty = difficulty;
         }
     }
 

@@ -36,6 +36,13 @@ namespace Hotelium.Domain.Operations
         public float ActiveTaskSpeedMultiplier { get; private set; } = 1.0f;
         public float ActiveTaskFatigueMultiplier { get; private set; } = 1.0f;
 
+        // Wave I rival poaching & retention state
+        public bool PoachRiskActive { get; private set; }
+        public int PoachExpiresOnDay { get; private set; }
+        public string PoachRivalId { get; private set; } = string.Empty;
+        public decimal PoachOfferSalary { get; private set; }
+        public int RetentionProtectedUntilDay { get; private set; }
+
         /// <summary>GDD §4 formula: Skill 50 = 1.0x, Skill 100 = 1.4x.</summary>
         public float SkillSpeedMultiplier => 0.6f + (0.008f * Skill);
 
@@ -85,7 +92,12 @@ namespace Hotelium.Domain.Operations
             TaskId? currentTaskId,
             int breakMinutesRemaining = 0,
             float activeTaskSpeedMultiplier = 1.0f,
-            float activeTaskFatigueMultiplier = 1.0f)
+            float activeTaskFatigueMultiplier = 1.0f,
+            bool poachRiskActive = false,
+            int poachExpiresOnDay = 0,
+            string? poachRivalId = null,
+            decimal poachOfferSalary = 0m,
+            int retentionProtectedUntilDay = 0)
         {
             return new Employee(id, displayName, role, skill, monthlySalary, shiftStartMinuteOfDay, shiftDurationMinutes, currentTile)
             {
@@ -98,7 +110,12 @@ namespace Hotelium.Domain.Operations
                 CurrentTaskId = currentTaskId,
                 BreakMinutesRemaining = Math.Max(0, breakMinutesRemaining),
                 ActiveTaskSpeedMultiplier = activeTaskSpeedMultiplier > 0f ? activeTaskSpeedMultiplier : 1.0f,
-                ActiveTaskFatigueMultiplier = activeTaskFatigueMultiplier > 0f ? activeTaskFatigueMultiplier : 1.0f
+                ActiveTaskFatigueMultiplier = activeTaskFatigueMultiplier > 0f ? activeTaskFatigueMultiplier : 1.0f,
+                PoachRiskActive = poachRiskActive,
+                PoachExpiresOnDay = Math.Max(0, poachExpiresOnDay),
+                PoachRivalId = poachRivalId ?? string.Empty,
+                PoachOfferSalary = Math.Max(0m, poachOfferSalary),
+                RetentionProtectedUntilDay = Math.Max(0, retentionProtectedUntilDay)
             };
         }
 
@@ -220,6 +237,33 @@ namespace Hotelium.Domain.Operations
         {
             State = EmployeeState.Resigned;
             CurrentTaskId = null;
+            ClearPoachRisk();
+        }
+
+        public void FlagPoachRisk(string rivalId, decimal offerSalary, int expiresOnDay)
+        {
+            PoachRiskActive = true;
+            PoachRivalId = rivalId ?? string.Empty;
+            PoachOfferSalary = Math.Max(0m, decimal.Round(offerSalary, 2, MidpointRounding.AwayFromZero));
+            PoachExpiresOnDay = Math.Max(0, expiresOnDay);
+        }
+
+        public void ClearPoachRisk()
+        {
+            PoachRiskActive = false;
+            PoachRivalId = string.Empty;
+            PoachOfferSalary = 0m;
+            PoachExpiresOnDay = 0;
+        }
+
+        public void ApplyRetentionBonus(float moraleBoost, int protectedUntilDay)
+        {
+            ClearPoachRisk();
+            AdjustMorale(moraleBoost);
+            if (protectedUntilDay > RetentionProtectedUntilDay)
+            {
+                RetentionProtectedUntilDay = protectedUntilDay;
+            }
         }
 
         private static int ClampSkill(int value)

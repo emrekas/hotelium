@@ -236,11 +236,19 @@ namespace Hotelium.Tests.Simulation
             engineGrace.AdvanceDays(13);
             Assert.That(engineGrace.World.Hotel.IsBankrupt, Is.False, "Should still be alive on Day 13.");
             Assert.That(engineGrace.World.Hotel.ConsecutiveOverdraftDays, Is.EqualTo(13));
+            Assert.That(engineGrace.World.Hotel.IsInsolvencyWarning, Is.False);
 
             var day14 = engineGrace.AdvanceDays(1);
+            Assert.That(engineGrace.World.Hotel.IsBankrupt, Is.False, "Day 14 triggers Insolvency Warning + 15-day recovery countdown.");
+            Assert.That(engineGrace.World.Hotel.IsInsolvencyWarning, Is.True);
+            Assert.That(engineGrace.World.Hotel.InsolvencyRecoveryDaysRemaining, Is.EqualTo(15));
+            Assert.That(day14.Events.OfType<InsolvencyWarningEvent>().Count(), Is.EqualTo(1));
+
+            // Countdown expires 15 days later -> Bankruptcy.
+            var day29 = engineGrace.AdvanceDays(15);
             Assert.That(engineGrace.World.Hotel.IsBankrupt, Is.True);
-            Assert.That(engineGrace.World.Hotel.BankruptcyCause, Is.EqualTo(BankruptcyReason.GracePeriodExpired));
-            Assert.That(day14.StoppedDueToBankruptcy, Is.True);
+            Assert.That(engineGrace.World.Hotel.BankruptcyCause, Is.EqualTo(BankruptcyReason.InsolvencyCountdownExpired));
+            Assert.That(day29.StoppedDueToBankruptcy, Is.True);
         }
 
         [Test]

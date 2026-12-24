@@ -43,6 +43,7 @@ namespace Hotelium.Presentation.UI
         private RectTransform _maintBar;
         private Text _wearText;
         private RectTransform _wearBar;
+        private RectTransform _renovBoostBadge;
         private Text _occupancyLabel;
 
         private GameObject _shopSection;
@@ -52,6 +53,7 @@ namespace Hotelium.Presentation.UI
         private InputField _templateNameInput;
         private Button _btnSaveTemplate;
 
+        private Button _btnRenovate;
         private Button _btnEmergencyRepair;
         private Button _btnDemolish;
 
@@ -140,10 +142,13 @@ namespace Hotelium.Presentation.UI
 
             _cleanText = CreateMetricBarRow(unitCol, "Clean", UiTheme.Success, out _cleanBar);
             _maintText = CreateMetricBarRow(unitCol, "Maint", UiTheme.Success, out _maintBar);
-            _wearText = CreateMetricBarRow(unitCol, "Wear", UiTheme.Success, out _wearBar);
+            _wearText = CreateMetricBarRow(unitCol, "Condition", UiTheme.Success, out _wearBar);
 
-            _occupancyLabel = UiFactory.CreateLabel("Occupancy", unitCol, string.Empty, UiTheme.FontCaption, UiTheme.TextSecondary);
-            UiFactory.SetLayout(_occupancyLabel.gameObject, prefHeight: 15f);
+            RectTransform occRow = UiFactory.CreateRow("OccRow", unitCol, 6f);
+            _occupancyLabel = UiFactory.CreateLabel("Occupancy", occRow, string.Empty, UiTheme.FontCaption, UiTheme.TextSecondary);
+            UiFactory.SetLayout(_occupancyLabel.gameObject, flexWidth: 1f, prefHeight: 16f);
+            _renovBoostBadge = UiFactory.CreateBadge("RenovBoost", occRow, "Renovated Boost", UiTheme.SuccessBg, UiTheme.Success, 8, 15f);
+            _renovBoostBadge.gameObject.SetActive(false);
 
             // Equipment / Decor Shop section
             RectTransform shopCol = UiFactory.CreateColumn("ShopSection", fill, 4f);
@@ -164,27 +169,39 @@ namespace Hotelium.Presentation.UI
             _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save Template", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 114f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
 
             // Bottom Action buttons
-            RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 6f);
+            RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 5f);
+            _btnRenovate = UiFactory.CreateButton(
+                "Renovate",
+                actionRow,
+                "Renovate",
+                UiTheme.AccentSoft,
+                UiTheme.TextPrimary,
+                OnRenovateClicked,
+                10,
+                108f,
+                28f,
+                UiTheme.BorderAccent);
+
             _btnEmergencyRepair = UiFactory.CreateButton(
                 "EmergencyRepair",
                 actionRow,
-                "Emergency Repair",
+                "Repair",
                 UiTheme.WarningBtn,
                 UiTheme.TextPrimary,
                 OnEmergencyRepairClicked,
-                11,
-                122f,
+                10,
+                72f,
                 28f,
                 UiTheme.Warning);
 
             _btnDemolish = UiFactory.CreateButton(
                 "Demolish",
                 actionRow,
-                "Demolish Room",
+                "Demolish",
                 UiTheme.DangerBtn,
                 UiTheme.TextPrimary,
                 OnDemolishClicked,
-                11,
+                10,
                 0f,
                 28f,
                 UiTheme.Danger);
@@ -299,11 +316,12 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetProgressBarValue(_maintBar, maintVal, maintCol);
                 needsRepair = maint != MaintenanceState.None && r.LinkedUnitId.HasValue;
 
-                float wearNorm = Mathf.Clamp01(r.WearLevel / 100f);
-                _wearText.text = "Wear: " + r.WearLevel.ToString("0") + "%";
-                Color wearColor = wearNorm < 0.45f ? UiTheme.Success : (wearNorm < 0.75f ? UiTheme.Warning : UiTheme.Danger);
-                _wearText.color = wearNorm >= 0.75f ? UiTheme.Danger : UiTheme.TextSecondary;
-                UiFactory.SetProgressBarValue(_wearBar, wearNorm, wearColor);
+                float condScore = Mathf.Clamp(r.ConditionScore, 0f, 100f);
+                _wearText.text = "Cond: " + condScore.ToString("0") + "%";
+                Color condColor = condScore >= 70f ? UiTheme.Success : (condScore >= 40f ? UiTheme.Warning : UiTheme.Danger);
+                _wearText.color = condColor;
+                UiFactory.SetProgressBarValue(_wearBar, condScore / 100f, condColor);
+                if (_renovBoostBadge != null) _renovBoostBadge.gameObject.SetActive(r.IsRenovationBoostActive);
 
                 if (r.IsOccupied)
                 {
@@ -331,13 +349,23 @@ namespace Hotelium.Presentation.UI
                 RefreshFurnitureShopIfChanged(r, catalog, sym);
             }
 
+            if (_btnRenovate != null)
+            {
+                bool showRenov = isGuest && r.RenovationQuote > 0m;
+                _btnRenovate.gameObject.SetActive(isGuest);
+                _btnRenovate.interactable = showRenov && r.ConditionScore < 99.5f;
+                UiFactory.SetButtonText(_btnRenovate, showRenov
+                    ? ("Renov " + UiTheme.FormatMoney(r.RenovationQuote, sym))
+                    : "Renovate");
+            }
+
             _btnEmergencyRepair.gameObject.SetActive(isGuest && needsRepair);
             _btnEmergencyRepair.interactable = needsRepair;
 
             _btnDemolish.interactable = !r.IsOccupied;
             UiFactory.SetButtonText(_btnDemolish, r.IsOccupied
                 ? "Occupied"
-                : "Demolish (+" + UiTheme.FormatMoney(r.DemolishRefund, sym) + ")");
+                : "Demolish +" + UiTheme.FormatMoney(r.DemolishRefund, sym));
         }
 
         private void RefreshFurnitureShopIfChanged(PlacedRoomDto room, IReadOnlyList<FurnitureItemDto> catalog, string sym)
@@ -445,6 +473,22 @@ namespace Hotelium.Presentation.UI
             {
                 string sym = UiTheme.GetCurrencySymbol(_root.Game.GetKpiSummary().CurrencyCode);
                 _root.ShowToast("Sold " + displayName + " (+" + UiTheme.FormatMoney(res.Value, sym) + ").", ToastSeverity.Info);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnRenovateClicked()
+        {
+            if (!_currentRoomId.HasValue || _root.Game == null) return;
+            CommandResult<decimal> res = _root.Game.RenovateRoom(_currentRoomId.Value);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                string sym = UiTheme.GetCurrencySymbol(_root.Game.GetKpiSummary().CurrencyCode);
+                _root.ShowToast("Room renovated (-" + UiTheme.FormatMoney(res.Value, sym) + ").", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
         }

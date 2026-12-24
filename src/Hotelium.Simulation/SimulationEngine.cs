@@ -27,6 +27,7 @@ namespace Hotelium.Simulation
     {
         private readonly SimulationContext _context;
         private readonly ISimulationSystem[] _systems;
+        private readonly ReputationAndProgressionSystem _reputationSystem;
         private int _expansionUnitSequence = 1;
 
         public SimulationWorld World => _context.World;
@@ -50,6 +51,7 @@ namespace Hotelium.Simulation
         private SimulationEngine(SimulationContext context)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
+            _reputationSystem = new ReputationAndProgressionSystem();
             _systems = new ISimulationSystem[]
             {
                 new ScheduledEventDispatchSystem(),
@@ -58,8 +60,10 @@ namespace Hotelium.Simulation
                 new RoomMaintenanceSystem(),
                 new IncidentSystem(),
                 new EmployeeAiAndTaskSystem(),
+                new MacroAndComplianceSystem(),
                 new EconomyAndAuditSystem(),
-                new ReputationAndProgressionSystem(),
+                _reputationSystem,
+                new RivalCompetitionSystem(),
                 new DomainEventDispatchSystem()
             };
 
@@ -121,15 +125,35 @@ namespace Hotelium.Simulation
             var engine = new SimulationEngine(context);
 
             // Seed starting capital (TransactionCategory has no OpeningCapital enum; LoanDraw is non-OpEx/non-CapEx/non-Revenue financing inflow).
-            if (seedStartingCash && config.StartingCash > 0m)
+            DifficultyPresetConfig preset = config.GetDifficultyPreset(hotel.Difficulty);
+            decimal startingCash = config.ResolveStartingCash(hotel.Difficulty);
+            if (seedStartingCash && startingCash > 0m)
             {
                 EconomyAndAuditSystem.PostTransaction(
                     context,
                     TransactionCategory.LoanDraw,
-                    Money.Of(config.StartingCash, hotel.CurrencyCode),
-                    "Opening capital",
+                    Money.Of(startingCash, hotel.CurrencyCode),
+                    $"Opening capital ({hotel.Difficulty})",
                     businessDay: clock.CurrentDate);
             }
+
+            // Seed starting debt liability on Hard / Tycoon presets without adding free cash.
+            if (seedStartingCash && preset.StartingDebt > 0m)
+            {
+                decimal debtRate = decimal.Round(0.01m * preset.LoanInterestRateMultiplier, 6, MidpointRounding.AwayFromZero);
+                var startupDebt = new Loan(
+                    context.NextLoanId(),
+                    LoanTier.StartupDebt,
+                    Money.Of(preset.StartingDebt, hotel.CurrencyCode),
+                    debtRate,
+                    termMonths: 30,
+                    clock.CurrentDate);
+                world.AddLoan(startupDebt);
+            }
+
+            // Seed 3 symmetric local AI rival hotels and first municipal inspection cadence.
+            RivalCompetitionSystem.SeedDefaultRivals(world);
+            world.Compliance.NextInspectionDayIndex = clock.DayIndex + Math.Max(1, config.Challenge.FirstInspectionDay);
 
             navigation.RecomputeConnectivity(floorGrid);
             RoomMaintenanceSystem.SyncUnitConnectivity(context);
@@ -234,6 +258,19 @@ namespace Hotelium.Simulation
             if (snapshot.Incidents != null) world.Incidents.AddRange(snapshot.Incidents);
             if (snapshot.NightReports != null) world.NightReports.AddRange(snapshot.NightReports);
             if (snapshot.RoomTemplates != null) world.RoomTemplates.AddRange(snapshot.RoomTemplates);
+            if (snapshot.Rivals != null && snapshot.Rivals.Count > 0)
+            {
+                world.Rivals.AddRange(snapshot.Rivals);
+            }
+            else
+            {
+                RivalCompetitionSystem.SeedDefaultRivals(world);
+            }
+            world.SetMacroEconomy(snapshot.MacroEconomy ?? new MacroEconomyState());
+            world.SetCompliance(snapshot.Compliance ?? new ComplianceState
+            {
+                NextInspectionDayIndex = Math.Max(1, clock.DayIndex + config.Challenge.FirstInspectionDay)
+            });
             world.SetStaffPolicy(sim.StaffPolicy ?? new StaffPolicySettings());
             world.SetOtaSharePercent(sim.OtaSharePercent);
             world.SetPrestigePoints(sim.PrestigePoints);
@@ -386,7 +423,40 @@ namespace Hotelium.Simulation
                 guestAgentDtos,
                 new List<HotelIncident>(World.Incidents),
                 new List<NightReportRecord>(World.NightReports),
-                new List<RoomBlueprint>(World.RoomTemplates));
+                new List<RoomBlueprint>(World.RoomTemplates),
+                new List<RivalHotelState>(World.Rivals),
+                MacroEconomyState.Rehydrate(
+                    World.MacroEconomy.Phase,
+                    World.MacroEconomy.LaggedDemandIndex,
+                    World.MacroEconomy.WeeksInPhase,
+                    World.MacroEconomy.LastUpdatedWeekIndex),
+                CloneCompliance(World.Compliance));
+        }
+
+        private static ComplianceState CloneCompliance(ComplianceState src)
+        {
+            var copy = new ComplianceState
+            {
+                NextInspectionDayIndex = src.NextInspectionDayIndex,
+                NextInspectionType = src.NextInspectionType,
+                LastInspectionScore = src.LastInspectionScore,
+                LastInspectionDayIndex = src.LastInspectionDayIndex
+            };
+            var violations = new List<ComplianceViolation>(src.Violations.Count);
+            for (int i = 0; i < src.Violations.Count; i++)
+            {
+                ComplianceViolation v = src.Violations[i];
+                violations.Add(ComplianceViolation.Rehydrate(
+                    v.Id, v.Type, v.Severity, v.DailyFineRate, v.IssuedOnDay, v.DaysOpen, v.Reason, v.IsResolved, v.ResolvedOnDay));
+            }
+            var history = new List<InspectionRecord>(src.History.Count);
+            for (int i = 0; i < src.History.Count; i++)
+            {
+                InspectionRecord h = src.History[i];
+                history.Add(new InspectionRecord(h.Id, h.DayIndex, h.Type, h.Score, h.Passed, h.Summary));
+            }
+            copy.ReplaceState(violations, history);
+            return copy;
         }
 
         public string ComputeStateHash()
@@ -695,11 +765,14 @@ namespace Hotelium.Simulation
             int? shiftStartMinuteOfDay = null,
             GridCoord? startTile = null)
         {
+            decimal wageMult = Config.GetDifficultyPreset(World.Hotel.Difficulty).StaffSalaryMultiplier
+                               * (decimal)World.MacroEconomy.PhaseWageMultiplier;
             Money salary = monthlySalary ?? EmployeeAiAndTaskSystem.CalculateSalaryForSkill(
                 Config,
                 Config.GetStaffRoleConfig(role).BaseMonthlySalary,
                 skill,
-                World.Hotel.CurrencyCode);
+                World.Hotel.CurrencyCode,
+                wageMult);
 
             Navigation.EnsureCacheValid(World.FloorGrid);
             GridCoord spawnTile = startTile ?? ResolveSpawnTileForRole(role);
@@ -1074,12 +1147,21 @@ namespace Hotelium.Simulation
                 return DomainResult<Loan>.Fail("LOAN_LOCKED", $"Loan tier '{tier}' unlock requirements not met.");
             }
 
+            DifficultyPresetConfig preset = Config.GetDifficultyPreset(World.Hotel.Difficulty);
+            int lookbackMinDay = Math.Max(0, Clock.DayIndex - Config.Challenge.LoanCovenantLookbackDays);
+            int priorRecentLoans = World.CountLoansOriginatedSince(lookbackMinDay);
+            decimal covenantMult = 1m + (priorRecentLoans * Config.Challenge.LoanCovenantSurchargePerPriorLoan);
+            decimal effectiveRate = decimal.Round(
+                tierCfg.MonthlyInterestRate * preset.LoanInterestRateMultiplier * covenantMult,
+                6,
+                MidpointRounding.AwayFromZero);
+
             Money principal = Money.Of(tierCfg.Principal, World.Hotel.CurrencyCode);
             var loan = new Loan(
                 _context.NextLoanId(),
                 tier,
                 principal,
-                tierCfg.MonthlyInterestRate,
+                effectiveRate,
                 tierCfg.TermMonths,
                 Clock.CurrentDate);
             World.AddLoan(loan);
@@ -1140,10 +1222,12 @@ namespace Hotelium.Simulation
 
             if (Config.EmergencyRepairCost > 0m)
             {
+                decimal cogMult = Config.GetDifficultyPreset(World.Hotel.Difficulty).CostOfGoodsMultiplier;
+                decimal cost = decimal.Round(Config.EmergencyRepairCost * cogMult, 2, MidpointRounding.AwayFromZero);
                 EconomyAndAuditSystem.PostTransaction(
                     _context,
                     TransactionCategory.EmergencyRepair,
-                    Money.Of(-Config.EmergencyRepairCost, World.Hotel.CurrencyCode),
+                    Money.Of(-cost, World.Hotel.CurrencyCode),
                     $"Emergency repair ({unit.UnitNumber})",
                     unit.Id.Value);
             }
@@ -1247,12 +1331,83 @@ namespace Hotelium.Simulation
                 return res;
             }
 
-            var repSystem = (ReputationAndProgressionSystem)_systems[7];
             _context.NightAuditTriggeredThisTick = false;
             _context.MonthlyCycleTriggeredThisTick = false;
-            repSystem.Tick(_context);
+            _reputationSystem.Tick(_context);
             _context.PendingCheckOuts.Clear();
             return DomainResult.Ok();
+        }
+
+        // ─────────────────────────────────────────────────────────────────────
+        // Wave I Challenge, Rival Counterplay, Renovation & Compliance Commands
+        // ─────────────────────────────────────────────────────────────────────
+
+        public DomainResult MatchRivalRate(string rivalId)
+            => RivalCompetitionSystem.MatchRivalRate(_context, rivalId);
+
+        public DomainResult LaunchCounterPromo(string rivalId)
+            => RivalCompetitionSystem.LaunchCounterPromo(_context, rivalId);
+
+        public DomainResult PayRetentionBonus(EmployeeId employeeId)
+            => RivalCompetitionSystem.PayRetentionBonus(_context, employeeId);
+
+        public DomainResult ResolveInspectionViolation(Guid violationId)
+            => MacroAndComplianceSystem.ResolveViolation(_context, violationId);
+
+        public DomainResult<Money> RenovateRoom(PlacedRoomId roomId)
+        {
+            PlacedRoom? room = World.FloorGrid.GetRoomById(roomId);
+            if (room == null)
+            {
+                return DomainResult<Money>.Fail("ROOM_NOT_FOUND", $"Placed room '{roomId}' not found.");
+            }
+
+            Unit? unit = room.LinkedUnitId.HasValue ? World.GetUnit(room.LinkedUnitId.Value) : null;
+            if (unit == null)
+            {
+                return DomainResult<Money>.Fail("ROOM_NOT_RENOVATABLE", "Only guest rooms linked to a unit can be renovated.");
+            }
+
+            DifficultyPresetConfig preset = Config.GetDifficultyPreset(World.Hotel.Difficulty);
+            decimal quoteAmount = ComputeRenovationQuote(Config, preset, unit, Clock.DayIndex);
+            Money cost = Money.Of(quoteAmount, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult<Money>.Fail("INSUFFICIENT_FUNDS", $"Need {cost} to renovate room {unit.UnitNumber}, have {World.Ledger.CurrentBalance}.");
+            }
+
+            MaintenanceState oldState = unit.Maintenance;
+            unit.MarkRenovated(Clock.DayIndex, Config.Challenge.RenovationBoostDays);
+            RoomMaintenanceSystem.CancelPendingTaskForUnit(World, unit.Id, OperationalTaskType.MinorRepair);
+            RoomMaintenanceSystem.CancelPendingTaskForUnit(World, unit.Id, OperationalTaskType.OutOfOrderRepair);
+
+            if (cost.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.RenovationCapEx,
+                    -cost,
+                    $"Renovated room {unit.UnitNumber}",
+                    room.Id.Value);
+                World.Hotel.AddRenovationSpend(cost.Amount);
+            }
+
+            if (oldState != unit.Maintenance)
+            {
+                _context.Emit(new RoomMaintenanceChangedEvent(TotalGameMinutes, unit.Id, oldState, unit.Maintenance));
+            }
+
+            _context.Emit(new RoomRenovatedEvent(TotalGameMinutes, room.Id, unit.Id, cost, unit.RenovatedUntilDay + 1));
+            return DomainResult<Money>.Ok(cost);
+        }
+
+        public static decimal ComputeRenovationQuote(BalanceConfig cfg, DifficultyPresetConfig preset, Unit? unit, int dayIndex)
+        {
+            if (unit == null) return 0m;
+            int ageMonths = Math.Max(0, dayIndex / 30);
+            decimal ageMult = 1m + (cfg.Challenge.RenovationAgeStepPer30Days * ageMonths);
+            decimal raw = cfg.Challenge.RenovationBaseCost + ((decimal)unit.WearLevel * cfg.Challenge.RenovationPerWearPointCost);
+            return decimal.Round(raw * ageMult * preset.CostOfGoodsMultiplier, 2, MidpointRounding.AwayFromZero);
         }
 
         // ─────────────────────────────────────────────────────────────────────

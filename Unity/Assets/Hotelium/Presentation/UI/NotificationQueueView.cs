@@ -16,7 +16,8 @@ namespace Hotelium.Presentation.UI
         NightReport = 3,
         LowMorale = 4,
         TierUnlocked = 5,
-        BankruptcyWarning = 6
+        BankruptcyWarning = 6,
+        CriticalAlert = 7
     }
 
     public sealed class NotificationItem
@@ -121,15 +122,19 @@ namespace Hotelium.Presentation.UI
                 item.Key = "n_" + _seqCounter;
             }
 
-            // Insert high-urgency incidents at top; newer items above older ones.
-            if (item.Kind == NotificationKind.IncidentSpawned || item.Kind == NotificationKind.BankruptcyWarning)
+            // Insert high-urgency incidents & critical auto-pause alerts at top; newer items above older ones.
+            if (item.Kind == NotificationKind.IncidentSpawned ||
+                item.Kind == NotificationKind.BankruptcyWarning ||
+                item.Kind == NotificationKind.CriticalAlert)
             {
                 _items.Insert(0, item);
             }
             else
             {
                 int insertAt = 0;
-                while (insertAt < _items.Count && _items[insertAt].Kind == NotificationKind.IncidentSpawned)
+                while (insertAt < _items.Count &&
+                       (_items[insertAt].Kind == NotificationKind.IncidentSpawned ||
+                        _items[insertAt].Kind == NotificationKind.CriticalAlert))
                 {
                     insertAt++;
                 }
@@ -160,6 +165,23 @@ namespace Hotelium.Presentation.UI
                 Title = title,
                 Body = message,
                 ExpireTime = Time.unscaledTime + Mathf.Max(2.0f, durationSeconds)
+            });
+        }
+
+        public void PushCriticalAlert(string title, string message, Action onAction = null, string actionLabel = "")
+        {
+            if (string.IsNullOrWhiteSpace(message)) return;
+            _seqCounter++;
+            Push(new NotificationItem
+            {
+                Key = "crit_" + _seqCounter + "_" + message.GetHashCode(),
+                Kind = NotificationKind.CriticalAlert,
+                Severity = ToastSeverity.Error,
+                Title = string.IsNullOrEmpty(title) ? "PAUSED \u00B7 CRITICAL ALERT" : title,
+                Body = message,
+                ExpireTime = -1f,
+                PrimaryAction = onAction,
+                PrimaryActionLabel = actionLabel
             });
         }
 
@@ -574,6 +596,8 @@ namespace Hotelium.Presentation.UI
                     bg = UiTheme.PurpleBg; accent = UiTheme.Purple; icon = UiIcons.Trophy; return;
                 case NotificationKind.BankruptcyWarning:
                     bg = UiTheme.DangerBg; accent = UiTheme.Danger; icon = UiIcons.Warning; return;
+                case NotificationKind.CriticalAlert:
+                    bg = UiTheme.DangerBg; accent = UiTheme.Warning; icon = UiIcons.AlertBell; return;
                 default:
                     switch (item.Severity)
                     {

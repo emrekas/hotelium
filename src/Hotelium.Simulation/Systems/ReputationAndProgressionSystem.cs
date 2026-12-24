@@ -84,6 +84,10 @@ namespace Hotelium.Simulation.Systems
                     roomType,
                     furnitureBonuses);
 
+                int currentDayIdx = context.CurrentDay.DayIndex;
+                int tierIndex = Math.Max(1, (int)world.Hotel.CurrentTier);
+                bool inCrisisRecovery = world.Hotel.IsInCrisisRecovery(currentDayIdx);
+
                 SatisfactionBreakdown breakdown = ComputeSatisfactionBreakdown(
                     cfg,
                     rec.Reservation,
@@ -94,7 +98,10 @@ namespace Hotelium.Simulation.Systems
                     rec.Receptionist,
                     hasHkRoom,
                     hasStaffRoom,
-                    furnitureBonuses);
+                    furnitureBonuses,
+                    currentDayIdx,
+                    tierIndex,
+                    inCrisisRecovery);
 
                 rec.Stay.CompleteCheckOut(context.CurrentGameMinute, breakdown, cfg.SatisfactionWeights);
                 float baseScore = rec.Stay.FinalSatisfactionScore ?? 50f;
@@ -194,29 +201,38 @@ namespace Hotelium.Simulation.Systems
             Employee? receptionist,
             bool hasHkRoom,
             bool hasStaffRoom,
-            RoomFurnitureBonuses furnitureBonuses)
+            RoomFurnitureBonuses furnitureBonuses,
+            int currentDayIndex,
+            int tierIndex,
+            bool inCrisisRecovery)
         {
+            // Wave I: Escalating star-tier unforgivingness + 7-day post-crisis damping
+            float tierStrictness = 1.0f + ((tierIndex - 1) * 0.20f);
+            float penaltyScale = inCrisisRecovery ? Math.Max(0.50f, tierStrictness * 0.50f) : tierStrictness;
+
             // Cleanliness (30%)
             float cleanliness = stay.ConditionAtCheckIn == UnitCondition.Clean
                 ? 92f
-                : (stay.ConditionAtCheckIn == UnitCondition.CleanToBeInspected ? 75f : 30f);
+                : (stay.ConditionAtCheckIn == UnitCondition.CleanToBeInspected ? 75f : 30f - ((penaltyScale - 1f) * 18f));
             if (stay.ExperiencedUnreadyRoomDelay)
             {
-                cleanliness -= 15f;
+                cleanliness -= 15f * penaltyScale;
             }
 
-            // Room Quality & Maintenance (20%) — boosted by installed guest room furniture
+            // Room Quality & Maintenance (20%) — boosted by installed guest room furniture & recent renovation
             float baseQuality = roomType?.BaseQuality ?? 55f;
             float expectation = guest?.ServiceExpectation ?? 0.55f;
+            float renoBonus = currentDayIndex < unit.RenovatedUntilDay ? cfg.Challenge.RenovationQualityBonus : 0f;
             float quality = baseQuality + 15f - ((expectation - 0.5f) * 20f)
-                            + furnitureBonuses.ComfortBonus + (furnitureBonuses.PrestigeBonus * 0.5f);
-            if (unit.Maintenance == MaintenanceState.OutOfService) quality -= 20f;
-            if (unit.Maintenance == MaintenanceState.OutOfOrder) quality -= 40f;
-            if (unit.WearLevel > 40f) quality -= 10f;
+                            + furnitureBonuses.ComfortBonus + (furnitureBonuses.PrestigeBonus * 0.5f)
+                            + renoBonus;
+            if (unit.Maintenance == MaintenanceState.OutOfService) quality -= 20f * penaltyScale;
+            if (unit.Maintenance == MaintenanceState.OutOfOrder) quality -= 40f * penaltyScale;
+            if (unit.WearLevel > 40f) quality -= 10f * penaltyScale;
 
             // Check-in Speed & Service (20%)
             int skill = receptionist?.Skill ?? 50;
-            float checkInService = 100f - (stay.CheckInWaitMinutes * 1.5f) + ((skill - 50) * 0.3f);
+            float checkInService = 100f - (stay.CheckInWaitMinutes * 1.5f * penaltyScale) + ((skill - 50) * 0.3f);
 
             // Value for Money (20% — GDD §6), fair price scales with furniture RateBonusPct
             float fairPriceMult = 1.0f;
@@ -574,8 +590,10 @@ namespace Hotelium.Simulation.Systems
                 return;
             }
 
+            decimal cash = world.Ledger.CurrentBalance.Amount;
             bool wasInOverdraft = world.Hotel.ConsecutiveOverdraftDays > 0;
-            world.Hotel.UpdateOverdraftDays(world.Ledger.CurrentBalance.Amount);
+            bool wasWarningActive = world.Hotel.IsInsolvencyWarning;
+            world.Hotel.UpdateOverdraftDays(cash);
             bool isInOverdraft = world.Hotel.ConsecutiveOverdraftDays > 0;
 
             if (wasInOverdraft || isInOverdraft)
@@ -586,13 +604,62 @@ namespace Hotelium.Simulation.Systems
                     world.Hotel.ConsecutiveOverdraftDays));
             }
 
-            if (world.Hotel.ConsecutiveOverdraftDays >= cfg.OverdraftGraceDays && !HasEligibleLoan(world, cfg))
+            if (!isInOverdraft)
             {
-                world.Hotel.TriggerBankruptcy(BankruptcyReason.GracePeriodExpired);
-                context.Emit(new BankruptcyTriggeredEvent(
-                    context.CurrentGameMinute,
-                    BankruptcyReason.GracePeriodExpired,
-                    world.Ledger.CurrentBalance));
+                if (wasWarningActive)
+                {
+                    world.Hotel.ClearInsolvencyWarning();
+                    context.Emit(new InsolvencyClearedEvent(context.CurrentGameMinute, world.Ledger.CurrentBalance));
+                }
+
+                return;
+            }
+
+            // Wave I Insolvency Ladder: Day 14 in overdraft triggers warning + 15-day countdown.
+            int recoveryDays = cfg.Challenge.InsolvencyRecoveryDays;
+            if (!world.Hotel.IsInsolvencyWarning)
+            {
+                if (world.Hotel.ConsecutiveOverdraftDays >= cfg.OverdraftGraceDays)
+                {
+                    if (recoveryDays <= 0)
+                    {
+                        if (!HasEligibleLoan(world, cfg))
+                        {
+                            world.Hotel.TriggerBankruptcy(BankruptcyReason.GracePeriodExpired);
+                            context.Emit(new BankruptcyTriggeredEvent(
+                                context.CurrentGameMinute,
+                                BankruptcyReason.GracePeriodExpired,
+                                world.Ledger.CurrentBalance));
+                        }
+                    }
+                    else
+                    {
+                        world.Hotel.SetInsolvencyState(true, recoveryDays);
+                        world.Hotel.ActivateCrisisRecovery(context.CurrentDay.DayIndex, cfg.Challenge.CrisisRecoveryDampingDays);
+                        context.Emit(new InsolvencyWarningEvent(
+                            context.CurrentGameMinute,
+                            world.Hotel.ConsecutiveOverdraftDays,
+                            recoveryDays,
+                            world.Ledger.CurrentBalance));
+                    }
+                }
+            }
+            else
+            {
+                int remaining = world.Hotel.InsolvencyRecoveryDaysRemaining - 1;
+                if (remaining <= 0)
+                {
+                    world.Hotel.SetInsolvencyState(true, 0);
+                    world.Hotel.TriggerBankruptcy(BankruptcyReason.InsolvencyCountdownExpired);
+                    context.Emit(new BankruptcyTriggeredEvent(
+                        context.CurrentGameMinute,
+                        BankruptcyReason.InsolvencyCountdownExpired,
+                        world.Ledger.CurrentBalance));
+                }
+                else
+                {
+                    world.Hotel.SetInsolvencyState(true, remaining);
+                }
             }
         }
 

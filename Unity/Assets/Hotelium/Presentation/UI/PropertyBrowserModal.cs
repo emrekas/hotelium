@@ -31,10 +31,13 @@ namespace Hotelium.Presentation.UI
 
         private SourceTab _activeTab = SourceTab.LocalDemo;
         private PropertyStartMode _startMode = PropertyStartMode.AutoPlaceImportedRooms;
+        private DifficultyPreset _selectedDifficulty = DifficultyPreset.Normal;
         private bool _isBusy;
 
         private Button _btnStartEmpty;
         private Button _btnStartAuto;
+        private Button[] _difficultyButtons = Array.Empty<Button>();
+        private Text _difficultySummaryLabel;
         private Button _tabDemo;
         private Button _tabApaleo;
         private Button _tabCached;
@@ -63,6 +66,7 @@ namespace Hotelium.Presentation.UI
             if (root.Bootstrap != null)
             {
                 _startMode = root.Bootstrap.DefaultStartMode;
+                _selectedDifficulty = root.Bootstrap.DefaultDifficulty;
             }
 
             RectTransform backdrop = UiFactory.CreateModalBackdrop("PropertyBrowserBackdrop", parent);
@@ -72,7 +76,7 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(900f, 670f);
+            modal.sizeDelta = new Vector2(920f, 720f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
             var col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(20, 20, 16, 18));
@@ -92,6 +96,25 @@ namespace Hotelium.Presentation.UI
             _btnStartEmpty = UiFactory.CreateButton("ModeEmpty", modeCard, "Empty Grid + Starter Stub", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetStartMode(PropertyStartMode.EmptyGridWithStarterStub), 11, 210f, 26f);
             _btnStartAuto = UiFactory.CreateButton("ModeAuto", modeCard, "Auto-Place + Starter Team", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetStartMode(PropertyStartMode.AutoPlaceImportedRooms), 11, 226f, 26f, UiTheme.BorderAccent);
 
+            // Difficulty Preset Selector (4 chips + one-line knob summary)
+            RectTransform diffCard = UiFactory.CreateCard("DifficultyCard", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(10, 10, 8, 8), 5f);
+            RectTransform diffRow = UiFactory.CreateRow("DiffRow", diffCard, 6f);
+            Text diffLbl = UiFactory.CreateLabel("DiffLbl", diffRow, "Difficulty:", UiTheme.FontSmall, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(diffLbl.gameObject, minWidth: 130f, prefWidth: 136f, prefHeight: 26f);
+
+            var presets = new[] { DifficultyPreset.Relaxed, DifficultyPreset.Normal, DifficultyPreset.Hard, DifficultyPreset.Tycoon };
+            _difficultyButtons = new Button[presets.Length];
+            for (int i = 0; i < presets.Length; i++)
+            {
+                DifficultyPreset captured = presets[i];
+                Button btn = UiFactory.CreateButton("Diff_" + captured, diffRow, UiTheme.FormatDifficulty(captured), UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetDifficulty(captured), 11, 0f, 26f);
+                UiFactory.SetLayout(btn.gameObject, flexWidth: 1f);
+                _difficultyButtons[i] = btn;
+            }
+
+            _difficultySummaryLabel = UiFactory.CreateLabel("DiffSummary", diffCard, UiTheme.GetDifficultySummary(_selectedDifficulty), UiTheme.FontCaption, UiTheme.TextMuted);
+            UiFactory.SetLayout(_difficultySummaryLabel.gameObject, prefHeight: 16f);
+
             // Source tabs
             RectTransform tabRow = UiFactory.CreateRow("Tabs", col, 6f);
             _tabDemo = UiFactory.CreateButton("TabDemo", tabRow, "Local Demo", UiTheme.AccentActive, UiTheme.TextPrimary, () => SwitchTab(SourceTab.LocalDemo), 12, 160f, 32f, UiTheme.BorderAccent);
@@ -109,6 +132,7 @@ namespace Hotelium.Presentation.UI
             BuildCachedPane(paneArea);
 
             UpdateStartModeHighlights();
+            UpdateDifficultyHighlights();
             SwitchTab(SourceTab.LocalDemo);
             _backdropGo.SetActive(false);
         }
@@ -247,6 +271,34 @@ namespace Hotelium.Presentation.UI
             UpdateStartModeHighlights();
         }
 
+        private void SetDifficulty(DifficultyPreset preset)
+        {
+            _selectedDifficulty = preset;
+            UpdateDifficultyHighlights();
+        }
+
+        private void UpdateDifficultyHighlights()
+        {
+            var presets = new[] { DifficultyPreset.Relaxed, DifficultyPreset.Normal, DifficultyPreset.Hard, DifficultyPreset.Tycoon };
+            for (int i = 0; i < _difficultyButtons.Length && i < presets.Length; i++)
+            {
+                bool active = _selectedDifficulty == presets[i];
+                Color accent = UiTheme.GetDifficultyColor(presets[i]);
+                Color bg = UiTheme.GetDifficultyBgColor(presets[i]);
+                UiFactory.SetButtonStyle(
+                    _difficultyButtons[i],
+                    active ? bg : UiTheme.BtnNeutral,
+                    active ? accent : UiTheme.TextSecondary,
+                    active ? accent : UiTheme.BorderSubtle);
+            }
+
+            if (_difficultySummaryLabel != null)
+            {
+                _difficultySummaryLabel.text = UiTheme.GetDifficultySummary(_selectedDifficulty);
+                _difficultySummaryLabel.color = UiTheme.GetDifficultyColor(_selectedDifficulty);
+            }
+        }
+
         private void UpdateStartModeHighlights()
         {
             UiFactory.SetButtonStyle(
@@ -294,7 +346,7 @@ namespace Hotelium.Presentation.UI
             if (bootstrap == null) return;
 
             bootstrap.SwitchProvider(false);
-            CommandResult res = bootstrap.StartLocalDemoGame(propertyId, 42UL, _startMode, SimulationSpeed.Normal1x);
+            CommandResult res = bootstrap.StartLocalDemoGame(propertyId, 42UL, _startMode, SimulationSpeed.Normal1x, _selectedDifficulty);
             if (!res.IsSuccess)
             {
                 _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
@@ -469,7 +521,7 @@ namespace Hotelium.Presentation.UI
                     return;
                 }
 
-                CommandResult start = _root.Game.StartNewGameFromSnapshot(imp.Value, 42UL, _startMode, SimulationSpeed.Normal1x);
+                CommandResult start = _root.Game.StartNewGameFromSnapshot(imp.Value, 42UL, _startMode, SimulationSpeed.Normal1x, true, true, _selectedDifficulty);
                 if (!start.IsSuccess)
                 {
                     _apaleoStatusLabel.text = "Start failed: " + start.ErrorMessage;
@@ -550,7 +602,7 @@ namespace Hotelium.Presentation.UI
                     return;
                 }
 
-                CommandResult start = _root.Game.StartNewGameFromSnapshot(loadRes.Value, 42UL, _startMode, SimulationSpeed.Normal1x);
+                CommandResult start = _root.Game.StartNewGameFromSnapshot(loadRes.Value, 42UL, _startMode, SimulationSpeed.Normal1x, true, true, _selectedDifficulty);
                 if (!start.IsSuccess)
                 {
                     _root.ShowToast(start.ErrorMessage, ToastSeverity.Error);

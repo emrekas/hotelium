@@ -51,6 +51,28 @@ namespace Hotelium.Application.Queries
         public float DirectSharePct { get; set; } = 50f;
         public int PrestigePoints { get; set; }
         public int ActiveIncidentCount { get; set; }
+
+        // Wave I challenge, cash-flow pressure, insolvency, macro & compliance read-model fields
+        public DifficultyPreset Difficulty { get; set; } = DifficultyPreset.Normal;
+        public decimal ProjectedDailyNetCashFlow { get; set; }
+        public decimal DailyRentAmount { get; set; }
+        public decimal DailyUtilitiesAmount { get; set; }
+        public decimal DailyPropertyTaxAccrual { get; set; }
+        public decimal DailyInterestAmount { get; set; }
+        public decimal DailyInspectionFinesAmount { get; set; }
+        public decimal TotalRenovationSpend { get; set; }
+        public bool InsolvencyWarningActive { get; set; }
+        public int InsolvencyDaysRemaining { get; set; }
+        public int ConsecutiveNegativeDays { get; set; }
+        public decimal OverdraftInterestRateDaily { get; set; } = 0.01m;
+        public EconomicPhase EconomicPhase { get; set; } = EconomicPhase.Normal;
+        public float MacroDemandMultiplier { get; set; } = 1.0f;
+        public float MacroWageMultiplier { get; set; } = 1.0f;
+        public string EconomicForecast { get; set; } = string.Empty;
+        public int NextInspectionDayNumber { get; set; }
+        public int UnresolvedViolationCount { get; set; }
+        public bool CrisisRecoveryActive { get; set; }
+        public int CrisisRecoveryDaysRemaining { get; set; }
     }
 
     public sealed class DoorDto
@@ -90,6 +112,9 @@ namespace Hotelium.Application.Queries
         public IReadOnlyList<string> InstalledFurnitureKeys { get; set; } = Array.Empty<string>();
         public float RoomQualityScore { get; set; } = 50f;
         public int RoomQualityStars { get; set; } = 3;
+        public float ConditionScore { get; set; } = 100f;
+        public decimal RenovationQuote { get; set; }
+        public bool IsRenovationBoostActive { get; set; }
     }
 
     public sealed class FloorGridReadModel
@@ -190,6 +215,11 @@ namespace Hotelium.Application.Queries
         public TaskId? CurrentTaskId { get; set; }
         public OperationalTaskType? CurrentTaskType { get; set; }
         public PlacedRoomId? TargetPlacedRoomId { get; set; }
+        public bool PoachRiskActive { get; set; }
+        public int PoachExpiresOnDayNumber { get; set; }
+        public string PoachRivalId { get; set; } = string.Empty;
+        public decimal PoachOfferSalary { get; set; }
+        public int RetentionProtectedUntilDayNumber { get; set; }
     }
 
     public sealed class EmployeeCandidateDto
@@ -292,6 +322,21 @@ namespace Hotelium.Application.Queries
         public decimal TotalChannelCommissions { get; set; }
         public decimal TotalAncillaryRevenue { get; set; }
         public decimal TotalServiceRecovery { get; set; }
+
+        // Wave I cash-flow crunch & insolvency fields
+        public decimal ProjectedDailyNetCashFlow { get; set; }
+        public decimal DailyRentAmount { get; set; }
+        public decimal DailyUtilitiesAmount { get; set; }
+        public decimal DailyPropertyTaxAccrual { get; set; }
+        public decimal DailyInterestAmount { get; set; }
+        public decimal DailyInspectionFinesAmount { get; set; }
+        public decimal TotalRenovationSpend { get; set; }
+        public bool InsolvencyWarningActive { get; set; }
+        public int InsolvencyDaysRemaining { get; set; }
+        public int ConsecutiveNegativeDays { get; set; }
+        public decimal OverdraftInterestRateDaily { get; set; } = 0.01m;
+        public int RecentLoansInWindow { get; set; }
+        public decimal LoanCovenantSurchargePct { get; set; }
     }
 
     public sealed class LoanViewDto
@@ -332,6 +377,8 @@ namespace Hotelium.Application.Queries
         public int MaxConcurrentLoans { get; set; }
         public int ActiveLoanCount { get; set; }
         public decimal TotalRemainingDebt { get; set; }
+        public int RecentLoansInWindow { get; set; }
+        public decimal NextLoanCovenantSurchargePct { get; set; }
         public IReadOnlyList<LoanViewDto> Loans { get; set; } = Array.Empty<LoanViewDto>();
         public IReadOnlyList<LoanOfferDto> Offers { get; set; } = Array.Empty<LoanOfferDto>();
     }
@@ -373,6 +420,16 @@ namespace Hotelium.Application.Queries
         public string ActiveCalendarEvent { get; set; } = string.Empty;
         public IReadOnlyList<CalendarEventViewDto> UpcomingEvents { get; set; } = Array.Empty<CalendarEventViewDto>();
         public decimal Goppar { get; set; }
+
+        // Wave I rivals, macro cycle & compliance
+        public float PlayerMarketShare { get; set; } = 0.25f;
+        public float RivalDemandShareMultiplier { get; set; } = 1.0f;
+        public IReadOnlyList<RivalHotelDto> Rivals { get; set; } = Array.Empty<RivalHotelDto>();
+        public EconomicPhase EconomicPhase { get; set; } = EconomicPhase.Normal;
+        public float MacroDemandMultiplier { get; set; } = 1.0f;
+        public float MacroWageMultiplier { get; set; } = 1.0f;
+        public string EconomicForecast { get; set; } = string.Empty;
+        public ComplianceReadModel Compliance { get; set; } = new ComplianceReadModel();
     }
 
     public sealed class GuestReviewDto
@@ -457,6 +514,9 @@ namespace Hotelium.Application.Queries
         public int? TargetTileX { get; set; }
         public int? TargetTileY { get; set; }
         public bool LowMoraleWarning { get; set; }
+        public bool PoachRiskActive { get; set; }
+        public int PoachExpiresOnDayNumber { get; set; }
+        public decimal PoachOfferSalary { get; set; }
     }
 
     public sealed class GuestProxyDto
@@ -554,6 +614,7 @@ namespace Hotelium.Application.Queries
         public int DayNumber { get; set; }
         public string EventType { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
+        public bool RequiresAutoPause { get; set; }
     }
 
     public sealed class GameOverSummaryDto
@@ -592,6 +653,8 @@ namespace Hotelium.Application.Queries
         public int DayNumber { get; set; }
         public bool StoppedDueToBankruptcy { get; set; }
         public int EventsPublished { get; set; }
+        public bool RequiresAutoPause { get; set; }
+        public IReadOnlyList<string> CriticalAlerts { get; set; } = Array.Empty<string>();
     }
 
     public sealed class SaveRecoveryInfoDto
@@ -682,6 +745,14 @@ namespace Hotelium.Application.Queries
         public string TopPositiveDriver { get; set; } = string.Empty;
         public string TopNegativeDriver { get; set; } = string.Empty;
         public string SuggestedTip { get; set; } = string.Empty;
+        public decimal DailyRentAmount { get; set; }
+        public decimal DailyUtilitiesAmount { get; set; }
+        public decimal DailyPropertyTaxAccrual { get; set; }
+        public decimal DailyInterestAmount { get; set; }
+        public decimal DailyInspectionFinesAmount { get; set; }
+        public bool InsolvencyWarningActive { get; set; }
+        public int InsolvencyDaysRemaining { get; set; }
+        public EconomicPhase EconomicPhase { get; set; } = EconomicPhase.Normal;
     }
 
     public sealed class RoomBlueprintDto
@@ -694,5 +765,70 @@ namespace Hotelium.Application.Queries
         public int Height { get; set; }
         public IReadOnlyList<string> InstalledFurnitureKeys { get; set; } = Array.Empty<string>();
         public decimal EstimatedCost { get; set; }
+    }
+
+    public sealed class RivalActionDto
+    {
+        public RivalActionKind Kind { get; set; }
+        public int OccurredOnDayNumber { get; set; }
+        public float Magnitude { get; set; }
+        public int DurationDays { get; set; }
+        public Guid? TargetEmployeeId { get; set; }
+        public string PublicDescription { get; set; } = string.Empty;
+    }
+
+    public sealed class RivalHotelDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public RivalArchetype Archetype { get; set; }
+        public float Stars { get; set; }
+        public decimal BaseRate { get; set; }
+        public decimal CurrentRate { get; set; }
+        public decimal OperatingCostFloor { get; set; }
+        public float Occupancy { get; set; }
+        public float MarketShare { get; set; }
+        public float PricingAggressiveness { get; set; }
+        public RivalActionKind ActiveAction { get; set; }
+        public int ActiveActionUntilDayNumber { get; set; }
+        public bool IsCounterPromoActive { get; set; }
+        public int CounterPromoUntilDayNumber { get; set; }
+        public int? LastMatchedDayNumber { get; set; }
+        public IReadOnlyList<RivalActionDto> RecentActions { get; set; } = Array.Empty<RivalActionDto>();
+    }
+
+    public sealed class ComplianceViolationDto
+    {
+        public Guid Id { get; set; }
+        public InspectionType Type { get; set; }
+        public int Severity { get; set; }
+        public decimal CurrentDailyFine { get; set; }
+        public decimal EstimatedRemediationCost { get; set; }
+        public int IssuedOnDayNumber { get; set; }
+        public int DaysOpen { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public bool IsResolved { get; set; }
+    }
+
+    public sealed class InspectionRecordDto
+    {
+        public Guid Id { get; set; }
+        public int DayNumber { get; set; }
+        public InspectionType Type { get; set; }
+        public int Score { get; set; }
+        public bool Passed { get; set; }
+        public string Summary { get; set; } = string.Empty;
+    }
+
+    public sealed class ComplianceReadModel
+    {
+        public int NextInspectionDayNumber { get; set; }
+        public InspectionType NextInspectionType { get; set; }
+        public int? LastInspectionScore { get; set; }
+        public int? LastInspectionDayNumber { get; set; }
+        public int UnresolvedViolationCount { get; set; }
+        public decimal TotalDailyFines { get; set; }
+        public IReadOnlyList<ComplianceViolationDto> Violations { get; set; } = Array.Empty<ComplianceViolationDto>();
+        public IReadOnlyList<InspectionRecordDto> History { get; set; } = Array.Empty<InspectionRecordDto>();
     }
 }

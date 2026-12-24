@@ -34,6 +34,11 @@ namespace Hotelium.Presentation.UI
         private RectTransform _forecastBadge;
         private Text _forecastEventsLabel;
 
+        // Persistent Macro Economy Banner
+        private RectTransform _macroPhaseBadge;
+        private Text _macroMultLabel;
+        private Text _macroForecastLabel;
+
         private sealed class RateRowWidgets
         {
             public RoomTypeId Id;
@@ -68,6 +73,15 @@ namespace Hotelium.Presentation.UI
             _forecastBadge = UiFactory.CreateBadge("FcBadge", fcTop, "SUN", UiTheme.BgCard, UiTheme.AccentGold, 10, 19f, UiIcons.WeatherSun);
             _forecastEventsLabel = UiFactory.CreateLabel("FcEvents", fcTop, "No upcoming holiday events", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Normal, wrap: true);
             UiFactory.SetLayout(_forecastEventsLabel.gameObject, flexWidth: 1f, minHeight: 18f);
+
+            // Macro Economy & Forecast banner
+            RectTransform macroCard = UiFactory.CreateCard("MacroStrip", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 8, 8), 3f);
+            RectTransform mTop = UiFactory.CreateRow("MTop", macroCard, 6f);
+            _macroPhaseBadge = UiFactory.CreateBadge("MacroBadge", mTop, "NORMAL", UiTheme.BgCard, UiTheme.TextSecondary, 9, 18f);
+            _macroMultLabel = UiFactory.CreateLabel("MacroMult", mTop, "Demand 1.00\u00D7  \u00B7  Wages 1.00\u00D7", UiTheme.FontCaption, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_macroMultLabel.gameObject, flexWidth: 1f, prefHeight: 16f);
+            _macroForecastLabel = UiFactory.CreateLabel("MacroForecast", macroCard, string.Empty, UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Normal, wrap: true);
+            UiFactory.SetLayout(_macroForecastLabel.gameObject, minHeight: 14f);
 
             // Booking Channel Mix card (Direct vs OTA slider)
             RectTransform channelCard = UiFactory.CreateCard("ChannelMixCard", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(12, 12, 9, 9), 5f);
@@ -140,6 +154,15 @@ namespace Hotelium.Presentation.UI
             }
             _forecastEventsLabel.text = fcText.Length > 0 ? fcText.ToString() : "No upcoming holiday events";
 
+            // Update Macro Economy & Forecast banner
+            UiFactory.SetBadgeText(
+                _macroPhaseBadge,
+                UiTheme.FormatEconomicPhaseShort(market.EconomicPhase),
+                UiTheme.GetEconomicPhaseBgColor(market.EconomicPhase),
+                UiTheme.GetEconomicPhaseColor(market.EconomicPhase));
+            _macroMultLabel.text = "Demand " + market.MacroDemandMultiplier.ToString("0.00") + "\u00D7  \u00B7  Wages " + market.MacroWageMultiplier.ToString("0.00") + "\u00D7  \u00B7  Share " + (market.PlayerMarketShare * 100f).ToString("0") + "%";
+            _macroForecastLabel.text = string.IsNullOrEmpty(market.EconomicForecast) ? "Stable macroeconomic conditions." : market.EconomicForecast;
+
             // Update Booking Channel Mix card
             ChannelMixDto mix = game.GetChannelMix();
             float serverOta = mix != null ? mix.OtaSharePercent : market.OtaSharePercent;
@@ -157,11 +180,11 @@ namespace Hotelium.Presentation.UI
             }
             _feeTradeoffLabel.text = "Direct (" + directFee.ToString("0") + "% fee) vs OTA (" + otaFee.ToString("0") + "% fee)  \u00B7  Demand boost " + boost.ToString("0.00") + "x";
 
-            string sig = BuildSignature(market);
+            string sig = BuildSignature(market, game.GetKpiSummary().DayNumber);
             if (force || sig != _lastStructureSig)
             {
                 _lastStructureSig = sig;
-                RebuildContent(market, sym);
+                RebuildContent(market, sym, game.GetKpiSummary().DayNumber);
                 return;
             }
 
@@ -171,7 +194,7 @@ namespace Hotelium.Presentation.UI
             UpdateSegmentBars(market.SegmentShares);
         }
 
-        private static string BuildSignature(MarketDashboardReadModel market)
+        private static string BuildSignature(MarketDashboardReadModel market, int currentDay)
         {
             var sb = new System.Text.StringBuilder();
             if (market.RoomTypePricing != null)
@@ -192,10 +215,35 @@ namespace Hotelium.Presentation.UI
                 }
             }
 
+            sb.Append("|R:");
+            if (market.Rivals != null)
+            {
+                for (int i = 0; i < market.Rivals.Count; i++)
+                {
+                    RivalHotelDto r = market.Rivals[i];
+                    sb.Append(r.Id).Append(':')
+                        .Append(r.CurrentRate.ToString("0")).Append(':')
+                        .Append(Mathf.RoundToInt(r.MarketShare * 100f)).Append(':')
+                        .Append((int)r.ActiveAction).Append(':')
+                        .Append(r.ActiveActionUntilDayNumber - currentDay).Append(':')
+                        .Append(r.IsCounterPromoActive ? '1' : '0').Append(';');
+                }
+            }
+
+            ComplianceReadModel comp = market.Compliance;
+            sb.Append("|C:");
+            if (comp != null)
+            {
+                sb.Append(comp.NextInspectionDayNumber).Append(':')
+                    .Append(comp.UnresolvedViolationCount).Append(':')
+                    .Append(comp.TotalDailyFines.ToString("0")).Append(':');
+                sb.Append(comp.History != null ? comp.History.Count : 0);
+            }
+
             return sb.ToString();
         }
 
-        private void RebuildContent(MarketDashboardReadModel market, string sym)
+        private void RebuildContent(MarketDashboardReadModel market, string sym, int currentDay)
         {
             UiFactory.ClearChildren(_scrollContent);
             _rateRows.Clear();
@@ -247,6 +295,191 @@ namespace Hotelium.Presentation.UI
 
                     _segmentRows[seg.Segment] = new SegmentWidgets { Bar = bar, ShareLabel = pctLbl };
                 }
+            }
+
+            // Section 4: Local Rivals Comparison & Counterplay
+            BuildRivalsSection(market, sym, currentDay);
+
+            // Section 5: Municipal Compliance & Inspections
+            BuildComplianceSection(market.Compliance, sym, currentDay);
+        }
+
+        private void BuildRivalsSection(MarketDashboardReadModel market, string sym, int currentDay)
+        {
+            RectTransform rivHdrRow = UiFactory.CreateRow("RivHdrRow", _scrollContent, 6f);
+            Text rivHdr = UiFactory.CreateLabel("RivHdr", rivHdrRow, "LOCAL RIVALS & COUNTERPLAY", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(rivHdr.gameObject, flexWidth: 1f, prefHeight: 20f);
+            UiFactory.CreateBadge("PlayerShare", rivHdrRow, "You: " + (market.PlayerMarketShare * 100f).ToString("0") + "% share", UiTheme.InfoBg, UiTheme.Info, 9, 18f);
+
+            IReadOnlyList<RivalHotelDto> rivals = market.Rivals;
+            if (rivals == null || rivals.Count == 0)
+            {
+                RectTransform emptyCard = UiFactory.CreateCard("NoRivals", _scrollContent, UiTheme.BgCardAlt, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 2f);
+                Text emptyTxt = UiFactory.CreateLabel("Txt", emptyCard, "No active local rivals in this difficulty tier.", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleCenter);
+                UiFactory.SetLayout(emptyTxt.gameObject, prefHeight: 18f);
+                return;
+            }
+
+            for (int i = 0; i < rivals.Count; i++)
+            {
+                RivalHotelDto r = rivals[i];
+                bool aggressive = r.ActiveAction != RivalActionKind.None && r.ActiveActionUntilDayNumber >= currentDay;
+                Color border = aggressive ? UiTheme.Warning : UiTheme.BorderCard;
+                RectTransform card = UiFactory.CreateCard("Rival_" + i, _scrollContent, UiTheme.BgCard, border, new RectOffset(10, 10, 8, 8), 5f, false, aggressive ? UiTheme.Warning : (Color?)null);
+
+                RectTransform top = UiFactory.CreateRow("Top", card, 6f);
+                Text rName = UiFactory.CreateLabel("Name", top, r.Name, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.SetLayout(rName.gameObject, flexWidth: 1f, prefHeight: 18f);
+                UiFactory.CreateBadge("Arch", top, UiTheme.FormatRivalArchetype(r.Archetype), UiTheme.PurpleBg, UiTheme.Purple, 9, 17f);
+                UiFactory.CreateBadge("Stars", top, r.Stars.ToString("0.0") + "/5", UiTheme.WarningBg, UiTheme.AccentGold, 9, 17f, UiIcons.Star);
+
+                int daysLeft = Mathf.Max(0, r.ActiveActionUntilDayNumber - currentDay);
+                string actionTxt = aggressive
+                    ? (UiTheme.FormatRivalAction(r.ActiveAction) + " (" + daysLeft + "d)")
+                    : "Steady";
+                Text stats = UiFactory.CreateLabel(
+                    "Stats",
+                    card,
+                    "ADR " + UiTheme.FormatMoney(r.CurrentRate, sym) +
+                    "  \u00B7  Occ " + r.Occupancy.ToString("0") + "%" +
+                    "  \u00B7  Share " + (r.MarketShare * 100f).ToString("0") + "%" +
+                    "  \u00B7  " + actionTxt,
+                    UiTheme.FontCaption,
+                    aggressive ? UiTheme.Warning : UiTheme.TextSecondary);
+                UiFactory.SetLayout(stats.gameObject, prefHeight: 16f);
+
+                string rivalId = r.Id;
+                string rivalName = r.Name;
+                RectTransform actRow = UiFactory.CreateRow("Actions", card, 6f);
+                Button matchBtn = UiFactory.CreateButton("Match_" + i, actRow, "Match Rate", UiTheme.AccentSoft, UiTheme.TextPrimary, () => OnMatchRivalRate(rivalId, rivalName), 10, 0f, 24f, UiTheme.BorderAccent);
+                UiFactory.SetLayout(matchBtn.gameObject, flexWidth: 1f);
+
+                bool promoOn = r.IsCounterPromoActive;
+                Button promoBtn = UiFactory.CreateButton(
+                    "Promo_" + i,
+                    actRow,
+                    promoOn ? "Promo Active" : "Counter Promo",
+                    promoOn ? UiTheme.SuccessBtn : UiTheme.WarningBtn,
+                    UiTheme.TextPrimary,
+                    () => OnCounterPromo(rivalId, rivalName),
+                    10,
+                    0f,
+                    24f,
+                    promoOn ? UiTheme.Success : UiTheme.Warning);
+                UiFactory.SetLayout(promoBtn.gameObject, flexWidth: 1f);
+                promoBtn.interactable = !promoOn;
+            }
+        }
+
+        private void BuildComplianceSection(ComplianceReadModel comp, string sym, int currentDay)
+        {
+            RectTransform hdrRow = UiFactory.CreateRow("CompHdrRow", _scrollContent, 6f);
+            Text compHdr = UiFactory.CreateLabel("CompHdr", hdrRow, "MUNICIPAL COMPLIANCE & INSPECTIONS", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(compHdr.gameObject, flexWidth: 1f, prefHeight: 20f);
+
+            if (comp == null) return;
+            int daysUntil = Math.Max(0, comp.NextInspectionDayNumber - currentDay);
+            string nextTxt = comp.NextInspectionDayNumber > 0
+                ? ("Next: " + UiTheme.FormatInspectionType(comp.NextInspectionType) + " (D" + comp.NextInspectionDayNumber + ", " + daysUntil + "d)")
+                : "Next: TBD";
+            UiFactory.CreateBadge("NextInsp", hdrRow, nextTxt, UiTheme.AccentSoft, UiTheme.Info, 9, 18f);
+
+            RectTransform summaryCard = UiFactory.CreateCard("CompSummary", _scrollContent, UiTheme.BgCardAlt, comp.UnresolvedViolationCount > 0 ? UiTheme.Danger : UiTheme.BorderCard, new RectOffset(10, 10, 8, 8), 4f);
+            string lastScoreStr = comp.LastInspectionScore.HasValue ? (comp.LastInspectionScore.Value + "/100 (D" + comp.LastInspectionDayNumber + ")") : "None yet";
+            Text meta = UiFactory.CreateLabel(
+                "CompMeta",
+                summaryCard,
+                "Last Score: " + lastScoreStr +
+                "  \u00B7  Open Violations: " + comp.UnresolvedViolationCount +
+                "  \u00B7  Daily Fines: " + UiTheme.FormatMoney(comp.TotalDailyFines, sym),
+                UiTheme.FontCaption,
+                comp.UnresolvedViolationCount > 0 ? UiTheme.Danger : UiTheme.TextSecondary);
+            UiFactory.SetLayout(meta.gameObject, prefHeight: 16f);
+
+            if (comp.History != null && comp.History.Count > 0)
+            {
+                RectTransform histRow = UiFactory.CreateRow("HistRow", summaryCard, 4f);
+                int startIdx = Math.Max(0, comp.History.Count - 4);
+                for (int i = comp.History.Count - 1; i >= startIdx; i--)
+                {
+                    InspectionRecordDto rec = comp.History[i];
+                    UiFactory.CreateBadge(
+                        "H_" + i,
+                        histRow,
+                        "D" + rec.DayNumber + " " + rec.Score + (rec.Passed ? " OK" : " FAIL"),
+                        rec.Passed ? UiTheme.SuccessBg : UiTheme.DangerBg,
+                        rec.Passed ? UiTheme.Success : UiTheme.Danger,
+                        9,
+                        16f);
+                }
+            }
+
+            if (comp.Violations != null)
+            {
+                for (int i = 0; i < comp.Violations.Count; i++)
+                {
+                    ComplianceViolationDto v = comp.Violations[i];
+                    if (v.IsResolved) continue;
+                    RectTransform vCard = UiFactory.CreateCard("Viol_" + i, _scrollContent, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(10, 10, 7, 7), 4f, true, UiTheme.Danger);
+                    RectTransform vInfo = UiFactory.CreateColumn("Info", vCard, 2f);
+                    UiFactory.SetLayout(vInfo.gameObject, flexWidth: 1f);
+                    Text vTitle = UiFactory.CreateLabel("Title", vInfo, UiTheme.FormatInspectionType(v.Type) + " Violation (Sev " + v.Severity + ", " + v.DaysOpen + "d)", UiTheme.FontCaption, UiTheme.Danger, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    UiFactory.SetLayout(vTitle.gameObject, prefHeight: 15f);
+                    Text vBody = UiFactory.CreateLabel("Body", vInfo, v.Reason + "  \u00B7  Fine " + UiTheme.FormatMoney(v.CurrentDailyFine, sym) + "/d", UiTheme.FontCaption, UiTheme.TextPrimary, wrap: true);
+                    UiFactory.SetLayout(vBody.gameObject, minHeight: 16f);
+
+                    Guid violId = v.Id;
+                    UiFactory.CreateButton(
+                        "Resolve_" + i,
+                        vCard,
+                        "Resolve\n" + UiTheme.FormatMoney(v.EstimatedRemediationCost, sym),
+                        UiTheme.SuccessBtn,
+                        UiTheme.TextPrimary,
+                        () => OnResolveViolation(violId),
+                        9,
+                        86f,
+                        34f,
+                        UiTheme.Success);
+                }
+            }
+        }
+
+        private void OnMatchRivalRate(string rivalId, string rivalName)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.MatchRivalRate(rivalId);
+            if (!res.IsSuccess) _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            else
+            {
+                _root.ShowToast("Matched rate of " + rivalName + ".", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnCounterPromo(string rivalId, string rivalName)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.LaunchCounterPromo(rivalId);
+            if (!res.IsSuccess) _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            else
+            {
+                _root.ShowToast("Launched counter-promo against " + rivalName + ".", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnResolveViolation(Guid violationId)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.ResolveInspectionViolation(violationId);
+            if (!res.IsSuccess) _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            else
+            {
+                _root.ShowToast("Inspection violation resolved.", ToastSeverity.Success);
+                _root.NotifyStateChanged();
             }
         }
 

@@ -37,8 +37,10 @@ namespace Hotelium.Presentation.UI
         // Left identity cluster
         private Text _hotelNameLabel;
         private RectTransform _tierBadge;
+        private RectTransform _recoveryBadge;
         private RectTransform _starBadge;
         private RectTransform _weatherChip;
+        private RectTransform _macroChip;
 
         // Center 5 KPI pills
         private RectTransform _cashContainer;
@@ -88,9 +90,11 @@ namespace Hotelium.Presentation.UI
         private bool _labelsVisible = true;
         private HoteliumAudioManager _subscribedAudio;
 
-        // Overdraft warning strip (shown only when cash < 0)
+        // Overdraft / Insolvency warning strip (shown when cash < 0 or InsolvencyWarningActive)
         private GameObject _overdraftBanner;
+        private Image _overdraftBannerBorder;
         private Text _overdraftBannerText;
+        private bool _insolvencyPulsing;
 
         // Animated cash counter & floating delta state
         private bool _hasCashBaseline;
@@ -134,18 +138,21 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // --- LEFT CLUSTER: Identity + Star pill + Tier + Weather/Event chip ---
+            // --- LEFT CLUSTER: Identity + Star pill + Tier + Weather/Macro chips ---
             RectTransform idCluster = UiFactory.CreateColumn("IdentityCluster", fill, 2f);
-            UiFactory.SetLayout(idCluster.gameObject, minWidth: 224f, prefWidth: 266f);
+            UiFactory.SetLayout(idCluster.gameObject, minWidth: 274f, prefWidth: 318f);
 
-            RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 6f, TextAnchor.MiddleLeft);
-            _hotelNameLabel = UiFactory.CreateLabel("HotelName", idTopRow, "Hotelium", 15, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_hotelNameLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
+            RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 5f, TextAnchor.MiddleLeft);
+            _hotelNameLabel = UiFactory.CreateLabel("HotelName", idTopRow, "Hotelium", 14, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.SetLayout(_hotelNameLabel.gameObject, flexWidth: 1f, prefHeight: 19f);
+            _recoveryBadge = UiFactory.CreateBadge("RecoveryBadge", idTopRow, "REC 0d", UiTheme.SuccessBg, UiTheme.Success, 8, 16f);
+            _recoveryBadge.gameObject.SetActive(false);
             _tierBadge = UiFactory.CreateBadge("TierBadge", idTopRow, "T1", UiTheme.AccentSoft, UiTheme.Info, 9, 17f);
 
-            RectTransform idBotRow = UiFactory.CreateRow("Bot", idCluster, 5f, TextAnchor.MiddleLeft);
-            _starBadge = UiFactory.CreateBadge("StarBadge", idBotRow, "3.0 / 5", UiTheme.WarningBg, UiTheme.AccentGold, 10, 18f, UiIcons.Star);
-            _weatherChip = UiFactory.CreateBadge("WeatherChip", idBotRow, "SUN", UiTheme.BgCard, UiTheme.TextSecondary, 10, 18f, UiIcons.WeatherSun);
+            RectTransform idBotRow = UiFactory.CreateRow("Bot", idCluster, 4f, TextAnchor.MiddleLeft);
+            _starBadge = UiFactory.CreateBadge("StarBadge", idBotRow, "3.0 / 5", UiTheme.WarningBg, UiTheme.AccentGold, 9, 17f, UiIcons.Star);
+            _weatherChip = UiFactory.CreateBadge("WeatherChip", idBotRow, "SUN", UiTheme.BgCard, UiTheme.TextSecondary, 9, 17f, UiIcons.WeatherSun);
+            _macroChip = UiFactory.CreateBadge("MacroChip", idBotRow, "NORMAL", UiTheme.BgCard, UiTheme.TextSecondary, 9, 17f);
 
             // Flexible spacer centers the 5 KPI cards cleanly
             RectTransform leftSpacer = UiFactory.CreateRect("LeftSpacer", fill);
@@ -154,8 +161,8 @@ namespace Hotelium.Presentation.UI
             // --- CENTER CLUSTER: <= 5 crisp KPI pill cards ---
             RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 6f, TextAnchor.MiddleCenter);
 
-            // 1. Cash (large bold Inter-Bold + P&L arrow/delta + OD chip)
-            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 198f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
+            // 1. Cash (large bold Inter-Bold + projected daily net cash flow /d + OD/INSOLV chip)
+            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 216f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
             RectTransform cashTop = UiFactory.CreateRow("Top", cashStack, 5f, TextAnchor.MiddleLeft);
             Text cashMicro = UiFactory.CreateLabel("Lbl", cashTop, "CASH", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(cashMicro.gameObject, prefHeight: 12f);
@@ -177,7 +184,7 @@ namespace Hotelium.Presentation.UI
             _overdraftChip.anchorMin = new Vector2(1f, 1f);
             _overdraftChip.anchorMax = new Vector2(1f, 1f);
             _overdraftChip.pivot = new Vector2(1f, 1f);
-            _overdraftChip.sizeDelta = new Vector2(28f, 13f);
+            _overdraftChip.sizeDelta = new Vector2(62f, 13f);
             _overdraftChip.anchoredPosition = new Vector2(-4f, -3f);
             _overdraftChip.gameObject.SetActive(false);
 
@@ -240,9 +247,10 @@ namespace Hotelium.Presentation.UI
             bannerPanel.anchorMin = new Vector2(0.5f, 1f);
             bannerPanel.anchorMax = new Vector2(0.5f, 1f);
             bannerPanel.pivot = new Vector2(0.5f, 1f);
-            bannerPanel.sizeDelta = new Vector2(820f, UiTheme.OverdraftBannerHeight);
+            bannerPanel.sizeDelta = new Vector2(880f, UiTheme.OverdraftBannerHeight);
             bannerPanel.anchoredPosition = new Vector2(0f, -(UiTheme.TopBarTotalHeight + 4f));
             _overdraftBanner = bannerPanel.gameObject;
+            _overdraftBannerBorder = bannerPanel.GetComponent<Image>();
 
             RectTransform bannerFill = UiFactory.GetPanelFill(bannerPanel);
             RectTransform bannerRow = UiFactory.CreateRow("Row", bannerFill, 6f, TextAnchor.MiddleCenter, new RectOffset(12, 12, 0, 0));
@@ -513,6 +521,18 @@ namespace Hotelium.Presentation.UI
                 _cashValue.color = (_cashNegative || rounded < 0m) ? UiTheme.Danger : UiTheme.TextPrimary;
             }
 
+            if (_insolvencyPulsing)
+            {
+                float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6.5f);
+                Color alertTint = Color.Lerp(UiTheme.Warning, UiTheme.Danger, pulse);
+                if (_overdraftBannerBorder != null) _overdraftBannerBorder.color = alertTint;
+                if (_overdraftChip != null && _overdraftChip.gameObject.activeSelf)
+                {
+                    Image chipImg = _overdraftChip.GetComponent<Image>();
+                    if (chipImg != null) chipImg.color = Color.Lerp(UiTheme.DangerBg, UiTheme.DangerBtn, pulse * 0.85f);
+                }
+            }
+
             for (int i = _floatingDeltas.Count - 1; i >= 0; i--)
             {
                 FloatingDelta d = _floatingDeltas[i];
@@ -542,8 +562,10 @@ namespace Hotelium.Presentation.UI
             {
                 _hotelNameLabel.text = "No Active Property";
                 UiFactory.SetBadgeText(_tierBadge, "--", UiTheme.BgCard, UiTheme.TextMuted);
+                if (_recoveryBadge != null) _recoveryBadge.gameObject.SetActive(false);
                 UiFactory.SetBadgeText(_starBadge, "0.0 / 5", UiTheme.BgCard, UiTheme.TextMuted);
                 UiFactory.SetBadgeText(_weatherChip, "SUN", UiTheme.BgCard, UiTheme.TextMuted);
+                UiFactory.SetBadgeText(_macroChip, "NORMAL", UiTheme.BgCard, UiTheme.TextMuted);
                 _cashValue.text = "\u2014";
                 _profitDeltaText.text = string.Empty;
                 if (_profitArrowImg != null) _profitArrowImg.gameObject.SetActive(false);
@@ -554,6 +576,7 @@ namespace Hotelium.Presentation.UI
                 _dayLabel.text = "DAY -";
                 _clockValue.text = "--:--";
                 _overdraftBanner.SetActive(false);
+                _insolvencyPulsing = false;
                 _overdraftChip.gameObject.SetActive(false);
                 if (_btnAutoPlace != null) _btnAutoPlace.interactable = false;
                 if (_btnExpandGrid != null) _btnExpandGrid.interactable = false;
@@ -574,14 +597,35 @@ namespace Hotelium.Presentation.UI
             // Left identity cluster
             _hotelNameLabel.text = string.IsNullOrEmpty(kpi.HotelName) ? kpi.ExternalCode : kpi.HotelName;
             UiFactory.SetBadgeText(_tierBadge, UiTheme.FormatTierShort(kpi.CurrentTier), UiTheme.AccentSoft, UiTheme.Info);
+            if (_recoveryBadge != null)
+            {
+                _recoveryBadge.gameObject.SetActive(kpi.CrisisRecoveryActive);
+                if (kpi.CrisisRecoveryActive)
+                {
+                    UiFactory.SetBadgeText(_recoveryBadge, "REC " + kpi.CrisisRecoveryDaysRemaining + "d", UiTheme.SuccessBg, UiTheme.Success);
+                }
+            }
+
             UiFactory.SetBadgeText(_starBadge, kpi.StarRating.ToString("0.0") + " / 5", UiTheme.WarningBg, UiTheme.AccentGold);
 
+            if (_macroChip != null)
+            {
+                string multSuffix = Mathf.Abs(kpi.MacroDemandMultiplier - 1f) >= 0.01f
+                    ? (" " + kpi.MacroDemandMultiplier.ToString("0.00") + "\u00D7")
+                    : string.Empty;
+                UiFactory.SetBadgeText(
+                    _macroChip,
+                    UiTheme.FormatEconomicPhaseShort(kpi.EconomicPhase) + multSuffix,
+                    UiTheme.GetEconomicPhaseBgColor(kpi.EconomicPhase),
+                    UiTheme.GetEconomicPhaseColor(kpi.EconomicPhase));
+            }
+
             string weatherText = UiTheme.FormatWeatherShort(kpi.TodayWeather);
-            if (kpi.IsWeekend) weatherText += " \u00B7 WKND";
+            if (kpi.IsWeekend) weatherText += " WKND";
             if (!string.IsNullOrEmpty(kpi.ActiveCalendarEvent))
             {
-                string shortEv = kpi.ActiveCalendarEvent.Length > 8 ? kpi.ActiveCalendarEvent.Substring(0, 8) : kpi.ActiveCalendarEvent;
-                weatherText += " \u00B7 " + shortEv;
+                string shortEv = kpi.ActiveCalendarEvent.Length > 6 ? kpi.ActiveCalendarEvent.Substring(0, 6) : kpi.ActiveCalendarEvent;
+                weatherText += " " + shortEv;
             }
 
             bool stormy = kpi.TodayWeather == WeatherCondition.Stormy || kpi.TodayWeather == WeatherCondition.Rainy;
@@ -619,20 +663,28 @@ namespace Hotelium.Presentation.UI
                 }
             }
 
-            _cashNegative = kpi.CashBalance < 0m || kpi.IsOverdraft;
+            bool insolvActive = kpi.InsolvencyWarningActive || kpi.IsOverdraft || kpi.CashBalance < 0m;
+            _cashNegative = insolvActive;
             _cashValue.color = _cashNegative ? UiTheme.Danger : UiTheme.TextPrimary;
-            _overdraftChip.gameObject.SetActive(kpi.IsOverdraft);
+            _overdraftChip.gameObject.SetActive(insolvActive && !kpi.IsBankrupt);
+            if (insolvActive && !kpi.IsBankrupt)
+            {
+                int daysLeft = kpi.InsolvencyWarningActive ? kpi.InsolvencyDaysRemaining : kpi.OverdraftDaysRemaining;
+                string chipTxt = kpi.InsolvencyWarningActive ? ("INSOLV " + daysLeft + "d") : ("OD " + daysLeft + "d");
+                UiFactory.SetBadgeText(_overdraftChip, chipTxt, UiTheme.DangerBg, UiTheme.Danger);
+            }
 
-            // Today P&L compact delta inside Cash pill
-            Color profitColor = kpi.TodayOperatingProfit > 0m
+            // Projected Daily Net Cash Flow compact delta inside Cash pill
+            decimal dailyNet = kpi.ProjectedDailyNetCashFlow != 0m ? kpi.ProjectedDailyNetCashFlow : kpi.TodayOperatingProfit;
+            Color profitColor = dailyNet > 0m
                 ? UiTheme.Success
-                : (kpi.TodayOperatingProfit < 0m ? UiTheme.Danger : UiTheme.TextMuted);
-            _profitDeltaText.text = UiTheme.FormatMoney(kpi.TodayOperatingProfit, sym, includePlus: true);
+                : (dailyNet < 0m ? UiTheme.Danger : UiTheme.TextMuted);
+            _profitDeltaText.text = UiTheme.FormatMoney(dailyNet, sym, includePlus: true) + "/d";
             _profitDeltaText.color = profitColor;
             if (_profitArrowImg != null)
             {
-                _profitArrowImg.gameObject.SetActive(kpi.TodayOperatingProfit != 0m);
-                _profitArrowImg.sprite = kpi.TodayOperatingProfit > 0m ? UiIcons.ArrowUp : UiIcons.ArrowDown;
+                _profitArrowImg.gameObject.SetActive(dailyNet != 0m);
+                _profitArrowImg.sprite = dailyNet > 0m ? UiIcons.ArrowUp : UiIcons.ArrowDown;
                 _profitArrowImg.color = profitColor;
             }
 
@@ -715,11 +767,17 @@ namespace Hotelium.Presentation.UI
                 }
             }
 
-            if (kpi.IsOverdraft && !kpi.IsBankrupt)
+            _insolvencyPulsing = insolvActive && !kpi.IsBankrupt;
+            if (_insolvencyPulsing)
             {
                 _overdraftBanner.SetActive(true);
-                _overdraftBannerText.text = "OVERDRAFT (" + UiTheme.FormatMoney(kpi.CashBalance, sym) + ") \u2014 " +
-                                            kpi.OverdraftDaysRemaining + " day(s) left. Check Loans [F3] or Pricing [F2].";
+                int daysLeft = kpi.InsolvencyWarningActive ? kpi.InsolvencyDaysRemaining : kpi.OverdraftDaysRemaining;
+                string head = kpi.InsolvencyWarningActive ? "INSOLVENCY" : "OVERDRAFT";
+                string rateTxt = kpi.OverdraftInterestRateDaily > 0m
+                    ? (" \u00B7 " + (kpi.OverdraftInterestRateDaily * 100m).ToString("0.0") + "%/d int")
+                    : string.Empty;
+                _overdraftBannerText.text = head + ": " + daysLeft + "d left (" + UiTheme.FormatMoney(kpi.CashBalance, sym) + rateTxt +
+                                            ") \u2014 Check Loans [F3], Pricing [F2], or Renovate/Cut Costs.";
             }
             else
             {

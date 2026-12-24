@@ -26,7 +26,8 @@ namespace Hotelium.Application.Services
             PropertyStartMode startMode,
             SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
             bool includeStarterTeam = true,
-            bool seedOpeningArrivals = true)
+            bool seedOpeningArrivals = true,
+            DifficultyPreset difficulty = DifficultyPreset.Normal)
         {
             if (snapshot is null) throw new ArgumentNullException(nameof(snapshot));
             if (config is null) throw new ArgumentNullException(nameof(config));
@@ -52,7 +53,8 @@ namespace Hotelium.Application.Services
                 new GameTime(checkOutMin),
                 snapshot.IsTestProperty,
                 snapshot.ImportedAtUtc,
-                startMode);
+                startMode,
+                difficulty);
 
             var grid = new FloorGrid(
                 config.DefaultGridWidth,

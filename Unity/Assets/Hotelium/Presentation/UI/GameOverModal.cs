@@ -1,5 +1,6 @@
 using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
+using Hotelium.Domain.Common;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +16,7 @@ namespace Hotelium.Presentation.UI
         private GameObject _backdropGo;
 
         private Text _reasonLabel;
+        private RectTransform _difficultyBadge;
         private Text _statsLabel;
 
         public bool IsOpen { get { return _backdropGo != null && _backdropGo.activeSelf; } }
@@ -38,6 +40,9 @@ namespace Hotelium.Presentation.UI
 
             Text title = UiFactory.CreateLabel("Title", col, "BANKRUPTCY \u2014 GAME OVER", UiTheme.FontTitle, UiTheme.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, prefHeight: 34f);
+
+            RectTransform badgeRow = UiFactory.CreateRow("BadgeRow", col, 6f, TextAnchor.MiddleCenter);
+            _difficultyBadge = UiFactory.CreateBadge("DiffBadge", badgeRow, "NORMAL", UiTheme.InfoBg, UiTheme.Info, 10, 20f);
 
             UiFactory.CreateDivider(col, UiTheme.Danger);
 
@@ -78,10 +83,30 @@ namespace Hotelium.Presentation.UI
             }
 
             _backdropGo.SetActive(true);
+            KpiSummaryDto kpi = game.GetKpiSummary();
+            DifficultyPreset diff = kpi != null ? kpi.Difficulty : DifficultyPreset.Normal;
+            if (_difficultyBadge != null)
+            {
+                UiFactory.SetBadgeText(
+                    _difficultyBadge,
+                    UiTheme.FormatDifficulty(diff).ToUpperInvariant() + " DIFFICULTY",
+                    UiTheme.GetDifficultyBgColor(diff),
+                    UiTheme.GetDifficultyColor(diff));
+            }
+
             string sym = UiTheme.GetCurrencySymbol(summary.CurrencyCode);
-            _reasonLabel.text = string.IsNullOrEmpty(summary.ReasonText)
-                ? summary.Reason.ToString()
-                : summary.ReasonText;
+            if (!string.IsNullOrEmpty(summary.ReasonText))
+            {
+                _reasonLabel.text = summary.ReasonText;
+            }
+            else if (summary.Reason == BankruptcyReason.InsolvencyCountdownExpired)
+            {
+                _reasonLabel.text = "Insolvency countdown expired \u2014 cash remained negative beyond the recovery window.";
+            }
+            else
+            {
+                _reasonLabel.text = summary.Reason.ToString();
+            }
 
             _statsLabel.text =
                 "Days Survived: " + summary.DaysSurvived + "\n" +

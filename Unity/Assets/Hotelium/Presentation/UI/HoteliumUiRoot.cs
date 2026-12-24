@@ -110,6 +110,7 @@ namespace Hotelium.Presentation.UI
             {
                 _simulationHost.OnStateDirty += RefreshAll;
                 _simulationHost.OnEscapePressed += HandleEscapePressed;
+                _simulationHost.OnAutoPauseTriggered += HandleAutoPauseTriggered;
             }
 
             if (_buildTool != null)
@@ -137,6 +138,7 @@ namespace Hotelium.Presentation.UI
             {
                 _simulationHost.OnStateDirty -= RefreshAll;
                 _simulationHost.OnEscapePressed -= HandleEscapePressed;
+                _simulationHost.OnAutoPauseTriggered -= HandleAutoPauseTriggered;
             }
 
             if (_buildTool != null)
@@ -696,6 +698,31 @@ namespace Hotelium.Presentation.UI
             {
                 _notificationQueue.PushGeneralToast(message, severity, durationSeconds);
             }
+        }
+
+        private void HandleAutoPauseTriggered(TickResultDto result)
+        {
+            if (_notificationQueue != null)
+            {
+                if (result != null && result.CriticalAlerts != null && result.CriticalAlerts.Count > 0)
+                {
+                    int maxAlerts = Math.Min(3, result.CriticalAlerts.Count);
+                    for (int i = 0; i < maxAlerts; i++)
+                    {
+                        string alert = result.CriticalAlerts[i];
+                        if (!string.IsNullOrWhiteSpace(alert))
+                        {
+                            _notificationQueue.PushCriticalAlert("PAUSED \u00B7 CRITICAL ALERT", alert);
+                        }
+                    }
+                }
+                else
+                {
+                    _notificationQueue.PushCriticalAlert("PAUSED \u00B7 CRITICAL ALERT", "Simulation paused for an urgent event.");
+                }
+            }
+
+            RefreshAll();
         }
 
         private void UpdateOverlayPositions()

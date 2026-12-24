@@ -56,7 +56,12 @@ namespace Hotelium.Application.Services
                     StartMode = h.StartMode,
                     PeakBookableRooms = h.PeakBookableRooms,
                     PeakReputation = h.PeakReputation,
-                    PeakRevPar = h.PeakRevPar
+                    PeakRevPar = h.PeakRevPar,
+                    Difficulty = h.Difficulty,
+                    IsInsolvencyWarning = h.IsInsolvencyWarning,
+                    InsolvencyRecoveryDaysRemaining = h.InsolvencyRecoveryDaysRemaining,
+                    CrisisRecoveryUntilDay = h.CrisisRecoveryUntilDay,
+                    TotalRenovationSpend = h.TotalRenovationSpend
                 },
                 FloorGrid = MapFloorGrid(snapshot.FloorGrid),
                 RoomTypes = MapRoomTypes(snapshot.RoomTypes),
@@ -76,7 +81,10 @@ namespace Hotelium.Application.Services
                 GuestAgents = MapGuestAgents(snapshot.GuestAgents),
                 Incidents = MapIncidents(snapshot.Incidents),
                 NightReports = MapNightReports(snapshot.NightReports),
-                RoomTemplates = MapRoomTemplates(snapshot.RoomTemplates)
+                RoomTemplates = MapRoomTemplates(snapshot.RoomTemplates),
+                Rivals = MapRivals(snapshot.Rivals),
+                MacroEconomy = MapMacroEconomy(snapshot.MacroEconomy),
+                Compliance = MapCompliance(snapshot.Compliance)
             };
 
             return payload;
@@ -115,7 +123,12 @@ namespace Hotelium.Application.Services
                 hd.StartMode,
                 hd.PeakBookableRooms,
                 hd.PeakReputation,
-                hd.PeakRevPar);
+                hd.PeakRevPar,
+                hd.Difficulty,
+                hd.IsInsolvencyWarning,
+                hd.InsolvencyRecoveryDaysRemaining,
+                hd.CrisisRecoveryUntilDay,
+                hd.TotalRenovationSpend);
 
             FloorGrid grid = RehydrateFloorGrid(payload.FloorGrid, currency);
             List<RoomType> roomTypes = RehydrateRoomTypes(payload.RoomTypes, currency);
@@ -136,6 +149,9 @@ namespace Hotelium.Application.Services
             List<HotelIncident> incidents = RehydrateIncidents(payload.Incidents);
             List<NightReportRecord> nightReports = RehydrateNightReports(payload.NightReports);
             List<RoomBlueprint> roomTemplates = RehydrateRoomTemplates(payload.RoomTemplates);
+            List<RivalHotelState> rivals = RehydrateRivals(payload.Rivals);
+            MacroEconomyState macroEconomy = RehydrateMacroEconomy(payload.MacroEconomy);
+            ComplianceState compliance = RehydrateCompliance(payload.Compliance);
 
             return new SimulationWorldSnapshot(
                 hotel,
@@ -157,7 +173,10 @@ namespace Hotelium.Application.Services
                 guestAgents,
                 incidents,
                 nightReports,
-                roomTemplates);
+                roomTemplates,
+                rivals,
+                macroEconomy,
+                compliance);
         }
 
         private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
@@ -352,7 +371,9 @@ namespace Hotelium.Application.Services
                     WearLevel = u.WearLevel,
                     IsOccupied = u.IsOccupied,
                     CurrentReservationId = u.CurrentReservationId?.Value,
-                    IsConnected = u.IsConnected
+                    IsConnected = u.IsConnected,
+                    RenovatedUntilDay = u.RenovatedUntilDay,
+                    LastRenovatedOnDay = u.LastRenovatedOnDay
                 });
             }
 
@@ -378,7 +399,9 @@ namespace Hotelium.Application.Services
                     u.WearLevel,
                     u.IsOccupied,
                     u.CurrentReservationId.HasValue ? ReservationId.From(u.CurrentReservationId.Value) : (ReservationId?)null,
-                    u.IsConnected));
+                    u.IsConnected,
+                    u.RenovatedUntilDay,
+                    u.LastRenovatedOnDay));
             }
 
             return list;
@@ -604,7 +627,12 @@ namespace Hotelium.Application.Services
                     CurrentTaskId = e.CurrentTaskId?.Value,
                     BreakMinutesRemaining = e.BreakMinutesRemaining,
                     ActiveTaskSpeedMultiplier = e.ActiveTaskSpeedMultiplier,
-                    ActiveTaskFatigueMultiplier = e.ActiveTaskFatigueMultiplier
+                    ActiveTaskFatigueMultiplier = e.ActiveTaskFatigueMultiplier,
+                    PoachRiskActive = e.PoachRiskActive,
+                    PoachExpiresOnDay = e.PoachExpiresOnDay,
+                    PoachRivalId = e.PoachRivalId,
+                    PoachOfferSalary = e.PoachOfferSalary,
+                    RetentionProtectedUntilDay = e.RetentionProtectedUntilDay
                 });
             }
 
@@ -635,7 +663,12 @@ namespace Hotelium.Application.Services
                     e.CurrentTaskId.HasValue ? TaskId.From(e.CurrentTaskId.Value) : (TaskId?)null,
                     e.BreakMinutesRemaining,
                     e.ActiveTaskSpeedMultiplier > 0f ? e.ActiveTaskSpeedMultiplier : 1.0f,
-                    e.ActiveTaskFatigueMultiplier > 0f ? e.ActiveTaskFatigueMultiplier : 1.0f));
+                    e.ActiveTaskFatigueMultiplier > 0f ? e.ActiveTaskFatigueMultiplier : 1.0f,
+                    e.PoachRiskActive,
+                    e.PoachExpiresOnDay,
+                    e.PoachRivalId,
+                    e.PoachOfferSalary,
+                    e.RetentionProtectedUntilDay));
             }
 
             return list;
@@ -1280,7 +1313,15 @@ namespace Hotelium.Application.Services
                     IncidentsEscalated = r.IncidentsEscalated,
                     TopPositiveDriver = r.TopPositiveDriver,
                     TopNegativeDriver = r.TopNegativeDriver,
-                    SuggestedTip = r.SuggestedTip
+                    SuggestedTip = r.SuggestedTip,
+                    DailyRent = r.DailyRent,
+                    DailyUtilities = r.DailyUtilities,
+                    DailyPropertyTaxAccrual = r.DailyPropertyTaxAccrual,
+                    DailyInterest = r.DailyInterest,
+                    DailyInspectionFines = r.DailyInspectionFines,
+                    InsolvencyWarningActive = r.InsolvencyWarningActive,
+                    InsolvencyDaysRemaining = r.InsolvencyDaysRemaining,
+                    EconomicPhase = r.EconomicPhase
                 });
             }
             return list;
@@ -1310,7 +1351,15 @@ namespace Hotelium.Application.Services
                     d.IncidentsEscalated,
                     d.TopPositiveDriver,
                     d.TopNegativeDriver,
-                    d.SuggestedTip));
+                    d.SuggestedTip,
+                    d.DailyRent,
+                    d.DailyUtilities,
+                    d.DailyPropertyTaxAccrual,
+                    d.DailyInterest,
+                    d.DailyInspectionFines,
+                    d.InsolvencyWarningActive,
+                    d.InsolvencyDaysRemaining,
+                    d.EconomicPhase));
             }
             return list;
         }
@@ -1355,6 +1404,181 @@ namespace Hotelium.Application.Services
                     d.EstimatedCost));
             }
             return list;
+        }
+
+        private static List<RivalHotelSaveData> MapRivals(List<RivalHotelState>? rivals)
+        {
+            var list = new List<RivalHotelSaveData>(rivals?.Count ?? 0);
+            if (rivals == null) return list;
+            for (int i = 0; i < rivals.Count; i++)
+            {
+                RivalHotelState r = rivals[i];
+                var actions = new List<RivalActionSaveData>(r.RecentActions.Count);
+                for (int a = 0; a < r.RecentActions.Count; a++)
+                {
+                    RivalActionRecord rec = r.RecentActions[a];
+                    actions.Add(new RivalActionSaveData
+                    {
+                        Kind = rec.Kind,
+                        OccurredOnDay = rec.OccurredOnDay,
+                        Magnitude = rec.Magnitude,
+                        DurationDays = rec.DurationDays,
+                        TargetEmployeeId = rec.TargetEmployeeId,
+                        PublicDescription = rec.PublicDescription
+                    });
+                }
+
+                list.Add(new RivalHotelSaveData
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Archetype = r.Archetype,
+                    Stars = r.Stars,
+                    BaseRate = r.BaseRate,
+                    CurrentRate = r.CurrentRate,
+                    OperatingCostFloor = r.OperatingCostFloor,
+                    Occupancy = r.Occupancy,
+                    MarketShare = r.MarketShare,
+                    MarketingBudget = r.MarketingBudget,
+                    PricingAggressiveness = r.PricingAggressiveness,
+                    ActiveAction = r.ActiveAction,
+                    ActiveActionUntilDay = r.ActiveActionUntilDay,
+                    ActiveActionMagnitude = r.ActiveActionMagnitude,
+                    PlayerCounterPromoUntilDay = r.PlayerCounterPromoUntilDay,
+                    LastMatchedOnDay = r.LastMatchedOnDay,
+                    CooldownUntilDay = r.CooldownUntilDay,
+                    RecentActions = actions
+                });
+            }
+            return list;
+        }
+
+        private static List<RivalHotelState> RehydrateRivals(List<RivalHotelSaveData>? dtos)
+        {
+            var list = new List<RivalHotelState>(dtos?.Count ?? 0);
+            if (dtos == null) return list;
+            for (int i = 0; i < dtos.Count; i++)
+            {
+                RivalHotelSaveData d = dtos[i];
+                var actions = new List<RivalActionRecord>(d.RecentActions?.Count ?? 0);
+                if (d.RecentActions != null)
+                {
+                    for (int a = 0; a < d.RecentActions.Count; a++)
+                    {
+                        RivalActionSaveData ad = d.RecentActions[a];
+                        actions.Add(new RivalActionRecord(
+                            ad.Kind, ad.OccurredOnDay, ad.Magnitude, ad.DurationDays, ad.PublicDescription, ad.TargetEmployeeId));
+                    }
+                }
+
+                list.Add(RivalHotelState.Rehydrate(
+                    d.Id, d.Name, d.Archetype, d.Stars, d.BaseRate, d.CurrentRate, d.OperatingCostFloor,
+                    d.Occupancy, d.MarketShare, d.MarketingBudget, d.PricingAggressiveness,
+                    d.ActiveAction, d.ActiveActionUntilDay, d.ActiveActionMagnitude,
+                    d.PlayerCounterPromoUntilDay, d.LastMatchedOnDay, d.CooldownUntilDay, actions));
+            }
+            return list;
+        }
+
+        private static MacroEconomySaveData MapMacroEconomy(MacroEconomyState? macro)
+        {
+            MacroEconomyState m = macro ?? new MacroEconomyState();
+            return new MacroEconomySaveData
+            {
+                Phase = m.Phase,
+                LaggedDemandIndex = m.LaggedDemandIndex,
+                WeeksInPhase = m.WeeksInPhase,
+                LastUpdatedWeekIndex = m.LastUpdatedWeekIndex
+            };
+        }
+
+        private static MacroEconomyState RehydrateMacroEconomy(MacroEconomySaveData? dto)
+        {
+            if (dto == null) return new MacroEconomyState();
+            return MacroEconomyState.Rehydrate(dto.Phase, dto.LaggedDemandIndex, dto.WeeksInPhase, dto.LastUpdatedWeekIndex);
+        }
+
+        private static ComplianceSaveData MapCompliance(ComplianceState? compliance)
+        {
+            ComplianceState c = compliance ?? new ComplianceState();
+            var violations = new List<ComplianceViolationSaveData>(c.Violations.Count);
+            for (int i = 0; i < c.Violations.Count; i++)
+            {
+                ComplianceViolation v = c.Violations[i];
+                violations.Add(new ComplianceViolationSaveData
+                {
+                    Id = v.Id,
+                    Type = v.Type,
+                    Severity = v.Severity,
+                    DailyFineRate = v.DailyFineRate,
+                    IssuedOnDay = v.IssuedOnDay,
+                    DaysOpen = v.DaysOpen,
+                    Reason = v.Reason,
+                    IsResolved = v.IsResolved,
+                    ResolvedOnDay = v.ResolvedOnDay
+                });
+            }
+
+            var history = new List<InspectionRecordSaveData>(c.History.Count);
+            for (int i = 0; i < c.History.Count; i++)
+            {
+                InspectionRecord h = c.History[i];
+                history.Add(new InspectionRecordSaveData
+                {
+                    Id = h.Id,
+                    DayIndex = h.DayIndex,
+                    Type = h.Type,
+                    Score = h.Score,
+                    Passed = h.Passed,
+                    Summary = h.Summary
+                });
+            }
+
+            return new ComplianceSaveData
+            {
+                NextInspectionDayIndex = c.NextInspectionDayIndex,
+                NextInspectionType = c.NextInspectionType,
+                LastInspectionScore = c.LastInspectionScore,
+                LastInspectionDayIndex = c.LastInspectionDayIndex,
+                Violations = violations,
+                History = history
+            };
+        }
+
+        private static ComplianceState RehydrateCompliance(ComplianceSaveData? dto)
+        {
+            if (dto == null) return new ComplianceState();
+            var c = new ComplianceState
+            {
+                NextInspectionDayIndex = dto.NextInspectionDayIndex > 0 ? dto.NextInspectionDayIndex : 20,
+                NextInspectionType = dto.NextInspectionType,
+                LastInspectionScore = dto.LastInspectionScore,
+                LastInspectionDayIndex = dto.LastInspectionDayIndex
+            };
+
+            var violations = new List<ComplianceViolation>(dto.Violations?.Count ?? 0);
+            if (dto.Violations != null)
+            {
+                for (int i = 0; i < dto.Violations.Count; i++)
+                {
+                    ComplianceViolationSaveData v = dto.Violations[i];
+                    violations.Add(ComplianceViolation.Rehydrate(
+                        v.Id, v.Type, v.Severity, v.DailyFineRate, v.IssuedOnDay, v.DaysOpen, v.Reason, v.IsResolved, v.ResolvedOnDay));
+                }
+            }
+
+            var history = new List<InspectionRecord>(dto.History?.Count ?? 0);
+            if (dto.History != null)
+            {
+                for (int i = 0; i < dto.History.Count; i++)
+                {
+                    InspectionRecordSaveData h = dto.History[i];
+                    history.Add(new InspectionRecord(h.Id, h.DayIndex, h.Type, h.Score, h.Passed, h.Summary));
+                }
+            }
+
+            c.ReplaceState(violations, history);
+            return c;
         }
 
         private static int ClampMinuteOfDay(int minute)

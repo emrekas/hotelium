@@ -62,6 +62,16 @@ namespace Hotelium.Application.Services
                 case IncidentEscalatedEvent e: bus.Publish(e); break;
                 case RoomTemplateSavedEvent e: bus.Publish(e); break;
                 case ChannelMixChangedEvent e: bus.Publish(e); break;
+                case InsolvencyWarningEvent e: bus.Publish(e); break;
+                case InsolvencyClearedEvent e: bus.Publish(e); break;
+                case RivalActionTriggeredEvent e: bus.Publish(e); break;
+                case RivalCounterplayEvent e: bus.Publish(e); break;
+                case EmployeePoachWarningEvent e: bus.Publish(e); break;
+                case EmployeePoachedEvent e: bus.Publish(e); break;
+                case EconomicPhaseChangedEvent e: bus.Publish(e); break;
+                case InspectionCompletedEvent e: bus.Publish(e); break;
+                case InspectionViolationResolvedEvent e: bus.Publish(e); break;
+                case RoomRenovatedEvent e: bus.Publish(e); break;
             }
         }
 
@@ -125,6 +135,18 @@ namespace Hotelium.Application.Services
                 case IncidentEscalatedEvent e: return $"INCIDENT ESCALATED: {e.Summary} (ignored past deadline!).";
                 case RoomTemplateSavedEvent e: return $"Saved room blueprint '{e.Name}' ({e.Category}).";
                 case ChannelMixChangedEvent e: return $"Channel mix updated: {e.DirectSharePercent:0}% Direct / {e.OtaSharePercent:0}% OTA.";
+                case InsolvencyWarningEvent e: return $"INSOLVENCY WARNING: {e.ConsecutiveNegativeDays} days negative! {e.RecoveryDaysRemaining} days to recover cash ({e.CurrentCash.ToDisplayString()}).";
+                case InsolvencyClearedEvent e: return $"Insolvency warning cleared (cash {e.CurrentCash.ToDisplayString()}).";
+                case RivalActionTriggeredEvent e: return $"RIVAL ALERT ({e.RivalName}): {e.Description}";
+                case RivalCounterplayEvent e: return $"Counterplay: {e.Description}";
+                case EmployeePoachWarningEvent e: return $"POACH ALERT: {e.RivalName} offered {e.DisplayName} {e.OfferSalary:0.##}/mo (expires Day {e.ExpiresOnDayNumber}).";
+                case EmployeePoachedEvent e: return $"{e.DisplayName} was poached by a rival hotel!";
+                case EconomicPhaseChangedEvent e: return $"Economy shifted: {e.PreviousPhase} -> {e.NewPhase} (demand index {e.LaggedDemandIndex:0.00}x).";
+                case InspectionCompletedEvent e: return $"INSPECTION: {e.Summary}";
+                case InspectionViolationResolvedEvent e: return e.AutoCleared
+                    ? $"{e.InspectionType} violation auto-cleared."
+                    : $"{e.InspectionType} violation remediated ({e.RemediationCost:0.##}).";
+                case RoomRenovatedEvent e: return $"Renovated room ({e.Cost.ToDisplayString()}, quality boost until Day {e.BoostUntilDayNumber}).";
                 default: return evt.GetType().Name;
             }
         }

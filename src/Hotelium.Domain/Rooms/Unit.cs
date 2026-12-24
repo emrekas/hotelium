@@ -22,6 +22,9 @@ namespace Hotelium.Domain.Rooms
         public UnitCondition Condition { get; private set; }
         public MaintenanceState Maintenance { get; private set; }
         public float WearLevel { get; private set; }
+        public float ConditionScore => Clamp0100(100f - WearLevel);
+        public int RenovatedUntilDay { get; private set; }
+        public int LastRenovatedOnDay { get; private set; }
         public bool IsOccupied { get; private set; }
         public ReservationId? CurrentReservationId { get; private set; }
         public bool IsConnected { get; private set; }
@@ -77,7 +80,9 @@ namespace Hotelium.Domain.Rooms
             float wearLevel,
             bool isOccupied,
             ReservationId? currentReservationId,
-            bool isConnected)
+            bool isConnected,
+            int renovatedUntilDay = 0,
+            int lastRenovatedOnDay = 0)
         {
             var unit = new Unit(id, externalRef, unitNumber, roomTypeId, maxOccupancy, attributeTags, condition, maintenance)
             {
@@ -85,7 +90,9 @@ namespace Hotelium.Domain.Rooms
                 WearLevel = Clamp0100(wearLevel),
                 IsOccupied = isOccupied,
                 CurrentReservationId = currentReservationId,
-                IsConnected = isConnected
+                IsConnected = isConnected,
+                RenovatedUntilDay = Math.Max(0, renovatedUntilDay),
+                LastRenovatedOnDay = Math.Max(0, lastRenovatedOnDay)
             };
             return unit;
         }
@@ -127,6 +134,18 @@ namespace Hotelium.Domain.Rooms
         public void ResetWear(float newLevel = 0f)
         {
             WearLevel = Clamp0100(newLevel);
+        }
+
+        public void MarkRenovated(int currentDayIndex, int boostDays)
+        {
+            WearLevel = 0f;
+            if (Maintenance == MaintenanceState.OutOfService || Maintenance == MaintenanceState.OutOfOrder)
+            {
+                Maintenance = MaintenanceState.None;
+            }
+
+            LastRenovatedOnDay = Math.Max(0, currentDayIndex);
+            RenovatedUntilDay = LastRenovatedOnDay + Math.Max(0, boostDays);
         }
 
         public void MarkOccupied(ReservationId reservationId)

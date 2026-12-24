@@ -47,6 +47,7 @@ namespace Hotelium.Simulation.Systems
                 }
 
                 world.Reputation.ApplyDirectDelta(-2.0f);
+                world.Hotel.ActivateCrisisRecovery(context.CurrentDay.DayIndex, context.Config.Challenge.CrisisRecoveryDampingDays);
                 context.Emit(new IncidentEscalatedEvent(
                     now, inc.Id, inc.Type, inc.TargetUnitId, inc.TargetReservationId, inc.Summary));
             }
@@ -75,7 +76,11 @@ namespace Hotelium.Simulation.Systems
             }
 
             SpawnIncidentForReservation(context, eligible[context.Random.Event.NextInt(0, eligible.Count)]);
-            world.NextIncidentSpawnMinute = now + context.Random.Event.NextInt(MinSpawnIntervalMinutes, MaxSpawnIntervalMinutes + 1);
+            float incMult = context.Config.GetDifficultyPreset(world.Hotel.Difficulty).WearAndIncidentMultiplier;
+            if (incMult < 0.25f) incMult = 0.25f;
+            int minWait = Math.Max(480, (int)Math.Round(MinSpawnIntervalMinutes / incMult));
+            int maxWait = Math.Max(minWait + 120, (int)Math.Round(MaxSpawnIntervalMinutes / incMult));
+            world.NextIncidentSpawnMinute = now + context.Random.Event.NextInt(minWait, maxWait + 1);
         }
 
         public static HotelIncident SpawnIncidentForReservation(

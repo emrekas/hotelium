@@ -153,7 +153,9 @@ namespace Hotelium.Tests.Simulation
                 h.CheckInTime, h.CheckOutTime, h.IsTestProperty, h.ImportedAtUtc,
                 h.CurrentTier, h.ProfitableMonthsCount, h.ConsecutiveOverdraftDays, h.IsBankrupt, h.BankruptcyCause,
                 h.TurnedAwayTodayCount, h.TotalTurnedAwayCount, h.LastCandidateRefreshDay, h.StartMode,
-                h.PeakBookableRooms, h.PeakReputation, h.PeakRevPar);
+                h.PeakBookableRooms, h.PeakReputation, h.PeakRevPar,
+                h.Difficulty, h.IsInsolvencyWarning, h.InsolvencyRecoveryDaysRemaining,
+                h.CrisisRecoveryUntilDay, h.TotalRenovationSpend);
 
             var roomsClone = src.FloorGrid.Rooms.Select(r =>
                 PlacedRoom.Rehydrate(r.Id, r.Category, r.RoomTypeId, r.LinkedUnitId, r.Bounds,
@@ -172,7 +174,8 @@ namespace Hotelium.Tests.Simulation
             var unitsClone = src.Units.Select(u =>
                 Unit.Rehydrate(u.Id, u.ExternalRef, u.UnitNumber, u.RoomTypeId, u.PlacedRoomId,
                     u.MaxOccupancy, u.AttributeTags, u.Condition, u.Maintenance, u.WearLevel,
-                    u.IsOccupied, u.CurrentReservationId, u.IsConnected)).ToList();
+                    u.IsOccupied, u.CurrentReservationId, u.IsConnected,
+                    u.RenovatedUntilDay, u.LastRenovatedOnDay)).ToList();
 
             var guestsClone = src.Guests.Select(g =>
                 new Guest(g.Id, g.DisplayName, g.Segment, g.PartySize, g.DesiredStayNights,
@@ -195,7 +198,9 @@ namespace Hotelium.Tests.Simulation
                 Employee.Rehydrate(e.Id, e.DisplayName, e.Role, e.Skill, e.Morale, e.Fatigue, e.MonthlySalary,
                     e.ConsecutiveLowMoraleDays, e.LowMoraleWarningIssued, e.ShiftStartMinuteOfDay,
                     e.ShiftDurationMinutes, e.State, e.CurrentTile, e.MoveProgress, e.CurrentTaskId,
-                    e.BreakMinutesRemaining, e.ActiveTaskSpeedMultiplier, e.ActiveTaskFatigueMultiplier)).ToList();
+                    e.BreakMinutesRemaining, e.ActiveTaskSpeedMultiplier, e.ActiveTaskFatigueMultiplier,
+                    e.PoachRiskActive, e.PoachExpiresOnDay, e.PoachRivalId, e.PoachOfferSalary,
+                    e.RetentionProtectedUntilDay)).ToList();
 
             var candClone = src.CandidatePool.Select(c =>
                 new EmployeeCandidate(c.CandidateId, c.DisplayName, c.Role, c.Skill, c.MonthlySalary)).ToList();
@@ -232,18 +237,46 @@ namespace Hotelium.Tests.Simulation
                 nr.DayNumber, nr.OccupancyPercent, nr.Adr, nr.RevPar, nr.Goppar,
                 nr.Revenue, nr.Expenses, nr.NetProfit, nr.CheckIns, nr.CheckOuts,
                 nr.AvgSatisfaction, nr.CriticVisits, nr.IncidentsResolved, nr.IncidentsEscalated,
-                nr.TopPositiveDriver, nr.TopNegativeDriver, nr.SuggestedTip)).ToList();
+                nr.TopPositiveDriver, nr.TopNegativeDriver, nr.SuggestedTip,
+                nr.DailyRent, nr.DailyUtilities, nr.DailyPropertyTaxAccrual, nr.DailyInterest,
+                nr.DailyInspectionFines, nr.InsolvencyWarningActive, nr.InsolvencyDaysRemaining,
+                nr.EconomicPhase)).ToList();
 
             var templatesClone = src.RoomTemplates.Select(bp => new RoomBlueprint(
                 bp.Id, bp.Name, bp.Category, bp.RoomTypeId, bp.Width, bp.Height,
                 bp.InstalledFurnitureKeys, bp.EstimatedCost)).ToList();
+
+            var rivalsClone = src.Rivals.Select(r => RivalHotelState.Rehydrate(
+                r.Id, r.Name, r.Archetype, r.Stars, r.BaseRate, r.CurrentRate, r.OperatingCostFloor,
+                r.Occupancy, r.MarketShare, r.MarketingBudget, r.PricingAggressiveness,
+                r.ActiveAction, r.ActiveActionUntilDay, r.ActiveActionMagnitude,
+                r.PlayerCounterPromoUntilDay, r.LastMatchedOnDay, r.CooldownUntilDay,
+                r.RecentActions.Select(a => new RivalActionRecord(
+                    a.Kind, a.OccurredOnDay, a.Magnitude, a.DurationDays, a.PublicDescription, a.TargetEmployeeId)))).ToList();
+
+            var macroClone = MacroEconomyState.Rehydrate(
+                src.MacroEconomy.Phase, src.MacroEconomy.LaggedDemandIndex,
+                src.MacroEconomy.WeeksInPhase, src.MacroEconomy.LastUpdatedWeekIndex);
+
+            var complianceClone = new ComplianceState
+            {
+                NextInspectionDayIndex = src.Compliance.NextInspectionDayIndex,
+                NextInspectionType = src.Compliance.NextInspectionType,
+                LastInspectionScore = src.Compliance.LastInspectionScore,
+                LastInspectionDayIndex = src.Compliance.LastInspectionDayIndex
+            };
+            complianceClone.ReplaceState(
+                src.Compliance.Violations.Select(v => ComplianceViolation.Rehydrate(
+                    v.Id, v.Type, v.Severity, v.DailyFineRate, v.IssuedOnDay, v.DaysOpen, v.Reason, v.IsResolved, v.ResolvedOnDay)),
+                src.Compliance.History.Select(hr => new InspectionRecord(hr.Id, hr.DayIndex, hr.Type, hr.Score, hr.Passed, hr.Summary)));
 
             return new SimulationWorldSnapshot(
                 hotelClone, gridClone, rtClone, unitsClone, guestsClone, resClone, staysClone,
                 empClone, candClone, tasksClone, ledgerClone, loansClone,
                 new MarketingState(src.Marketing.ActiveTier), repClone,
                 new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone,
-                incidentsClone, nightReportsClone, templatesClone);
+                incidentsClone, nightReportsClone, templatesClone,
+                rivalsClone, macroClone, complianceClone);
         }
     }
 }

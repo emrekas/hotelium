@@ -79,8 +79,23 @@ namespace Hotelium.Simulation.Systems
             WeatherCondition weather = cfg.Calendar.GetWeatherForDay(today.DayIndex);
             float weatherMult = cfg.Calendar.GetWeatherDemandMultiplier(weather);
 
+            // Wave I: Macroeconomic lagging demand index, multiplicative rival market share & inspection violation drag
+            float macroMult = context.World.MacroEconomy.LaggedDemandIndex;
+            float rivalShareMult = 1.0f;
+            if (context.World.Rivals.Count > 0)
+            {
+                Domain.Market.MarketShareResult share = RivalCompetitionSystem.ComputeCurrentMarketShare(
+                    context.World, cfg, today.DayIndex);
+                rivalShareMult = share.DemandShareMultiplier;
+            }
+            int unresolvedViolations = context.World.Compliance.UnresolvedViolationCount;
+            float complianceDrag = unresolvedViolations > 0
+                ? Math.Max(0.75f, 1.0f - (unresolvedViolations * 0.08f))
+                : 1.0f;
+
             double effectiveDemand = baseDemand * dowMult * repMult * mktMult * seasonMult
-                                     * otaDemandMult * calendarSeasonMult * calEventMult * weatherMult;
+                                     * otaDemandMult * calendarSeasonMult * calEventMult * weatherMult
+                                     * macroMult * rivalShareMult * complianceDrag;
             int inquiryCount = context.Random.Demand.NextPoisson(effectiveDemand);
             if (inquiryCount <= 0)
             {

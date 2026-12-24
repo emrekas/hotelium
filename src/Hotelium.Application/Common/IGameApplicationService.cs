@@ -45,7 +45,8 @@ namespace Hotelium.Application.Common
             PropertyStartMode? startMode = null,
             SimulationSpeed initialSpeed = SimulationSpeed.Normal1x,
             bool includeStarterTeam = true,
-            bool seedOpeningArrivals = true);
+            bool seedOpeningArrivals = true,
+            DifficultyPreset difficulty = DifficultyPreset.Normal);
         Task<CommandResult> StartNewGameAsync(
             StartNewGameCommand command,
             CancellationToken cancellationToken = default);
@@ -101,6 +102,15 @@ namespace Hotelium.Application.Common
         // Night Reports
         IReadOnlyList<NightReportDto> GetNightReports(int limit = 14);
         NightReportDto? GetLatestNightReport();
+
+        // Wave I: Challenge, Rivals, Compliance & Renovation
+        CommandResult MatchRivalRate(string rivalId);
+        CommandResult LaunchCounterPromo(string rivalId);
+        CommandResult PayRetentionBonus(EmployeeId employeeId);
+        CommandResult<decimal> RenovateRoom(PlacedRoomId roomId);
+        CommandResult ResolveInspectionViolation(Guid violationId);
+        IReadOnlyList<RivalHotelDto> GetRivalsView();
+        ComplianceReadModel GetComplianceView();
 
         // Simulation loop
         CommandResult SetSpeed(SimulationSpeed speed);

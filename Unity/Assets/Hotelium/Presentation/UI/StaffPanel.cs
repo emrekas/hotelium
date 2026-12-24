@@ -211,7 +211,7 @@ namespace Hotelium.Presentation.UI
             if (!force && sig == _lastRosterSig) return;
             _lastRosterSig = sig;
 
-            RebuildEmployees(roster.Employees, sym);
+            RebuildEmployees(roster.Employees, sym, kpi.DayNumber);
             RebuildCandidates(roster.Candidates, sym);
         }
 
@@ -230,6 +230,9 @@ namespace Hotelium.Presentation.UI
                         .Append(e.ShiftStartMinuteOfDay).Append(':')
                         .Append(e.MonthlySalary.ToString("0")).Append(':')
                         .Append(e.LowMoraleWarningIssued ? '1' : '0').Append(':')
+                        .Append(e.PoachRiskActive ? '1' : '0').Append(':')
+                        .Append(e.PoachExpiresOnDayNumber).Append(':')
+                        .Append(e.RetentionProtectedUntilDayNumber).Append(':')
                         .Append(e.CurrentTaskType.HasValue ? (int)e.CurrentTaskType.Value : -1)
                         .Append(';');
                 }
@@ -247,7 +250,7 @@ namespace Hotelium.Presentation.UI
             return sb.ToString();
         }
 
-        private void RebuildEmployees(IReadOnlyList<EmployeeViewDto> employees, string sym)
+        private void RebuildEmployees(IReadOnlyList<EmployeeViewDto> employees, string sym, int currentDay)
         {
             UiFactory.ClearChildren(_employeesContainer);
             if (employees == null || employees.Count == 0)
@@ -262,14 +265,26 @@ namespace Hotelium.Presentation.UI
             {
                 EmployeeViewDto emp = employees[i];
                 bool moraleWarn = emp.LowMoraleWarningIssued || emp.Morale < 30f;
-                RectTransform card = UiFactory.CreateCard("Emp_" + i, _employeesContainer, UiTheme.BgCard, moraleWarn ? UiTheme.Warning : UiTheme.BorderSubtle, new RectOffset(10, 10, 7, 7), 4f);
+                bool poachRisk = emp.PoachRiskActive;
+                bool isProtected = emp.RetentionProtectedUntilDayNumber >= currentDay;
+                Color border = poachRisk ? UiTheme.Danger : (moraleWarn ? UiTheme.Warning : UiTheme.BorderSubtle);
+                RectTransform card = UiFactory.CreateCard("Emp_" + i, _employeesContainer, UiTheme.BgCard, border, new RectOffset(10, 10, 7, 7), 4f);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 5f);
                 Text name = UiFactory.CreateLabel("Name", top, emp.DisplayName, UiTheme.FontSmall, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.SetLayout(name.gameObject, flexWidth: 1f, prefHeight: 18f);
 
                 UiFactory.CreateBadge("Role", top, UiTheme.FormatRoleShort(emp.Role), UiTheme.GetRoleBgColor(emp.Role), UiTheme.GetRoleColor(emp.Role), 9, 17f);
-                if (emp.LowMoraleWarningIssued)
+                if (poachRisk)
+                {
+                    int daysLeft = Mathf.Max(0, emp.PoachExpiresOnDayNumber - currentDay);
+                    UiFactory.CreateBadge("Poach", top, "POACH " + UiTheme.FormatMoney(emp.PoachOfferSalary, sym) + " (" + daysLeft + "d)", UiTheme.DangerBg, UiTheme.Danger, 8, 17f);
+                }
+                else if (isProtected)
+                {
+                    UiFactory.CreateBadge("Prot", top, "PROTECTED", UiTheme.SuccessBg, UiTheme.Success, 8, 17f);
+                }
+                else if (emp.LowMoraleWarningIssued)
                 {
                     UiFactory.CreateBadge("Warn", top, "LOW D" + emp.ConsecutiveLowMoraleDays, UiTheme.DangerBg, UiTheme.Danger, 9, 17f);
                 }
@@ -313,8 +328,20 @@ namespace Hotelium.Presentation.UI
                 RectTransform qSp = UiFactory.CreateRect("Spacer", quickRow);
                 UiFactory.SetLayout(qSp.gameObject, flexWidth: 1f);
 
-                UiFactory.CreateButton("Break", quickRow, "Break", UiTheme.BtnNeutral, UiTheme.Info, () => OnSendToBreakClicked(empId, empName), 9, 52f, 20f);
-                UiFactory.CreateButton("Raise", quickRow, "+10%", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnRaiseClicked(empId, empName), 9, 52f, 20f, UiTheme.Success);
+                UiFactory.CreateButton("Break", quickRow, "Break", UiTheme.BtnNeutral, UiTheme.Info, () => OnSendToBreakClicked(empId, empName), 9, 48f, 20f);
+                UiFactory.CreateButton("Raise", quickRow, "+10%", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnRaiseClicked(empId, empName), 9, 48f, 20f, UiTheme.Success);
+                Button retBtn = UiFactory.CreateButton(
+                    "Retain",
+                    quickRow,
+                    "Retain",
+                    poachRisk ? UiTheme.DangerBtn : UiTheme.WarningBtn,
+                    UiTheme.TextPrimary,
+                    () => OnRetentionBonusClicked(empId, empName),
+                    9,
+                    54f,
+                    20f,
+                    poachRisk ? UiTheme.Danger : UiTheme.Warning);
+                retBtn.interactable = poachRisk || !isProtected;
             }
         }
 
@@ -481,6 +508,22 @@ namespace Hotelium.Presentation.UI
             else
             {
                 _root.ShowToast(name + " received a +10% raise!", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnRetentionBonusClicked(EmployeeId id, string name)
+        {
+            IGameApplicationService game = _root.Game;
+            if (game == null || !game.HasActiveGame) return;
+            CommandResult res = game.PayRetentionBonus(id);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast("Retention bonus paid to " + name + "!", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
         }

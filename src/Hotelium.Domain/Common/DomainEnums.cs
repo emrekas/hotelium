@@ -24,7 +24,46 @@ namespace Hotelium.Domain.Common
     public enum BankruptcyReason
     {
         OverdraftLimitExceeded = 0,
-        GracePeriodExpired = 1
+        GracePeriodExpired = 1,
+        InsolvencyCountdownExpired = 2
+    }
+
+    public enum DifficultyPreset
+    {
+        Relaxed = 0,
+        Normal = 1,
+        Hard = 2,
+        Tycoon = 3
+    }
+
+    public enum RivalArchetype
+    {
+        BudgetUndercutter = 0,
+        BoutiqueQuality = 1,
+        CorporateChain = 2
+    }
+
+    public enum RivalActionKind
+    {
+        None = 0,
+        TargetedRateUndercut = 1,
+        MarketingBlitz = 2,
+        StaffPoachAttempt = 3
+    }
+
+    public enum EconomicPhase
+    {
+        Boom = 0,
+        Prosperity = 1,
+        Normal = 2,
+        Recession = 3,
+        Depression = 4
+    }
+
+    public enum InspectionType
+    {
+        Hygiene = 0,
+        FireSafety = 1
     }
 
     public enum RoomCategory
@@ -222,7 +261,15 @@ namespace Hotelium.Domain.Common
         DemolishRefund = 14,
         ServiceRecovery = 15,
         ChannelCommission = 16,
-        AncillaryRevenue = 17
+        AncillaryRevenue = 17,
+        PropertyRent = 18,
+        PropertyTax = 19,
+        PrestigeUpkeep = 20,
+        OverdraftInterest = 21,
+        InspectionFine = 22,
+        RenovationCapEx = 23,
+        RetentionBonus = 24,
+        MarketingPromo = 25
     }
 
     public enum GuestVisualState
@@ -244,7 +291,8 @@ namespace Hotelium.Domain.Common
     {
         Starter = 0,
         Growth = 1,
-        Expansion = 2
+        Expansion = 2,
+        StartupDebt = 3
     }
 
     public enum MarketingTier

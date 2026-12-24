@@ -468,6 +468,144 @@ namespace Hotelium.Presentation.UI
             }
         }
 
+        public static string FormatDifficulty(DifficultyPreset preset)
+        {
+            switch (preset)
+            {
+                case DifficultyPreset.Relaxed: return "Relaxed";
+                case DifficultyPreset.Normal: return "Normal";
+                case DifficultyPreset.Hard: return "Hard";
+                case DifficultyPreset.Tycoon: return "Tycoon";
+                default: return preset.ToString();
+            }
+        }
+
+        public static Color GetDifficultyColor(DifficultyPreset preset)
+        {
+            switch (preset)
+            {
+                case DifficultyPreset.Relaxed: return Success;
+                case DifficultyPreset.Normal: return Info;
+                case DifficultyPreset.Hard: return Warning;
+                case DifficultyPreset.Tycoon: return Danger;
+                default: return TextSecondary;
+            }
+        }
+
+        public static Color GetDifficultyBgColor(DifficultyPreset preset)
+        {
+            switch (preset)
+            {
+                case DifficultyPreset.Relaxed: return SuccessBg;
+                case DifficultyPreset.Normal: return InfoBg;
+                case DifficultyPreset.Hard: return WarningBg;
+                case DifficultyPreset.Tycoon: return DangerBg;
+                default: return BgCard;
+            }
+        }
+
+        public static string GetDifficultySummary(DifficultyPreset preset)
+        {
+            switch (preset)
+            {
+                case DifficultyPreset.Relaxed:
+                    return "Cash 120k  \u00B7  Debt 0  \u00B7  Tax 10%  \u00B7  Wages 0.85\u00D7  \u00B7  Rivals 0%  \u00B7  Wear 0.60\u00D7";
+                case DifficultyPreset.Normal:
+                    return "Cash 60k  \u00B7  Debt 0  \u00B7  Tax 15%  \u00B7  Wages 1.00\u00D7  \u00B7  Rivals 35%  \u00B7  Wear 1.00\u00D7";
+                case DifficultyPreset.Hard:
+                    return "Cash 40k  \u00B7  Debt 10k  \u00B7  Tax 20%  \u00B7  Wages 1.15\u00D7  \u00B7  Rivals 70%  \u00B7  Wear 1.35\u00D7";
+                case DifficultyPreset.Tycoon:
+                    return "Cash 28k  \u00B7  Debt 25k  \u00B7  Tax 25%  \u00B7  Wages 1.30\u00D7  \u00B7  Rivals 100%  \u00B7  Wear 1.75\u00D7";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        public static string FormatEconomicPhaseShort(EconomicPhase phase)
+        {
+            switch (phase)
+            {
+                case EconomicPhase.Boom: return "BOOM";
+                case EconomicPhase.Prosperity: return "PROSP.";
+                case EconomicPhase.Normal: return "NORMAL";
+                case EconomicPhase.Recession: return "RECESS.";
+                case EconomicPhase.Depression: return "DEPRESS.";
+                default: return phase.ToString().ToUpperInvariant();
+            }
+        }
+
+        public static string FormatEconomicPhase(EconomicPhase phase)
+        {
+            switch (phase)
+            {
+                case EconomicPhase.Boom: return "Boom";
+                case EconomicPhase.Prosperity: return "Prosperity";
+                case EconomicPhase.Normal: return "Normal";
+                case EconomicPhase.Recession: return "Recession";
+                case EconomicPhase.Depression: return "Depression";
+                default: return phase.ToString();
+            }
+        }
+
+        public static Color GetEconomicPhaseColor(EconomicPhase phase)
+        {
+            switch (phase)
+            {
+                case EconomicPhase.Boom: return Success;
+                case EconomicPhase.Prosperity: return Info;
+                case EconomicPhase.Normal: return TextSecondary;
+                case EconomicPhase.Recession: return Warning;
+                case EconomicPhase.Depression: return Danger;
+                default: return TextSecondary;
+            }
+        }
+
+        public static Color GetEconomicPhaseBgColor(EconomicPhase phase)
+        {
+            switch (phase)
+            {
+                case EconomicPhase.Boom: return SuccessBg;
+                case EconomicPhase.Prosperity: return InfoBg;
+                case EconomicPhase.Normal: return BgCard;
+                case EconomicPhase.Recession: return WarningBg;
+                case EconomicPhase.Depression: return DangerBg;
+                default: return BgCard;
+            }
+        }
+
+        public static string FormatRivalArchetype(RivalArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case RivalArchetype.BudgetUndercutter: return "Budget";
+                case RivalArchetype.BoutiqueQuality: return "Boutique";
+                case RivalArchetype.CorporateChain: return "Chain";
+                default: return archetype.ToString();
+            }
+        }
+
+        public static string FormatRivalAction(RivalActionKind kind)
+        {
+            switch (kind)
+            {
+                case RivalActionKind.None: return "Steady";
+                case RivalActionKind.TargetedRateUndercut: return "Rate Undercut";
+                case RivalActionKind.MarketingBlitz: return "Mkt Blitz";
+                case RivalActionKind.StaffPoachAttempt: return "Staff Poach";
+                default: return kind.ToString();
+            }
+        }
+
+        public static string FormatInspectionType(InspectionType type)
+        {
+            switch (type)
+            {
+                case InspectionType.Hygiene: return "Hygiene";
+                case InspectionType.FireSafety: return "Fire Safety";
+                default: return type.ToString();
+            }
+        }
+
         public static string FormatFurnitureBonusSummary(FurnitureItemDto item)
         {
             if (item == null) return string.Empty;

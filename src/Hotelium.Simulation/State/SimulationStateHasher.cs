@@ -52,7 +52,12 @@ namespace Hotelium.Simulation.State
               .Append(h.LastCandidateRefreshDay).Append('|')
               .Append(h.PeakBookableRooms).Append('|')
               .Append(FmtFloat(h.PeakReputation)).Append('|')
-              .Append(FmtDecimal(h.PeakRevPar)).Append('\n');
+              .Append(FmtDecimal(h.PeakRevPar)).Append('|')
+              .Append((int)h.Difficulty).Append('|')
+              .Append(h.IsInsolvencyWarning ? '1' : '0').Append('|')
+              .Append(h.InsolvencyRecoveryDaysRemaining).Append('|')
+              .Append(h.CrisisRecoveryUntilDay).Append('|')
+              .Append(FmtDecimal(h.TotalRenovationSpend)).Append('\n');
 
             // FloorGrid (rooms sorted by Id)
             var grid = world.FloorGrid;
@@ -107,7 +112,9 @@ namespace Hotelium.Simulation.State
                   .Append(FmtFloat(u.WearLevel)).Append('|')
                   .Append(u.IsOccupied ? '1' : '0').Append('|')
                   .Append(u.CurrentReservationId.HasValue ? u.CurrentReservationId.Value.ToString() : "N").Append('|')
-                  .Append(u.IsConnected ? '1' : '0').Append('\n');
+                  .Append(u.IsConnected ? '1' : '0').Append('|')
+                  .Append(u.RenovatedUntilDay).Append('|')
+                  .Append(u.LastRenovatedOnDay).Append('\n');
             }
 
             // Guests (sorted)
@@ -201,7 +208,12 @@ namespace Hotelium.Simulation.State
                   .Append(e.ShiftStartMinuteOfDay).Append('|')
                   .Append(e.ShiftDurationMinutes).Append('|')
                   .Append(FmtFloat(e.ActiveTaskSpeedMultiplier)).Append('|')
-                  .Append(FmtFloat(e.ActiveTaskFatigueMultiplier)).Append('\n');
+                  .Append(FmtFloat(e.ActiveTaskFatigueMultiplier)).Append('|')
+                  .Append(e.PoachRiskActive ? '1' : '0').Append('|')
+                  .Append(e.PoachExpiresOnDay).Append('|')
+                  .Append(e.PoachRivalId).Append('|')
+                  .Append(FmtDecimal(e.PoachOfferSalary)).Append('|')
+                  .Append(e.RetentionProtectedUntilDay).Append('\n');
             }
 
             // Candidate pool (sorted)
@@ -352,6 +364,56 @@ namespace Hotelium.Simulation.State
                   .Append((int)bp.Category).Append('|')
                   .Append(bp.Width).Append('x').Append(bp.Height).Append('|')
                   .Append(bp.InstalledFurnitureKeys.Count).Append('\n');
+            }
+
+            // Wave I Rivals (sorted by Id)
+            var rivals = new List<RivalHotelState>(world.Rivals);
+            rivals.Sort((a, b) => string.Compare(a.Id, b.Id, StringComparison.Ordinal));
+            for (int i = 0; i < rivals.Count; i++)
+            {
+                RivalHotelState r = rivals[i];
+                sb.Append("RVL|").Append(r.Id).Append('|')
+                  .Append((int)r.Archetype).Append('|')
+                  .Append(FmtFloat(r.Stars)).Append('|')
+                  .Append(FmtDecimal(r.BaseRate)).Append('|')
+                  .Append(FmtDecimal(r.CurrentRate)).Append('|')
+                  .Append(FmtDecimal(r.OperatingCostFloor)).Append('|')
+                  .Append(FmtFloat(r.Occupancy)).Append('|')
+                  .Append(FmtFloat(r.MarketShare)).Append('|')
+                  .Append(FmtFloat(r.MarketingBudget)).Append('|')
+                  .Append((int)r.ActiveAction).Append('|')
+                  .Append(r.ActiveActionUntilDay).Append('|')
+                  .Append(FmtFloat(r.ActiveActionMagnitude)).Append('|')
+                  .Append(r.PlayerCounterPromoUntilDay).Append('|')
+                  .Append(r.LastMatchedOnDay.HasValue ? r.LastMatchedOnDay.Value.ToString(CultureInfo.InvariantCulture) : "N").Append('|')
+                  .Append(r.CooldownUntilDay).Append('|')
+                  .Append(r.RecentActions.Count).Append('\n');
+            }
+
+            // Wave I Macro Economy & Compliance
+            sb.Append("MAC|").Append((int)world.MacroEconomy.Phase).Append('|')
+              .Append(FmtFloat(world.MacroEconomy.LaggedDemandIndex)).Append('|')
+              .Append(world.MacroEconomy.WeeksInPhase).Append('|')
+              .Append(world.MacroEconomy.LastUpdatedWeekIndex).Append('\n');
+
+            sb.Append("CMP|").Append(world.Compliance.NextInspectionDayIndex).Append('|')
+              .Append((int)world.Compliance.NextInspectionType).Append('|')
+              .Append(world.Compliance.LastInspectionScore.HasValue ? world.Compliance.LastInspectionScore.Value.ToString(CultureInfo.InvariantCulture) : "N").Append('|')
+              .Append(world.Compliance.LastInspectionDayIndex.HasValue ? world.Compliance.LastInspectionDayIndex.Value.ToString(CultureInfo.InvariantCulture) : "N").Append('\n');
+
+            var violations = new List<ComplianceViolation>(world.Compliance.Violations);
+            violations.Sort((a, b) => a.Id.CompareTo(b.Id));
+            for (int i = 0; i < violations.Count; i++)
+            {
+                ComplianceViolation v = violations[i];
+                sb.Append("VL|").Append(v.Id).Append('|')
+                  .Append((int)v.Type).Append('|')
+                  .Append(v.Severity).Append('|')
+                  .Append(FmtDecimal(v.DailyFineRate)).Append('|')
+                  .Append(v.IssuedOnDay).Append('|')
+                  .Append(v.DaysOpen).Append('|')
+                  .Append(v.IsResolved ? '1' : '0').Append('|')
+                  .Append(v.ResolvedOnDay.HasValue ? v.ResolvedOnDay.Value.ToString(CultureInfo.InvariantCulture) : "N").Append('\n');
             }
 
             // GuestAgents (sorted by ReservationId)

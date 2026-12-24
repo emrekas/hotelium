@@ -103,6 +103,8 @@ namespace Hotelium.Domain.Common
         public List<MarketingTierConfig> MarketingTiers { get; set; } = new List<MarketingTierConfig>();
         public List<ProgressionTierConfig> ProgressionTiers { get; set; } = new List<ProgressionTierConfig>();
         public List<FurnitureItemDefinition> FurnitureCatalog { get; set; } = new List<FurnitureItemDefinition>();
+        public List<DifficultyPresetConfig> DifficultyPresets { get; set; } = new List<DifficultyPresetConfig>();
+        public ChallengeConfig Challenge { get; set; } = new ChallengeConfig();
 
         public static BalanceConfig CreateDefault()
         {
@@ -181,8 +183,101 @@ namespace Hotelium.Domain.Common
                     new FurnitureItemDefinition { Key = "staff_coffee_machine", DisplayName = "Espresso Machine", Category = RoomCategory.StaffRoom, CostEur = 1100m, MoraleRecoveryBonusPct = 22f, FatigueRecoveryBonusPct = 20f, MaxPerRoom = 1 },
                     new FurnitureItemDefinition { Key = "staff_vending_snacks", DisplayName = "Snack Vending Machine", Category = RoomCategory.StaffRoom, CostEur = 1250m, MoraleRecoveryBonusPct = 18f, FatigueRecoveryBonusPct = 15f, MaxPerRoom = 1 },
                     new FurnitureItemDefinition { Key = "staff_tool_cabinet", DisplayName = "Pro Tool Cabinet", Category = RoomCategory.StaffRoom, CostEur = 1350m, RepairSpeedBonusPct = 25f, MoraleRecoveryBonusPct = 6f, MaxPerRoom = 1 }
-                }
+                },
+                DifficultyPresets = new List<DifficultyPresetConfig>
+                {
+                    new DifficultyPresetConfig
+                    {
+                        Preset = DifficultyPreset.Relaxed,
+                        StartingCash = 120000m,
+                        StartingDebt = 0m,
+                        TaxRate = 0.10m,
+                        StaffSalaryMultiplier = 0.85m,
+                        CostOfGoodsMultiplier = 0.90m,
+                        LoanInterestRateMultiplier = 0.70m,
+                        RivalAggression = 0.0f,
+                        DebuffsEnabled = false,
+                        WearAndIncidentMultiplier = 0.60f
+                    },
+                    new DifficultyPresetConfig
+                    {
+                        Preset = DifficultyPreset.Normal,
+                        StartingCash = 60000m,
+                        StartingDebt = 0m,
+                        TaxRate = 0.15m,
+                        StaffSalaryMultiplier = 1.00m,
+                        CostOfGoodsMultiplier = 1.00m,
+                        LoanInterestRateMultiplier = 1.00m,
+                        RivalAggression = 0.35f,
+                        DebuffsEnabled = false,
+                        WearAndIncidentMultiplier = 1.00f
+                    },
+                    new DifficultyPresetConfig
+                    {
+                        Preset = DifficultyPreset.Hard,
+                        StartingCash = 40000m,
+                        StartingDebt = 10000m,
+                        TaxRate = 0.20m,
+                        StaffSalaryMultiplier = 1.15m,
+                        CostOfGoodsMultiplier = 1.12m,
+                        LoanInterestRateMultiplier = 1.40m,
+                        RivalAggression = 0.70f,
+                        DebuffsEnabled = true,
+                        WearAndIncidentMultiplier = 1.35f
+                    },
+                    new DifficultyPresetConfig
+                    {
+                        Preset = DifficultyPreset.Tycoon,
+                        StartingCash = 28000m,
+                        StartingDebt = 25000m,
+                        TaxRate = 0.25m,
+                        StaffSalaryMultiplier = 1.30m,
+                        CostOfGoodsMultiplier = 1.25m,
+                        LoanInterestRateMultiplier = 1.80m,
+                        RivalAggression = 1.00f,
+                        DebuffsEnabled = true,
+                        WearAndIncidentMultiplier = 1.75f
+                    }
+                },
+                Challenge = new ChallengeConfig()
             };
+        }
+
+        public DifficultyPresetConfig GetDifficultyPreset(DifficultyPreset preset)
+        {
+            if (DifficultyPresets != null)
+            {
+                for (int i = 0; i < DifficultyPresets.Count; i++)
+                {
+                    if (DifficultyPresets[i].Preset == preset)
+                    {
+                        return DifficultyPresets[i];
+                    }
+                }
+            }
+
+            // Fallback cleanly if loaded from an older balance.json without difficultyPresets.
+            var def = CreateDefault();
+            for (int i = 0; i < def.DifficultyPresets.Count; i++)
+            {
+                if (def.DifficultyPresets[i].Preset == preset)
+                {
+                    return def.DifficultyPresets[i];
+                }
+            }
+
+            return def.DifficultyPresets[1]; // Normal
+        }
+
+        public decimal ResolveStartingCash(DifficultyPreset preset)
+        {
+            DifficultyPresetConfig pc = GetDifficultyPreset(preset);
+            if (preset == DifficultyPreset.Normal && StartingCash != 60000m)
+            {
+                return StartingCash;
+            }
+
+            return pc.StartingCash;
         }
 
         public RoomArchetypeConfig GetArchetypeConfig(RoomArchetype archetype)
@@ -439,5 +534,64 @@ namespace Hotelium.Domain.Common
         public float MoraleRecoveryBonusPct { get; set; }
         public float FatigueRecoveryBonusPct { get; set; }
         public int MaxPerRoom { get; set; } = 1;
+    }
+
+    public sealed class DifficultyPresetConfig
+    {
+        public DifficultyPreset Preset { get; set; } = DifficultyPreset.Normal;
+        public decimal StartingCash { get; set; } = 60000m;
+        public decimal StartingDebt { get; set; }
+        public decimal TaxRate { get; set; } = 0.15m;
+        public decimal StaffSalaryMultiplier { get; set; } = 1.00m;
+        public decimal CostOfGoodsMultiplier { get; set; } = 1.00m;
+        public decimal LoanInterestRateMultiplier { get; set; } = 1.00m;
+        public float RivalAggression { get; set; } = 0.35f;
+        public bool DebuffsEnabled { get; set; }
+        public float WearAndIncidentMultiplier { get; set; } = 1.00f;
+    }
+
+    public sealed class ChallengeConfig
+    {
+        public decimal OverdraftDailyInterestRate { get; set; } = 0.01m;
+        public int InsolvencyRecoveryDays { get; set; } = 15;
+        public decimal BaseDailyRent { get; set; } = 8m;
+        public decimal RentPerGridTile { get; set; } = 0.025m;
+        public decimal RentAgeEscalationPer30Days { get; set; } = 0.05m;
+        public decimal StarTierUtilityStep { get; set; } = 0.12m;
+        public decimal StarPrestigeUpkeepBase { get; set; } = 3m;
+        public int LoanCovenantLookbackDays { get; set; } = 90;
+        public decimal LoanCovenantSurchargePerPriorLoan { get; set; } = 0.10m;
+
+        public float PriceShareElasticity { get; set; } = -2.0f;
+        public float QualityShareElasticity { get; set; } = 0.45f;
+        public float MarketingShareElasticity { get; set; } = 0.35f;
+        public float LoyalDemandReserve { get; set; } = 0.40f;
+        public decimal CounterPromoCost { get; set; } = 600m;
+        public int CounterPromoDurationDays { get; set; } = 6;
+        public float CounterPromoShareBoost { get; set; } = 0.35f;
+        public decimal RetentionBonusRate { get; set; } = 0.25m;
+        public float RetentionBonusMoraleBoost { get; set; } = 25f;
+        public int PoachWarningDays { get; set; } = 4;
+
+        public int MacroMinWeeksInPhase { get; set; } = 4;
+        public float MacroWeeklyTransitionChance { get; set; } = 0.12f;
+        public float MacroDemandLagRate { get; set; } = 0.05f;
+
+        public int FirstInspectionDay { get; set; } = 20;
+        public int InspectionPassScore { get; set; } = 85;
+        public int InspectionPassCadenceDays { get; set; } = 90;
+        public int InspectionFailCadenceDays { get; set; } = 30;
+        public decimal InspectionBaseDailyFine { get; set; } = 45m;
+        public decimal InspectionRemediationBaseCost { get; set; } = 350m;
+        public decimal InspectionRemediationPerRoomCost { get; set; } = 35m;
+        public float InspectionPassReputationBonus { get; set; } = 2.5f;
+        public float InspectionFailReputationPenalty { get; set; } = 4.0f;
+
+        public decimal RenovationBaseCost { get; set; } = 320m;
+        public decimal RenovationPerWearPointCost { get; set; } = 8m;
+        public decimal RenovationAgeStepPer30Days { get; set; } = 0.05m;
+        public int RenovationBoostDays { get; set; } = 14;
+        public float RenovationQualityBonus { get; set; } = 10f;
+        public int CrisisRecoveryDampingDays { get; set; } = 7;
     }
 }

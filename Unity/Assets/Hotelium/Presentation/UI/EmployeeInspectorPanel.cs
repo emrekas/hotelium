@@ -21,7 +21,9 @@ namespace Hotelium.Presentation.UI
         private Text _nameLabel;
         private RectTransform _roleBadge;
         private RectTransform _stateBadge;
+        private RectTransform _poachBadge;
         private Text _salaryShiftLabel;
+        private Button _btnRetentionBonus;
 
         private Text _skillText;
         private RectTransform _skillBar;
@@ -51,7 +53,7 @@ namespace Hotelium.Presentation.UI
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
-            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 356f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 390f);
             _panelRt.anchoredPosition = new Vector2(12f, 12f + UiTheme.EventTickerExpandedHeight + 8f);
             _panelGo = _panelRt.gameObject;
 
@@ -74,6 +76,8 @@ namespace Hotelium.Presentation.UI
 
             RectTransform subRow = UiFactory.CreateRow("SubRow", fill, 6f);
             _stateBadge = UiFactory.CreateBadge("StateBadge", subRow, "Idle", UiTheme.AccentSoft, UiTheme.TextPrimary, 9, 18f);
+            _poachBadge = UiFactory.CreateBadge("PoachBadge", subRow, "POACH", UiTheme.DangerBg, UiTheme.Danger, 8, 17f);
+            _poachBadge.gameObject.SetActive(false);
             _salaryShiftLabel = UiFactory.CreateLabel("SalaryShift", subRow, string.Empty, UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleRight);
             UiFactory.SetLayout(_salaryShiftLabel.gameObject, flexWidth: 1f, prefHeight: 18f);
 
@@ -115,10 +119,12 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(btnRaise.gameObject, flexWidth: 1f);
 
             RectTransform actRow2 = UiFactory.CreateRow("Actions2", fill, 6f);
+            _btnRetentionBonus = UiFactory.CreateButton("RetentionBonus", actRow2, "Retention Bonus", UiTheme.WarningBtn, UiTheme.TextPrimary, OnRetentionBonusClicked, 10, 0f, 26f, UiTheme.Warning);
+            UiFactory.SetLayout(_btnRetentionBonus.gameObject, flexWidth: 1.2f);
             Button btnFocus = UiFactory.CreateButton("Focus", actRow2, "Focus", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnFocusClicked, 11, 0f, 26f);
-            UiFactory.SetLayout(btnFocus.gameObject, flexWidth: 1f);
+            UiFactory.SetLayout(btnFocus.gameObject, flexWidth: 0.7f);
             Button btnFire = UiFactory.CreateButton("Fire", actRow2, "Fire", UiTheme.DangerBtn, UiTheme.TextPrimary, OnFireClicked, 11, 0f, 26f, UiTheme.Danger);
-            UiFactory.SetLayout(btnFire.gameObject, flexWidth: 1f);
+            UiFactory.SetLayout(btnFire.gameObject, flexWidth: 0.7f);
 
             _panelGo.SetActive(false);
         }
@@ -162,13 +168,56 @@ namespace Hotelium.Presentation.UI
             _lastTileY = agent.CurrentTileY;
             _panelGo.SetActive(true);
 
-            string sym = UiTheme.GetCurrencySymbol(game.GetKpiSummary().CurrencyCode);
+            KpiSummaryDto kpi = game.GetKpiSummary();
+            string sym = UiTheme.GetCurrencySymbol(kpi.CurrencyCode);
+            int currentDay = kpi.DayNumber;
             _nameLabel.text = string.IsNullOrEmpty(agent.DisplayName) ? UiTheme.FormatRole(agent.Role) : agent.DisplayName;
             UiFactory.SetBadgeText(_roleBadge, UiTheme.FormatRoleShort(agent.Role), UiTheme.GetRoleBgColor(agent.Role), UiTheme.GetRoleColor(agent.Role));
 
             Color stateBg = agent.State == EmployeeState.Working ? UiTheme.SuccessBg : (agent.State == EmployeeState.Resting ? UiTheme.InfoBg : (agent.State == EmployeeState.OffShift ? UiTheme.BgInput : UiTheme.AccentSoft));
             Color stateFg = agent.State == EmployeeState.Working ? UiTheme.Success : (agent.State == EmployeeState.Resting ? UiTheme.Info : (agent.State == EmployeeState.OffShift ? UiTheme.TextMuted : UiTheme.TextPrimary));
             UiFactory.SetBadgeText(_stateBadge, agent.State.ToString(), stateBg, stateFg);
+
+            // Poach risk or Retention Protected badge
+            int protectedUntil = 0;
+            StaffRosterReadModel roster = game.GetStaffView();
+            if (roster != null && roster.Employees != null)
+            {
+                for (int i = 0; i < roster.Employees.Count; i++)
+                {
+                    if (roster.Employees[i].Id == agent.EmployeeId)
+                    {
+                        protectedUntil = roster.Employees[i].RetentionProtectedUntilDayNumber;
+                        break;
+                    }
+                }
+            }
+
+            if (agent.PoachRiskActive)
+            {
+                int daysLeft = Mathf.Max(0, agent.PoachExpiresOnDayNumber - currentDay);
+                _poachBadge.gameObject.SetActive(true);
+                UiFactory.SetBadgeText(_poachBadge, "POACH " + UiTheme.FormatMoney(agent.PoachOfferSalary, sym) + " (" + daysLeft + "d)", UiTheme.DangerBg, UiTheme.Danger);
+            }
+            else if (protectedUntil >= currentDay)
+            {
+                _poachBadge.gameObject.SetActive(true);
+                UiFactory.SetBadgeText(_poachBadge, "PROTECTED D" + protectedUntil, UiTheme.SuccessBg, UiTheme.Success);
+            }
+            else
+            {
+                _poachBadge.gameObject.SetActive(false);
+            }
+
+            if (_btnRetentionBonus != null)
+            {
+                _btnRetentionBonus.interactable = agent.PoachRiskActive || protectedUntil < currentDay;
+                UiFactory.SetButtonStyle(
+                    _btnRetentionBonus,
+                    agent.PoachRiskActive ? UiTheme.DangerBtn : UiTheme.WarningBtn,
+                    UiTheme.TextPrimary,
+                    agent.PoachRiskActive ? UiTheme.Danger : UiTheme.Warning);
+            }
 
             _salaryShiftLabel.text = UiTheme.FormatMoney(agent.MonthlySalary, sym) + "/mo  |  " +
                                      UiTheme.FormatShiftRange(agent.ShiftStartMinuteOfDay, agent.ShiftDurationMinutes);
@@ -268,6 +317,21 @@ namespace Hotelium.Presentation.UI
             else
             {
                 _root.ShowToast("Gave +10% raise (morale boosted!).", ToastSeverity.Success);
+                _root.NotifyStateChanged();
+            }
+        }
+
+        private void OnRetentionBonusClicked()
+        {
+            if (!_currentEmployeeId.HasValue || _root.Game == null) return;
+            CommandResult res = _root.Game.PayRetentionBonus(_currentEmployeeId.Value);
+            if (!res.IsSuccess)
+            {
+                _root.ShowToast(res.ErrorMessage, ToastSeverity.Error);
+            }
+            else
+            {
+                _root.ShowToast("Retention bonus paid (protected from poaching!).", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
         }

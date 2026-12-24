@@ -300,6 +300,8 @@ namespace Hotelium.Simulation.Systems
             world.CandidatePool.Clear();
 
             int countPerRole = cfg.CandidatesPerRole > 0 ? cfg.CandidatesPerRole : 3;
+            decimal diffSalaryMult = cfg.GetDifficultyPreset(world.Hotel.Difficulty).StaffSalaryMultiplier;
+            decimal wageMult = diffSalaryMult * (decimal)world.MacroEconomy.PhaseWageMultiplier;
             for (int r = 0; r < VerticalSliceRoles.Length; r++)
             {
                 EmployeeRole role = VerticalSliceRoles[r];
@@ -308,7 +310,7 @@ namespace Hotelium.Simulation.Systems
                 for (int c = 0; c < countPerRole; c++)
                 {
                     int skill = context.Random.Staff.NextInt(25, 86);
-                    Money salary = CalculateSalaryForSkill(cfg, baseSalary, skill, world.Hotel.CurrencyCode);
+                    Money salary = CalculateSalaryForSkill(cfg, baseSalary, skill, world.Hotel.CurrencyCode, wageMult);
                     string first = StaffFirstNames[context.Random.Staff.NextInt(0, StaffFirstNames.Length)];
                     string last = StaffLastNames[context.Random.Staff.NextInt(0, StaffLastNames.Length)];
                     world.CandidatePool.Add(new EmployeeCandidate(
@@ -323,14 +325,14 @@ namespace Hotelium.Simulation.Systems
             world.Hotel.SetLastCandidateRefreshDay(context.CurrentDay.DayIndex);
         }
 
-        public static Money CalculateSalaryForSkill(BalanceConfig cfg, decimal baseMonthlySalary, int skill, string currencyCode)
+        public static Money CalculateSalaryForSkill(BalanceConfig cfg, decimal baseMonthlySalary, int skill, string currencyCode, decimal salaryMultiplier = 1.0m)
         {
             float range = cfg.SalarySkillMax - cfg.SalarySkillMin;
             float t = range > 0f ? (skill - cfg.SalarySkillMin) / range : 0.5f;
             if (t < 0f) t = 0f;
             if (t > 1f) t = 1f;
 
-            decimal mult = cfg.SalarySkillMinMultiplier + ((decimal)t * (cfg.SalarySkillMaxMultiplier - cfg.SalarySkillMinMultiplier));
+            decimal mult = (cfg.SalarySkillMinMultiplier + ((decimal)t * (cfg.SalarySkillMaxMultiplier - cfg.SalarySkillMinMultiplier))) * salaryMultiplier;
             return Money.Of(baseMonthlySalary * mult, currencyCode);
         }
 
@@ -535,12 +537,14 @@ namespace Hotelium.Simulation.Systems
                         context.Emit(new RoomConditionChangedEvent(context.CurrentGameMinute, unit.Id, oldCondition, newCondition));
                     }
 
+                    decimal cogMult = cfg.GetDifficultyPreset(world.Hotel.Difficulty).CostOfGoodsMultiplier;
                     if (cfg.CleaningSuppliesCost > 0m)
                     {
+                        decimal cost = decimal.Round(cfg.CleaningSuppliesCost * cogMult, 2, MidpointRounding.AwayFromZero);
                         EconomyAndAuditSystem.PostTransaction(
                             context,
                             TransactionCategory.CleaningSupplies,
-                            Money.Of(-cfg.CleaningSuppliesCost, currency),
+                            Money.Of(-cost, currency),
                             $"Cleaning supplies ({unit.UnitNumber})",
                             unit.Id.Value,
                             context.CurrentDay);
@@ -591,12 +595,14 @@ namespace Hotelium.Simulation.Systems
                         context.Emit(new RoomMaintenanceChangedEvent(context.CurrentGameMinute, unit.Id, oldState, MaintenanceState.None));
                     }
 
+                    decimal cogMultMinor = cfg.GetDifficultyPreset(world.Hotel.Difficulty).CostOfGoodsMultiplier;
                     if (cfg.MinorRepairCost > 0m)
                     {
+                        decimal cost = decimal.Round(cfg.MinorRepairCost * cogMultMinor, 2, MidpointRounding.AwayFromZero);
                         EconomyAndAuditSystem.PostTransaction(
                             context,
                             TransactionCategory.MaintenanceRepair,
-                            Money.Of(-cfg.MinorRepairCost, currency),
+                            Money.Of(-cost, currency),
                             $"Minor repair ({unit.UnitNumber})",
                             unit.Id.Value,
                             context.CurrentDay);
@@ -618,12 +624,14 @@ namespace Hotelium.Simulation.Systems
                         context.Emit(new RoomMaintenanceChangedEvent(context.CurrentGameMinute, unit.Id, oldState, MaintenanceState.None));
                     }
 
+                    decimal cogMultOoo = cfg.GetDifficultyPreset(world.Hotel.Difficulty).CostOfGoodsMultiplier;
                     if (cfg.OutOfOrderRepairCost > 0m)
                     {
+                        decimal cost = decimal.Round(cfg.OutOfOrderRepairCost * cogMultOoo, 2, MidpointRounding.AwayFromZero);
                         EconomyAndAuditSystem.PostTransaction(
                             context,
                             TransactionCategory.MaintenanceRepair,
-                            Money.Of(-cfg.OutOfOrderRepairCost, currency),
+                            Money.Of(-cost, currency),
                             $"Out-of-order repair ({unit.UnitNumber})",
                             unit.Id.Value,
                             context.CurrentDay);

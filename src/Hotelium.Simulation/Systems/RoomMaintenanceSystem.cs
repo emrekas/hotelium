@@ -31,6 +31,8 @@ namespace Hotelium.Simulation.Systems
             }
 
             BalanceConfig cfg = context.Config;
+            float wearMult = cfg.GetDifficultyPreset(world.Hotel.Difficulty).WearAndIncidentMultiplier;
+            if (wearMult <= 0f) wearMult = 1.0f;
             for (int i = 0; i < world.SortedUnits.Count; i++)
             {
                 Unit unit = world.SortedUnits[i];
@@ -40,7 +42,7 @@ namespace Hotelium.Simulation.Systems
                 }
 
                 float variance = 0.85f + (0.30f * (float)context.Random.Maintenance.NextDouble());
-                float newWear = unit.AddWear(cfg.WearPerOccupiedNight * variance);
+                float newWear = unit.AddWear(cfg.WearPerOccupiedNight * variance * wearMult);
 
                 if (newWear >= cfg.OutOfOrderWearThreshold && unit.Maintenance != MaintenanceState.OutOfOrder)
                 {

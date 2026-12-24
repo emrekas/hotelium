@@ -1,4 +1,5 @@
 using System;
+using Hotelium.Domain.Common;
 
 namespace Hotelium.Domain.Economy
 {
@@ -22,6 +23,16 @@ namespace Hotelium.Domain.Economy
         public string TopNegativeDriver { get; }
         public string SuggestedTip { get; }
 
+        // Wave I challenge breakdown fields
+        public decimal DailyRent { get; }
+        public decimal DailyUtilities { get; }
+        public decimal DailyPropertyTaxAccrual { get; }
+        public decimal DailyInterest { get; }
+        public decimal DailyInspectionFines { get; }
+        public bool InsolvencyWarningActive { get; }
+        public int InsolvencyDaysRemaining { get; }
+        public EconomicPhase EconomicPhase { get; }
+
         public NightReportRecord(
             int dayNumber,
             float occupancyPercent,
@@ -39,7 +50,15 @@ namespace Hotelium.Domain.Economy
             int incidentsEscalated,
             string topPositiveDriver,
             string topNegativeDriver,
-            string suggestedTip)
+            string suggestedTip,
+            decimal dailyRent = 0m,
+            decimal dailyUtilities = 0m,
+            decimal dailyPropertyTaxAccrual = 0m,
+            decimal dailyInterest = 0m,
+            decimal dailyInspectionFines = 0m,
+            bool insolvencyWarningActive = false,
+            int insolvencyDaysRemaining = 0,
+            EconomicPhase economicPhase = EconomicPhase.Normal)
         {
             DayNumber = dayNumber;
             OccupancyPercent = occupancyPercent;
@@ -58,6 +77,14 @@ namespace Hotelium.Domain.Economy
             TopPositiveDriver = topPositiveDriver ?? string.Empty;
             TopNegativeDriver = topNegativeDriver ?? string.Empty;
             SuggestedTip = suggestedTip ?? string.Empty;
+            DailyRent = dailyRent;
+            DailyUtilities = dailyUtilities;
+            DailyPropertyTaxAccrual = dailyPropertyTaxAccrual;
+            DailyInterest = dailyInterest;
+            DailyInspectionFines = dailyInspectionFines;
+            InsolvencyWarningActive = insolvencyWarningActive;
+            InsolvencyDaysRemaining = Math.Max(0, insolvencyDaysRemaining);
+            EconomicPhase = economicPhase;
         }
     }
 }

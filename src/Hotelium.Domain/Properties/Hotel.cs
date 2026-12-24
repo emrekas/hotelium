@@ -38,6 +38,13 @@ namespace Hotelium.Domain.Properties
         public float PeakReputation { get; private set; }
         public decimal PeakRevPar { get; private set; }
 
+        // Wave I challenge, insolvency ladder & crisis recovery state
+        public DifficultyPreset Difficulty { get; private set; }
+        public bool IsInsolvencyWarning { get; private set; }
+        public int InsolvencyRecoveryDaysRemaining { get; private set; }
+        public int CrisisRecoveryUntilDay { get; private set; }
+        public decimal TotalRenovationSpend { get; private set; }
+
         public Hotel(
             HotelId id,
             UnitExternalRef? externalRef,
@@ -50,7 +57,8 @@ namespace Hotelium.Domain.Properties
             GameTime checkOutTime,
             bool isTestProperty,
             DateTimeOffset importedAtUtc,
-            PropertyStartMode startMode = PropertyStartMode.EmptyGridWithStarterStub)
+            PropertyStartMode startMode = PropertyStartMode.EmptyGridWithStarterStub,
+            DifficultyPreset difficulty = DifficultyPreset.Normal)
         {
             if (id.IsEmpty) throw new ArgumentException("HotelId cannot be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Hotel name cannot be empty.", nameof(name));
@@ -70,6 +78,7 @@ namespace Hotelium.Domain.Properties
 
             CurrentTier = ProgressionTier.Tier1Startup;
             StartMode = startMode;
+            Difficulty = difficulty;
         }
 
         public static Hotel Rehydrate(
@@ -95,7 +104,12 @@ namespace Hotelium.Domain.Properties
             PropertyStartMode startMode,
             int peakBookableRooms = 0,
             float peakReputation = 0f,
-            decimal peakRevPar = 0m)
+            decimal peakRevPar = 0m,
+            DifficultyPreset difficulty = DifficultyPreset.Normal,
+            bool isInsolvencyWarning = false,
+            int insolvencyRecoveryDaysRemaining = 0,
+            int crisisRecoveryUntilDay = 0,
+            decimal totalRenovationSpend = 0m)
         {
             var hotel = new Hotel(
                 id,
@@ -109,7 +123,8 @@ namespace Hotelium.Domain.Properties
                 checkOutTime,
                 isTestProperty,
                 importedAtUtc,
-                startMode)
+                startMode,
+                difficulty)
             {
                 CurrentTier = currentTier,
                 ProfitableMonthsCount = Math.Max(0, profitableMonthsCount),
@@ -121,7 +136,11 @@ namespace Hotelium.Domain.Properties
                 LastCandidateRefreshDay = Math.Max(0, lastCandidateRefreshDay),
                 PeakBookableRooms = Math.Max(0, peakBookableRooms),
                 PeakReputation = Math.Max(0f, Math.Min(100f, peakReputation)),
-                PeakRevPar = Math.Max(0m, peakRevPar)
+                PeakRevPar = Math.Max(0m, peakRevPar),
+                IsInsolvencyWarning = isInsolvencyWarning,
+                InsolvencyRecoveryDaysRemaining = Math.Max(0, insolvencyRecoveryDaysRemaining),
+                CrisisRecoveryUntilDay = Math.Max(0, crisisRecoveryUntilDay),
+                TotalRenovationSpend = Math.Max(0m, totalRenovationSpend)
             };
 
             return hotel;
@@ -192,6 +211,43 @@ namespace Hotelium.Domain.Properties
             if (bookableRooms > PeakBookableRooms) PeakBookableRooms = bookableRooms;
             if (reputation > PeakReputation) PeakReputation = reputation;
             if (revPar > PeakRevPar) PeakRevPar = revPar;
+        }
+
+        public void SetDifficulty(DifficultyPreset difficulty)
+        {
+            Difficulty = difficulty;
+        }
+
+        public void SetInsolvencyState(bool warningActive, int daysRemaining)
+        {
+            IsInsolvencyWarning = warningActive;
+            InsolvencyRecoveryDaysRemaining = warningActive ? Math.Max(0, daysRemaining) : 0;
+        }
+
+        public void ClearInsolvencyWarning()
+        {
+            IsInsolvencyWarning = false;
+            InsolvencyRecoveryDaysRemaining = 0;
+        }
+
+        public void ActivateCrisisRecovery(int currentDayIndex, int dampingDays)
+        {
+            int target = Math.Max(0, currentDayIndex) + Math.Max(0, dampingDays);
+            if (target > CrisisRecoveryUntilDay)
+            {
+                CrisisRecoveryUntilDay = target;
+            }
+        }
+
+        public bool IsInCrisisRecovery(int currentDayIndex)
+            => currentDayIndex < CrisisRecoveryUntilDay;
+
+        public void AddRenovationSpend(decimal amount)
+        {
+            if (amount > 0m)
+            {
+                TotalRenovationSpend += amount;
+            }
         }
     }
 }
