@@ -119,14 +119,16 @@ namespace Hotelium.Presentation.Bootstrap
 
             _localDemoProvider = new LocalDemoHotelDataProvider();
 
+            string exeDirCred = Path.Combine(
+                Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..")),
+                EnvironmentAndFileCredentialProvider.DefaultLocalFileName);
             var localCredentialPaths = new List<string>
             {
-                Path.Combine(unityPaths.DataRoot, EnvironmentAndFileCredentialProvider.DefaultLocalFileName)
+                Path.Combine(unityPaths.DataRoot, EnvironmentAndFileCredentialProvider.DefaultLocalFileName),
+                exeDirCred
             };
 #if UNITY_EDITOR
-            string projectRootCred = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", EnvironmentAndFileCredentialProvider.DefaultLocalFileName));
             string repoRootCred = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", "..", EnvironmentAndFileCredentialProvider.DefaultLocalFileName));
-            localCredentialPaths.Add(projectRootCred);
             localCredentialPaths.Add(repoRootCred);
 #endif
             _credentialProvider = new EnvironmentAndFileCredentialProvider(Environment.GetEnvironmentVariable, localCredentialPaths);
