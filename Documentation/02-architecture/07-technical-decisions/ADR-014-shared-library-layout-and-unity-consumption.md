@@ -1,6 +1,6 @@
 # ADR-014 — Shared `netstandard2.1` Library Layout & Built-DLL Sync into Unity
 
-- **Status:** **Proposed — Requires User Approval**
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Related:** [01-system-architecture.md](../01-system-architecture.md), [02-project-structure.md](../../04-implementation/02-project-structure.md), `NFR-001`, `NFR-007`
 
@@ -16,7 +16,7 @@ Hotelium must support **both** fast plain-.NET development/testing (`dotnet buil
 Adopt **Option 3**:
 - Five `src/` libraries targeting `netstandard2.1`, `LangVersion 9.0`, `Nullable=enable`:
   `Hotelium.Domain`, `Hotelium.Simulation`, `Hotelium.Application`, `Hotelium.Infrastructure.Apaleo`, `Hotelium.Infrastructure.Persistence`.
-- Four `tests/` projects targeting `net8.0` using NUnit.
+- Five `tests/` projects targeting `net8.0` using NUnit.
 - `Unity/` consumes **built DLLs + portable PDBs** copied into `Unity/Assets/Plugins/Hotelium/` by `tools/sync-unity-libs.ps1` (DLLs/PDBs gitignored, built locally and in CI).
 - Note: Unity-supplied assemblies (specifically `Newtonsoft.Json.dll` from `com.unity.nuget.newtonsoft-json`) are excluded by the sync script to prevent duplicate type errors.
 

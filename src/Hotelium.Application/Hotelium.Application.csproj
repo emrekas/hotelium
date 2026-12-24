@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Application</RootNamespace>
+    <AssemblyName>Hotelium.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hotelium.Domain\Hotelium.Domain.csproj" />
+    <ProjectReference Include="..\Hotelium.Simulation\Hotelium.Simulation.csproj" />
+  </ItemGroup>
+</Project>

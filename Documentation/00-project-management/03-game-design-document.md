@@ -184,8 +184,8 @@ Build Rooms on Floor Grid ──► Hire Staff & Set Rates ──► (Optional) 
 | Loan Tier | Amount | Monthly Interest | Term | Monthly Payment (Interest + Principal) | Unlock Requirement |
 |---|---|---|---|---|---|
 | **Starter Credit** | €25,000 | 1.0% (12% nominal) | 30 months | €833 principal + €250 interest (declining balance) | Available from Day 1 |
-| **Growth Loan** | €75,000 | 0.85% | 48 months | €1,563 principal + declining interest | Reputation ≥ 55 (2.2★+) & 1 profitable month |
-| **Expansion Loan** | €200,000 | 0.70% | 60 months | €3,333 principal + declining interest | Reputation ≥ 70 (3.0★+) & 3 profitable months |
+| **Growth Loan** | €75,000 | 0.85% | 48 months | €1,563 principal + declining interest | Reputation ≥ 55 (3.2★+) & 1 profitable month |
+| **Expansion Loan** | €200,000 | 0.70% | 60 months | €3,333 principal + declining interest | Reputation ≥ 70 (3.8★+) & 3 profitable months |
 
 - **Max concurrent loans:** 2 (vertical slice: Starter + Growth unlocked). Early full/partial repayment allowed with zero penalty.
 
@@ -295,8 +295,8 @@ Build Rooms on Floor Grid ──► Hire Staff & Set Rates ──► (Optional) 
 
 | # | Question | Default Proposal | Status |
 |---|---|---|---|
-| 1 | Should imported Apaleo properties launch on an **empty floor grid** (player builds everything) or **pre-placed starter rooms**? | Empty grid + starter Entrance + optional "Auto-place imported rooms" button | Pending |
-| 2 | Should non-EUR properties (USD, GBP, CHF, etc.) display raw game numbers in their currency symbol (1:1) or convert via FX? | Display imported `currencyCode` symbol 1:1 in vertical slice | Pending |
-| 3 | Should room cleaning include an intermediate `CleanToBeInspected` state (as in Apaleo `UnitStatusModel`)? | Skip in vertical slice (`Dirty` → `Clean` directly); add inspection post-MVP | Pending |
+| 1 | Should imported Apaleo properties launch on an **empty floor grid** (player builds everything) or **pre-placed starter rooms**? | Empty grid + starter Entrance + optional "Auto-place imported rooms" button | Confirmed (ADR-017) |
+| 2 | Should non-EUR properties (USD, GBP, CHF, etc.) display raw game numbers in their currency symbol (1:1) or convert via FX? | Display imported `currencyCode` symbol 1:1 in vertical slice | Confirmed (ADR-017) |
+| 3 | Should room cleaning include an intermediate `CleanToBeInspected` state (as in Apaleo `UnitStatusModel`)? | Skip in vertical slice (`Dirty` → `Clean` directly); add inspection post-MVP | Confirmed (ADR-017) |
 | 4 | Should `OverNight` check-in/out hours come directly from Apaleo `TimeSliceDefinition` when available? | Use imported check-in/out times if present, else default 15:00 / 11:00 | Pending |
 | 5 | What happens when a player hires no Maintenance Technician? | Rooms degrade slower? No — rooms still wear and get stuck `OutOfOrder` until hired or emergency contractor fee paid (`€250` instant fix button — Proposed!) | Pending |

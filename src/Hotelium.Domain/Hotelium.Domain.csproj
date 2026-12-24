@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Domain</RootNamespace>
+    <AssemblyName>Hotelium.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

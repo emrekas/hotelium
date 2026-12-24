@@ -1,6 +1,6 @@
 # ADR-017 — Working Defaults & Config Hooks for Open Gameplay Questions
 
-- **Status:** **Proposed — Requires User Approval**
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Related:** [03-game-design-document.md](../../00-project-management/03-game-design-document.md) (§13), [02-domain-model.md](../02-domain-model.md), [05-data-architecture.md](../05-data-architecture.md)
 

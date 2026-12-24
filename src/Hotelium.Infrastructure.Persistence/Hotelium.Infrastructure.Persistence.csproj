@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Infrastructure.Persistence</RootNamespace>
+    <AssemblyName>Hotelium.Infrastructure.Persistence</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hotelium.Application\Hotelium.Application.csproj" />
+    <ProjectReference Include="..\Hotelium.Domain\Hotelium.Domain.csproj" />
+    <ProjectReference Include="..\Hotelium.Simulation\Hotelium.Simulation.csproj" />
+  </ItemGroup>
+</Project>

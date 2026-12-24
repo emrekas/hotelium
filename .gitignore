@@ -1,0 +1,45 @@
+# .NET build outputs
+bin/
+obj/
+TestResults/
+*.trx
+*.coverage
+
+# IDE / OS metadata
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+
+# Local secrets (NFR-005 — never commit!)
+apaleo.local.json
+*.local.json
+.env
+
+# Runtime saves & local caches
+[Ss]aves/
+[Cc]ache/
+
+# Synced Unity plugin artifacts (built by tools/sync-unity-libs.ps1)
+Unity/Assets/Plugins/Hotelium/*.dll
+Unity/Assets/Plugins/Hotelium/*.pdb
+Unity/Assets/Plugins/Hotelium/*.xml
+Unity/Assets/StreamingAssets/Config/balance.json
+
+# Unity generated folders
+Unity/[Ll]ibrary/
+Unity/[Tt]emp/
+Unity/[Oo]bj/
+Unity/[Bb]uild/
+Unity/[Bb]uilds/
+Unity/[Ll]ogs/
+Unity/[Uu]ser[Ss]ettings/
+Unity/[Mm]emory[Cc]aptures/
+Unity/*.csproj
+Unity/*.sln
+Unity/*.unityproj
+Unity/*.pidb
+Unity/*.booproj

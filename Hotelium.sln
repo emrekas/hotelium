@@ -1,0 +1,92 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{F3B7D7FF-A686-4479-A206-6AA22B0D89AC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Domain", "src\Hotelium.Domain\Hotelium.Domain.csproj", "{21DA02B3-9D0A-4764-BD44-4790D8FC7811}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Simulation", "src\Hotelium.Simulation\Hotelium.Simulation.csproj", "{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Application", "src\Hotelium.Application\Hotelium.Application.csproj", "{5880ADB0-275E-44CD-9315-89879A4CB6AE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Infrastructure.Apaleo", "src\Hotelium.Infrastructure.Apaleo\Hotelium.Infrastructure.Apaleo.csproj", "{E232F395-9C36-4F0B-8B5A-2AA9177D3864}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Infrastructure.Persistence", "src\Hotelium.Infrastructure.Persistence\Hotelium.Infrastructure.Persistence.csproj", "{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{FA9F86FC-2387-4471-BAA6-8B6362B8B21E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Tests.Domain", "tests\Hotelium.Tests.Domain\Hotelium.Tests.Domain.csproj", "{65D0BA6B-DC57-42B2-9698-41A548FFE428}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Tests.Simulation", "tests\Hotelium.Tests.Simulation\Hotelium.Tests.Simulation.csproj", "{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Tests.Apaleo", "tests\Hotelium.Tests.Apaleo\Hotelium.Tests.Apaleo.csproj", "{6ED3A9A7-FF85-45D8-A8B5-E39443B69939}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Tests.Persistence", "tests\Hotelium.Tests.Persistence\Hotelium.Tests.Persistence.csproj", "{0E87B528-0947-4B3B-A697-37DA331D9253}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hotelium.Tests.Application", "tests\Hotelium.Tests.Application\Hotelium.Tests.Application.csproj", "{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{21DA02B3-9D0A-4764-BD44-4790D8FC7811}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21DA02B3-9D0A-4764-BD44-4790D8FC7811}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21DA02B3-9D0A-4764-BD44-4790D8FC7811}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21DA02B3-9D0A-4764-BD44-4790D8FC7811}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5880ADB0-275E-44CD-9315-89879A4CB6AE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5880ADB0-275E-44CD-9315-89879A4CB6AE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5880ADB0-275E-44CD-9315-89879A4CB6AE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5880ADB0-275E-44CD-9315-89879A4CB6AE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E232F395-9C36-4F0B-8B5A-2AA9177D3864}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E232F395-9C36-4F0B-8B5A-2AA9177D3864}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E232F395-9C36-4F0B-8B5A-2AA9177D3864}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E232F395-9C36-4F0B-8B5A-2AA9177D3864}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{65D0BA6B-DC57-42B2-9698-41A548FFE428}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{65D0BA6B-DC57-42B2-9698-41A548FFE428}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{65D0BA6B-DC57-42B2-9698-41A548FFE428}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{65D0BA6B-DC57-42B2-9698-41A548FFE428}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6ED3A9A7-FF85-45D8-A8B5-E39443B69939}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6ED3A9A7-FF85-45D8-A8B5-E39443B69939}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6ED3A9A7-FF85-45D8-A8B5-E39443B69939}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6ED3A9A7-FF85-45D8-A8B5-E39443B69939}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0E87B528-0947-4B3B-A697-37DA331D9253}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0E87B528-0947-4B3B-A697-37DA331D9253}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0E87B528-0947-4B3B-A697-37DA331D9253}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0E87B528-0947-4B3B-A697-37DA331D9253}.Release|Any CPU.Build.0 = Release|Any CPU
+		{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{21DA02B3-9D0A-4764-BD44-4790D8FC7811} = {F3B7D7FF-A686-4479-A206-6AA22B0D89AC}
+		{0CC5258B-BF6E-48FE-A289-A7751CF9DDEC} = {F3B7D7FF-A686-4479-A206-6AA22B0D89AC}
+		{5880ADB0-275E-44CD-9315-89879A4CB6AE} = {F3B7D7FF-A686-4479-A206-6AA22B0D89AC}
+		{E232F395-9C36-4F0B-8B5A-2AA9177D3864} = {F3B7D7FF-A686-4479-A206-6AA22B0D89AC}
+		{DEC38F3E-112D-4C93-9398-6FEFFCD13CC1} = {F3B7D7FF-A686-4479-A206-6AA22B0D89AC}
+		{65D0BA6B-DC57-42B2-9698-41A548FFE428} = {FA9F86FC-2387-4471-BAA6-8B6362B8B21E}
+		{F3D5EC3F-A988-4F89-9E7F-F63E531B33DB} = {FA9F86FC-2387-4471-BAA6-8B6362B8B21E}
+		{6ED3A9A7-FF85-45D8-A8B5-E39443B69939} = {FA9F86FC-2387-4471-BAA6-8B6362B8B21E}
+		{0E87B528-0947-4B3B-A697-37DA331D9253} = {FA9F86FC-2387-4471-BAA6-8B6362B8B21E}
+		{60A25F9F-DDB7-4AE6-A6C6-9B7D74816FB1} = {FA9F86FC-2387-4471-BAA6-8B6362B8B21E}
+	EndGlobalSection
+EndGlobal

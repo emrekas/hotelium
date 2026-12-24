@@ -1,6 +1,6 @@
 # ADR-016 — Use `Newtonsoft.Json` for Serialization Across .NET & Unity
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Related:** [01-system-architecture.md](../01-system-architecture.md), [05-data-architecture.md](../05-data-architecture.md), [ADR-014](./ADR-014-shared-library-layout-and-unity-consumption.md)
 

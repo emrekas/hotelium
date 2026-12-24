@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Infrastructure.Apaleo</RootNamespace>
+    <AssemblyName>Hotelium.Infrastructure.Apaleo</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hotelium.Application\Hotelium.Application.csproj" />
+  </ItemGroup>
+</Project>

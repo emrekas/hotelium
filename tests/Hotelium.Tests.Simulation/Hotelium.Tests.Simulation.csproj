@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Tests.Simulation</RootNamespace>
+    <AssemblyName>Hotelium.Tests.Simulation</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hotelium.Domain\Hotelium.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Hotelium.Simulation\Hotelium.Simulation.csproj" />
+  </ItemGroup>
+</Project>

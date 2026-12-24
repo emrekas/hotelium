@@ -37,7 +37,7 @@ A playable vertical slice succeeds when a user can complete this full loop on Wi
 5. Set nightly prices per room type, toggle a marketing campaign, optionally take a Starter/Growth loan, and control time (`Pause / 1× / 2× / 4×`).
 6. Watch 7-segment fictional guests generate bookings, arrive, stay, pay locally, check out, leave templated reviews, and shift Reputation.
 7. Monitor Occupancy, ADR, RevPAR, Daily P&L, and Cash Runway on a business dashboard, hit a Progression Tier unlock **or** Bankruptcy fail state.
-8. Save and reload the game state deterministically into SQLite, and reopen an initialized property with no internet connection.
+8. Save and reload the game state deterministically into versioned JSON saves, and reopen an initialized property with no internet connection.
 
 ---
 
@@ -77,8 +77,8 @@ A playable vertical slice succeeds when a user can complete this full loop on Wi
 | FR-002 | Player can browse available properties returned by Apaleo and view key metadata (name, city/country, currency, time zone). | MVP | Confirmed | Selecting "Browse Properties" lists all accessible properties with name, location, currency, and unit count where available. |
 | FR-003 | Selecting a property imports its supported property details, unit groups, and physical units (read-only) into internal game models. | MVP | Confirmed | Imported snapshot contains property ID/code, name, currency, unit groups, and units mapped to internal IDs; zero write HTTP methods (`POST`/`PUT`/`PATCH`/`DELETE`) are called on Apaleo booking, finance, or inventory endpoints. |
 | FR-004 | Imported property data is persisted locally as an offline cache snapshot. | MVP | Confirmed | After one successful import, disconnecting network and reopening the cached property loads identically without contacting Apaleo. |
-| FR-005 | API errors (401/403/429/5xx/timeout) fail gracefully without corrupting saves or blocking offline play on cached properties. | MVP | Proposed | Simulated 401/429/timeout shows retryable user message and leaves existing SQLite save files checksum-intact. |
-| FR-006 | All Apaleo property fields displayed in-game obey read-only local extension separation (reputation, rooms built, etc. stay local). | MVP | Confirmed | Changing game price, reputation, or room count alters only SQLite state; zero outbound mutation requests are emitted. |
+| FR-005 | API errors (401/403/429/5xx/timeout) fail gracefully without corrupting saves or blocking offline play on cached properties. | MVP | Proposed | Simulated 401/429/timeout shows retryable user message and leaves existing versioned JSON save files checksum-intact. |
+| FR-006 | All Apaleo property fields displayed in-game obey read-only local extension separation (reputation, rooms built, etc. stay local). | MVP | Confirmed | Changing game price, reputation, or room count alters only local save state; zero outbound mutation requests are emitted. |
 
 ### B. Build Mode & Floor Grid
 
@@ -138,7 +138,7 @@ A playable vertical slice succeeds when a user can complete this full loop on Wi
 |---|---|---|---|---|
 | FR-060 | Player can switch simulation speed between `Pause (0×)`, `1×`, `2×`, and `4×` (plus Spacebar pause toggle). | MVP | Confirmed | At `Pause`, clock freezes while build/UI works; `2×` and `4×` complete an in-game day in ~60s and ~30s (±10%) respectively. |
 | FR-061 | Progression Tier milestones (Tier 1–3) automatically unlock room blueprints, loan tiers, marketing tiers, and grid expansion when criteria are met. | MVP | Proposed | Meeting Tier 2 criteria (8 rooms, Rep ≥ 55, 1 profitable month) fires notification and unlocks Deluxe Room, Growth Loan, and City Ads. |
-| FR-062 | Game supports manual save, multiple save slots, and automatic daily/monthly autosave to local SQLite. | MVP | Confirmed | Saving writes complete domain state (property, grid, rooms, staff, guests, reservations, ledger, loans, RNG seed, clock, pending events) with no GameObject references. |
+| FR-062 | Game supports manual save, multiple save slots, and automatic daily/monthly autosave to versioned atomic local JSON files. | MVP | Confirmed | Saving writes complete domain state (property, grid, rooms, staff, guests, reservations, ledger, loans, RNG seed, clock, pending events) with no GameObject references. |
 | FR-063 | Loading a save reconstructs the isometric grid, room states, staff positions/tasks, KPIs, and RNG stream identically. | MVP | Confirmed | Saving at Day 10, continuing to Day 20, reloading Day 10, and re-running to Day 20 produces identical cash balance and ledger count. |
 
 ### H. Post-MVP Placeholders

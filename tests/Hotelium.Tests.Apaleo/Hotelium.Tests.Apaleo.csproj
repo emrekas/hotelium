@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hotelium.Tests.Apaleo</RootNamespace>
+    <AssemblyName>Hotelium.Tests.Apaleo</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hotelium.Infrastructure.Apaleo\Hotelium.Infrastructure.Apaleo.csproj" />
+    <ProjectReference Include="..\..\src\Hotelium.Application\Hotelium.Application.csproj" />
+  </ItemGroup>
+</Project>

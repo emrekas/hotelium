@@ -1,6 +1,6 @@
 # ADR-010 — Versioned Atomic JSON Saves for Vertical Slice (Re-evaluating SQLite)
 
-- **Status:** **Proposed — Requires User Approval** *(supersedes Foundation `ADR-010` Proposed SQLite choice; reconciles Lifecycle `ADR-003`)*
+- **Status:** Accepted *(supersedes Foundation `ADR-010` Proposed SQLite choice; reconciles Lifecycle `ADR-003`)*
 - **Date:** 2026-12-24
 - **Related:** [05-data-architecture.md](../05-data-architecture.md), [ADR-016](./ADR-016-json-serialization-newtonsoft.md), `FR-062`, `FR-063`, `NFR-006`
 
@@ -21,4 +21,4 @@ Preserve `ISaveRepository` cleanly so **SQLite can be reintroduced post-MVP** if
 
 ## Consequences
 - **Positive:** Zero native plugin crashes or Unity import hassles; identical serializer on `net8.0` and Unity; trivial JSON fixture tests for save migrations; instant human inspection of RNG/ledger state.
-- **Negative:** Full snapshot rewritten on each save (acceptable under ~5 MB); requires updating `FR-062` / Foundation `ADR-010` wording if approved by user.
+- **Negative:** Full snapshot rewritten on each save (acceptable under ~5 MB); `FR-062` updated from SQLite to versioned atomic JSON.

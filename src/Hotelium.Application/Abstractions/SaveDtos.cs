@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using Hotelium.Domain.Common;
+
+namespace Hotelium.Application.Abstractions
+{
+    /// <summary>
+    /// Complete serializable snapshot payload for versioned JSON saves (05-data-architecture.md §4).
+    /// Zero Unity references, zero credentials, zero real guest PII.
+    /// </summary>
+    public sealed class GameSavePayload
+    {
+        public HotelSaveData Hotel { get; set; } = new HotelSaveData();
+        public FloorGridSaveData FloorGrid { get; set; } = new FloorGridSaveData();
+        public List<RoomTypeSaveData> RoomTypes { get; set; } = new List<RoomTypeSaveData>();
+        public List<UnitSaveData> Units { get; set; } = new List<UnitSaveData>();
+        public List<GuestSaveData> Guests { get; set; } = new List<GuestSaveData>();
+        public List<ReservationSaveData> Reservations { get; set; } = new List<ReservationSaveData>();
+        public List<StaySaveData> Stays { get; set; } = new List<StaySaveData>();
+        public List<EmployeeSaveData> Employees { get; set; } = new List<EmployeeSaveData>();
+        public List<EmployeeCandidateSaveData> CandidatePool { get; set; } = new List<EmployeeCandidateSaveData>();
+        public List<OperationalTaskSaveData> Tasks { get; set; } = new List<OperationalTaskSaveData>();
+        public LedgerSaveData Ledger { get; set; } = new LedgerSaveData();
+        public List<LoanSaveData> Loans { get; set; } = new List<LoanSaveData>();
+        public MarketingSaveData Marketing { get; set; } = new MarketingSaveData();
+        public ReputationSaveData Reputation { get; set; } = new ReputationSaveData();
+        public List<MarketEventSaveData> MarketEvents { get; set; } = new List<MarketEventSaveData>();
+        public SimulationSaveData Simulation { get; set; } = new SimulationSaveData();
+    }
+
+    public sealed class ExternalRefSaveData
+    {
+        public string ProviderName { get; set; } = string.Empty;
+        public string ExternalId { get; set; } = string.Empty;
+        public string? ExternalCode { get; set; }
+    }
+
+    public sealed class HotelSaveData
+    {
+        public Guid Id { get; set; }
+        public ExternalRefSaveData? ExternalRef { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public AddressSnapshot Location { get; set; } = new AddressSnapshot();
+        public string TimeZone { get; set; } = "UTC";
+        public string CurrencyCode { get; set; } = "EUR";
+        public int CheckInMinuteOfDay { get; set; } = 900;
+        public int CheckOutMinuteOfDay { get; set; } = 660;
+        public bool IsTestProperty { get; set; }
+        public DateTimeOffset ImportedAtUtc { get; set; }
+
+        public ProgressionTier CurrentTier { get; set; } = ProgressionTier.Tier1Startup;
+        public int ProfitableMonthsCount { get; set; }
+        public int ConsecutiveOverdraftDays { get; set; }
+        public bool IsBankrupt { get; set; }
+        public BankruptcyReason? BankruptcyCause { get; set; }
+        public int TurnedAwayTodayCount { get; set; }
+        public int TotalTurnedAwayCount { get; set; }
+        public long LastCandidateRefreshDay { get; set; }
+        public PropertyStartMode StartMode { get; set; } = PropertyStartMode.EmptyGridWithStarterStub;
+        public int PeakBookableRooms { get; set; }
+        public float PeakReputation { get; set; }
+        public decimal PeakRevPar { get; set; }
+    }
+
+    public sealed class GridCoordSaveData
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+    }
+
+    public sealed class RoomRectSaveData
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
+    public sealed class DoorPlacementSaveData
+    {
+        public GridCoordSaveData RoomEdgeTile { get; set; } = new GridCoordSaveData();
+        public GridCoordSaveData AdjacentTile { get; set; } = new GridCoordSaveData();
+    }
+
+    public sealed class PlacedRoomSaveData
+    {
+        public Guid Id { get; set; }
+        public RoomCategory Category { get; set; }
+        public Guid? RoomTypeId { get; set; }
+        public Guid? LinkedUnitId { get; set; }
+        public RoomRectSaveData Bounds { get; set; } = new RoomRectSaveData();
+        public List<DoorPlacementSaveData> Doors { get; set; } = new List<DoorPlacementSaveData>();
+        public decimal BuildCostPaidAmount { get; set; }
+        public bool IsConnectedToEntrance { get; set; }
+        public bool IsConnectedToReception { get; set; }
+        public GridCoordSaveData WorkAnchorTile { get; set; } = new GridCoordSaveData();
+    }
+
+    public sealed class FloorGridSaveData
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public int ExpansionCount { get; set; }
+        public GridCoordSaveData EntranceTile { get; set; } = new GridCoordSaveData();
+        public int TopologyVersion { get; set; } = 1;
+        public List<PlacedRoomSaveData> Rooms { get; set; } = new List<PlacedRoomSaveData>();
+    }
+
+    public sealed class RoomTypeSaveData
+    {
+        public Guid Id { get; set; }
+        public ExternalRefSaveData? ExternalRef { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public RoomArchetype Archetype { get; set; }
+        public int MaxOccupancy { get; set; }
+        public int? Rank { get; set; }
+        public int MinWidth { get; set; }
+        public int MinHeight { get; set; }
+        public decimal CostPerTileAmount { get; set; }
+        public decimal FixtureKitCostAmount { get; set; }
+        public decimal BaseNightlyPriceAmount { get; set; }
+        public decimal PlayerNightlyRateAmount { get; set; }
+        public float BaseQuality { get; set; }
+        public ProgressionTier UnlockTier { get; set; }
+        public bool IsUnlocked { get; set; }
+        public int ImportedUnitCount { get; set; }
+        public List<string> AttributeTags { get; set; } = new List<string>();
+    }
+
+    public sealed class UnitSaveData
+    {
+        public Guid Id { get; set; }
+        public ExternalRefSaveData? ExternalRef { get; set; }
+        public string UnitNumber { get; set; } = string.Empty;
+        public Guid RoomTypeId { get; set; }
+        public Guid? PlacedRoomId { get; set; }
+        public int MaxOccupancy { get; set; }
+        public List<string> AttributeTags { get; set; } = new List<string>();
+        public UnitCondition Condition { get; set; }
+        public MaintenanceState Maintenance { get; set; }
+        public float WearLevel { get; set; }
+        public bool IsOccupied { get; set; }
+        public Guid? CurrentReservationId { get; set; }
+        public bool IsConnected { get; set; }
+    }
+
+    public sealed class GuestSaveData
+    {
+        public Guid Id { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public GuestSegment Segment { get; set; }
+        public int PartySize { get; set; }
+        public int DesiredStayNights { get; set; }
+        public decimal FairPriceBudgetAmount { get; set; }
+        public float PriceSensitivity { get; set; }
+        public float ServiceExpectation { get; set; }
+        public List<string> Preferences { get; set; } = new List<string>();
+    }
+
+    public sealed class FolioLineItemSaveData
+    {
+        public Guid ItemId { get; set; }
+        public FolioLineItemType Type { get; set; }
+        public long PostedAtGameMinute { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public decimal SignedAmount { get; set; }
+    }
+
+    public sealed class FolioSaveData
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public List<FolioLineItemSaveData> Items { get; set; } = new List<FolioLineItemSaveData>();
+        public decimal TotalPaidAmount { get; set; }
+        public FolioStatus Status { get; set; }
+    }
+
+    public sealed class ReservationSaveData
+    {
+        public Guid Id { get; set; }
+        public Guid GuestId { get; set; }
+        public Guid RoomTypeId { get; set; }
+        public Guid? AssignedUnitId { get; set; }
+        public int CheckInDayIndex { get; set; }
+        public int CheckOutDayIndex { get; set; }
+        public int PartySize { get; set; }
+        public decimal LockedNightlyRateAmount { get; set; }
+        public ReservationStatus Status { get; set; }
+        public long BookedAtGameMinute { get; set; }
+        public FolioSaveData Folio { get; set; } = new FolioSaveData();
+    }
+
+    public sealed class SatisfactionBreakdownSaveData
+    {
+        public float Cleanliness { get; set; }
+        public float RoomQuality { get; set; }
+        public float CheckInService { get; set; }
+        public float ValueForMoney { get; set; }
+        public float Facilities { get; set; }
+    }
+
+    public sealed class StaySaveData
+    {
+        public Guid Id { get; set; }
+        public Guid ReservationId { get; set; }
+        public Guid UnitId { get; set; }
+        public long ActualCheckInMinute { get; set; }
+        public long? ActualCheckOutMinute { get; set; }
+        public int CheckInWaitMinutes { get; set; }
+        public bool ExperiencedUnreadyRoomDelay { get; set; }
+        public UnitCondition ConditionAtCheckIn { get; set; }
+        public float? FinalSatisfactionScore { get; set; }
+        public SatisfactionBreakdownSaveData? Breakdown { get; set; }
+    }
+
+    public sealed class EmployeeSaveData
+    {
+        public Guid Id { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public EmployeeRole Role { get; set; }
+        public int Skill { get; set; }
+        public float Morale { get; set; }
+        public float Fatigue { get; set; }
+        public decimal MonthlySalaryAmount { get; set; }
+        public int ConsecutiveLowMoraleDays { get; set; }
+        public bool LowMoraleWarningIssued { get; set; }
+        public int ShiftStartMinuteOfDay { get; set; }
+        public int ShiftDurationMinutes { get; set; }
+        public EmployeeState State { get; set; }
+        public GridCoordSaveData CurrentTile { get; set; } = new GridCoordSaveData();
+        public float MoveProgress { get; set; }
+        public Guid? CurrentTaskId { get; set; }
+    }
+
+    public sealed class EmployeeCandidateSaveData
+    {
+        public Guid CandidateId { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public EmployeeRole Role { get; set; }
+        public int Skill { get; set; }
+        public decimal MonthlySalaryAmount { get; set; }
+    }
+
+    public sealed class OperationalTaskSaveData
+    {
+        public Guid Id { get; set; }
+        public OperationalTaskType Type { get; set; }
+        public EmployeeRole RequiredRole { get; set; }
+        public int Priority { get; set; }
+        public Guid? TargetPlacedRoomId { get; set; }
+        public Guid? TargetUnitId { get; set; }
+        public Guid? TargetReservationId { get; set; }
+        public Guid? AssignedEmployeeId { get; set; }
+        public float BaseDurationMinutes { get; set; }
+        public float RemainingWorkMinutes { get; set; }
+        public OperationalTaskStatus Status { get; set; }
+        public long CreatedAtGameMinute { get; set; }
+        public long? CompletedAtGameMinute { get; set; }
+    }
+
+    public sealed class FinancialTransactionSaveData
+    {
+        public Guid Id { get; set; }
+        public long GameMinute { get; set; }
+        public int BusinessDayIndex { get; set; }
+        public TransactionCategory Category { get; set; }
+        public decimal SignedAmount { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public Guid? ReferenceId { get; set; }
+    }
+
+    public sealed class DailyFinancialSnapshotSaveData
+    {
+        public int DayIndex { get; set; }
+        public int HouseCount { get; set; }
+        public int OutOfOrderCount { get; set; }
+        public int AvailableRooms { get; set; }
+        public int SoldRooms { get; set; }
+        public decimal RoomRevenueAmount { get; set; }
+        public decimal OperatingExpensesAmount { get; set; }
+        public decimal OperatingProfitAmount { get; set; }
+        public decimal CapExNetAmount { get; set; }
+        public decimal DebtServiceAmount { get; set; }
+        public decimal NetCashFlowAmount { get; set; }
+        public float OccupancyPercent { get; set; }
+        public decimal AdrAmount { get; set; }
+        public decimal RevParAmount { get; set; }
+        public decimal EndingCashAmount { get; set; }
+        public float CashRunwayDays { get; set; }
+    }
+
+    public sealed class LedgerSaveData
+    {
+        public string CurrencyCode { get; set; } = "EUR";
+        public List<FinancialTransactionSaveData> Transactions { get; set; } = new List<FinancialTransactionSaveData>();
+        public List<DailyFinancialSnapshotSaveData> DailySnapshots { get; set; } = new List<DailyFinancialSnapshotSaveData>();
+    }
+
+    public sealed class LoanSaveData
+    {
+        public Guid Id { get; set; }
+        public LoanTier Tier { get; set; }
+        public decimal OriginalPrincipalAmount { get; set; }
+        public decimal RemainingPrincipalAmount { get; set; }
+        public decimal MonthlyInterestRate { get; set; }
+        public int TermMonths { get; set; }
+        public int RemainingMonths { get; set; }
+        public int OriginatedOnDayIndex { get; set; }
+        public decimal ScheduledMonthlyPrincipalAmount { get; set; }
+    }
+
+    public sealed class MarketingSaveData
+    {
+        public MarketingTier ActiveTier { get; set; }
+    }
+
+    public sealed class GuestReviewSaveData
+    {
+        public Guid Id { get; set; }
+        public Guid ReservationId { get; set; }
+        public int DayIndex { get; set; }
+        public GuestSegment Segment { get; set; }
+        public float OverallScore { get; set; }
+        public SatisfactionBreakdownSaveData Breakdown { get; set; } = new SatisfactionBreakdownSaveData();
+        public string Headline { get; set; } = string.Empty;
+        public string BodyTemplateKey { get; set; } = string.Empty;
+        public string BodyRendered { get; set; } = string.Empty;
+    }
+
+    public sealed class ReputationSaveData
+    {
+        public float Score { get; set; } = 50f;
+        public List<GuestReviewSaveData> Reviews { get; set; } = new List<GuestReviewSaveData>();
+    }
+
+    public sealed class MarketEventSaveData
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int StartDayIndex { get; set; }
+        public int EndDayIndex { get; set; }
+        public float DemandMultiplier { get; set; } = 1.0f;
+        public List<GuestSegment> AffectedSegments { get; set; } = new List<GuestSegment>();
+    }
+
+    public sealed class RngStreamSaveData
+    {
+        /// <summary>Exact 64-bit PCG32 state encoded as invariant unsigned decimal string to prevent double rounding.</summary>
+        public string State { get; set; } = "0";
+        /// <summary>Exact 64-bit PCG32 increment encoded as invariant unsigned decimal string.</summary>
+        public string Increment { get; set; } = "1";
+    }
+
+    public sealed class ScheduledEventSaveData
+    {
+        public long ExecuteAtGameMinute { get; set; }
+        public long SequenceId { get; set; }
+        public string EventType { get; set; } = string.Empty;
+        public Guid? ReferenceId { get; set; }
+        public int? IntPayload { get; set; }
+        public string? StringPayload { get; set; }
+    }
+
+    public sealed class SimulationSaveData
+    {
+        public long TotalGameMinutes { get; set; }
+        public string Speed { get; set; } = "Normal1x";
+        public long NextEventSequenceId { get; set; } = 1;
+        public Dictionary<string, RngStreamSaveData> RngStreams { get; set; } = new Dictionary<string, RngStreamSaveData>();
+        public List<ScheduledEventSaveData> ScheduledEvents { get; set; } = new List<ScheduledEventSaveData>();
+    }
+}

@@ -25,11 +25,11 @@
 | **ADR-007** | Keep fictional reservations local | — | Accepted | *(Foundation §19)* |
 | **ADR-008** | Implement payments & append-only ledger locally | — | Accepted | *(Foundation §19)* |
 | **ADR-009** | Generate guests algorithmically | — | Accepted | *(Foundation §19)* |
-| **ADR-010** | Use Versioned Atomic JSON Saves for vertical slice *(re-evaluates SQLite)* | Lifecycle `ADR-003` (local-persistence) | **Proposed (User approval needed)** | [ADR-010-local-persistence-versioned-json.md](./ADR-010-local-persistence-versioned-json.md) |
+| **ADR-010** | Use Versioned Atomic JSON Saves for vertical slice *(re-evaluates SQLite)* | Lifecycle `ADR-003` (local-persistence) | Accepted | [ADR-010-local-persistence-versioned-json.md](./ADR-010-local-persistence-versioned-json.md) |
 | **ADR-011** | Use deterministic fixed-tick simulation engine (`PCG32` + `MinHeapPriorityQueue`) | Lifecycle `ADR-004` (simulation-engine) | Proposed *(principle Accepted)* | [ADR-011-deterministic-simulation-engine.md](./ADR-011-deterministic-simulation-engine.md) |
 | **ADR-012** | Use LLMs for optional flavor content only, never authoritative logic | — | Accepted | *(Foundation §19)* |
 | **ADR-013** | Support offline gameplay after property initialization via local cache | — | Accepted | *(Foundation §19)* |
-| **ADR-014** | Shared `netstandard2.1` libraries in `src/` synced as built DLLs to Unity | *(New)* | **Proposed (User approval needed)** | [ADR-014-shared-library-layout-and-unity-consumption.md](./ADR-014-shared-library-layout-and-unity-consumption.md) |
+| **ADR-014** | Shared `netstandard2.1` libraries in `src/` synced as built DLLs to Unity | *(New)* | Accepted | [ADR-014-shared-library-layout-and-unity-consumption.md](./ADR-014-shared-library-layout-and-unity-consumption.md) |
 | **ADR-015** | Split read-only `IHotelDataProvider` from local PMS with GET-only HTTP guard | *(New)* | Proposed | [ADR-015-read-only-apaleo-provider-boundary.md](./ADR-015-read-only-apaleo-provider-boundary.md) |
-| **ADR-016** | Use `Newtonsoft.Json` for `netstandard2.1` + Unity JSON serialization | *(New)* | Proposed | [ADR-016-json-serialization-newtonsoft.md](./ADR-016-json-serialization-newtonsoft.md) |
-| **ADR-017** | Working defaults for open gameplay questions (start grid, currency, inspection) | *(New)* | **Proposed (User approval needed)** | [ADR-017-open-gameplay-defaults-flexibility.md](./ADR-017-open-gameplay-defaults-flexibility.md) |
+| **ADR-016** | Use `Newtonsoft.Json` for `netstandard2.1` + Unity JSON serialization | *(New)* | Accepted | [ADR-016-json-serialization-newtonsoft.md](./ADR-016-json-serialization-newtonsoft.md) |
+| **ADR-017** | Working defaults for open gameplay questions (start grid, currency, inspection) | *(New)* | Accepted | [ADR-017-open-gameplay-defaults-flexibility.md](./ADR-017-open-gameplay-defaults-flexibility.md) |
