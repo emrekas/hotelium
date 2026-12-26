@@ -41,8 +41,8 @@ namespace Hotelium.Presentation.UI
                 "UiTooltipPanel",
                 canvasRoot,
                 UiTheme.BgPanelSolid,
-                UiTheme.BorderAccent,
-                1.5f,
+                UiTheme.BorderStrong,
+                1f,
                 false,
                 10,
                 true);
@@ -56,7 +56,7 @@ namespace Hotelium.Presentation.UI
             outerCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             var outerHlg = _panelRt.gameObject.AddComponent<HorizontalLayoutGroup>();
-            outerHlg.padding = new RectOffset(2, 2, 2, 2);
+            outerHlg.padding = new RectOffset(1, 1, 1, 1);
             outerHlg.childControlWidth = true;
             outerHlg.childControlHeight = true;
             outerHlg.childForceExpandWidth = false;
@@ -77,11 +77,11 @@ namespace Hotelium.Presentation.UI
             fillLe.preferredWidth = MaxWidth;
 
             RectTransform hdr = UiFactory.CreateRow("Header", fill, 6f, TextAnchor.MiddleLeft);
-            _titleLabel = UiFactory.CreateLabel("Title", hdr, string.Empty, 11, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _titleLabel = UiFactory.CreateLabel("Title", hdr, string.Empty, 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             _titleLabel.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, minHeight: 16f, prefHeight: 16f);
 
-            RectTransform keyChip = UiFactory.CreatePanel("HotkeyChip", hdr, UiTheme.BgCard, UiTheme.BorderStrong, 1f, false, 4, false);
+            RectTransform keyChip = UiFactory.CreatePanel("HotkeyChip", hdr, UiTheme.BgCard, UiTheme.BorderSubtle, 1f, false, 4, false);
             _hotkeyChipGo = keyChip.gameObject;
             var keyLe = keyChip.gameObject.AddComponent<LayoutElement>();
             keyLe.minHeight = 16f;
@@ -98,7 +98,7 @@ namespace Hotelium.Presentation.UI
             keyHlg.childForceExpandWidth = false;
             keyHlg.childForceExpandHeight = true;
 
-            _hotkeyLabel = UiFactory.CreateLabel("Key", keyFill, string.Empty, 9, UiTheme.TextPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _hotkeyLabel = UiFactory.CreateLabel("Key", keyFill, string.Empty, 9, UiTheme.TextSecondary, TextAnchor.MiddleCenter, FontStyle.Bold);
             _hotkeyLabel.verticalOverflow = VerticalWrapMode.Overflow;
 
             _bodyLabel = UiFactory.CreateLabel("Body", fill, string.Empty, 10, UiTheme.TextSecondary, TextAnchor.UpperLeft, FontStyle.Normal, wrap: true);

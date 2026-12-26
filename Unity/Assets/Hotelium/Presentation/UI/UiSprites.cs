@@ -38,9 +38,9 @@ namespace Hotelium.Presentation.UI
             for (int y = 0; y < size; y++)
             {
                 float py = (y + 0.5f) - half;
-                // Gentle enamel top-to-bottom sheen so panels feel like physical game plaques.
+                // Flat matte dark-glass surface with ultra-subtle vertical falloff (no enamel sheen or bevel rim).
                 float v = (y + 0.5f) / size;
-                float shade = Mathf.Lerp(0.91f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+                float shade = Mathf.Lerp(0.985f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
 
                 for (int x = 0; x < size; x++)
                 {
@@ -49,11 +49,6 @@ namespace Hotelium.Presentation.UI
                     float a = Mathf.Clamp01(0.5f - d);
 
                     byte localRgb = ToByte(shade);
-                    if (v > 0.80f && d < -0.5f && d > -2.0f)
-                    {
-                        localRgb = ToByte(Mathf.Clamp01(shade + 0.08f));
-                    }
-
                     pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
                 }
             }
@@ -63,10 +58,10 @@ namespace Hotelium.Presentation.UI
             return sprite;
         }
 
-        public static Sprite RoundedOutline(int radiusPx = 10, int thicknessPx = 2)
+        public static Sprite RoundedOutline(int radiusPx = 10, int thicknessPx = 1)
         {
             int r = Mathf.Clamp(radiusPx, 2, 24);
-            int t = Mathf.Clamp(thicknessPx, 1, 6);
+            int t = Mathf.Clamp(thicknessPx, 1, 3);
             int key = (r << 8) | t;
             if (RoundedOutlineCache.TryGetValue(key, out Sprite cached) && cached != null)
             {
@@ -116,15 +111,9 @@ namespace Hotelium.Presentation.UI
             for (int y = 0; y < size; y++)
             {
                 float py = (y + 0.5f) - half;
-                // Unity Texture2D y=0 is bottom, y=size-1 is top.
+                // Flat modern UI button surface with subtle vertical falloff (zero plastic bevel or underside lip).
                 float v = (y + 0.5f) / size;
-                // Chunky 3D-beveled game button sheen: glossy upper half, tactile lower body.
-                float shade = Mathf.Lerp(0.80f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
-                if (v > 0.50f)
-                {
-                    float sheen = Mathf.SmoothStep(0.50f, 0.90f, v) * 0.09f;
-                    shade = Mathf.Clamp01(shade + sheen);
-                }
+                float shade = Mathf.Lerp(0.97f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
 
                 for (int x = 0; x < size; x++)
                 {
@@ -132,19 +121,7 @@ namespace Hotelium.Presentation.UI
                     float d = SdRoundedBox(px, py, innerHalf, innerHalf, r);
                     float a = Mathf.Clamp01(0.5f - d);
 
-                    float localShade = shade;
-                    // Physical 3D underside lip along the bottom edge.
-                    if (v < 0.16f && d < -0.5f && d > -4.2f)
-                    {
-                        localShade *= 0.60f;
-                    }
-                    // Bright crisp top specular bevel rim.
-                    else if (v > 0.78f && d < -0.5f && d > -2.8f)
-                    {
-                        localShade = Mathf.Clamp01(shade + 0.20f);
-                    }
-
-                    byte localRgb = ToByte(localShade);
+                    byte localRgb = ToByte(shade);
                     pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
                 }
             }
@@ -255,10 +232,10 @@ namespace Hotelium.Presentation.UI
         /// Soft dark outer shadow with transparent interior cutout so it can safely sit as a child
         /// of a panel without darkening translucent fills or adding layout siblings.
         /// </summary>
-        public static Sprite DropShadow(int radiusPx = 12, int blurPx = 10)
+        public static Sprite DropShadow(int radiusPx = 12, int blurPx = 14)
         {
             int r = Mathf.Clamp(radiusPx, 2, 24);
-            int b = Mathf.Clamp(blurPx, 4, 24);
+            int b = Mathf.Clamp(blurPx, 4, 28);
             int key = (r << 8) | b;
             if (DropShadowCache.TryGetValue(key, out Sprite cached) && cached != null)
             {
@@ -282,10 +259,11 @@ namespace Hotelium.Presentation.UI
                     if (d > -1.0f)
                     {
                         float t = Mathf.Clamp01(d / b);
-                        float falloff = (1f - t) * (1f - t);
-                        // Smooth fade-in across the inner 1px seam to avoid harsh shadow cutout edges.
+                        // Smooth cubic ambient falloff for modern floating glass elevation.
+                        float inv = 1f - t;
+                        float falloff = inv * inv * inv;
                         float edgeMask = Mathf.Clamp01((d + 1.0f) / 1.5f);
-                        a = falloff * edgeMask * 0.62f;
+                        a = falloff * edgeMask * 0.46f;
                     }
 
                     pixels[y * size + x] = new Color32(0, 0, 0, ToByte(a));

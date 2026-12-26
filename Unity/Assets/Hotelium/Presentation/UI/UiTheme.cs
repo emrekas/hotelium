@@ -22,75 +22,75 @@ namespace Hotelium.Presentation.UI
         private static Sprite _whiteSprite;
 
         // Obsidian-glass surfaces (#0F1623 base, #172233 cards)
-        public static readonly Color BgPanelDark = new Color(0.086f, 0.098f, 0.137f, 0.95f);
-        public static readonly Color BgPanelSolid = new Color(0.094f, 0.106f, 0.149f, 0.98f);
-        public static readonly Color BgPanelHeader = new Color(0.118f, 0.133f, 0.184f, 0.98f);
-        public static readonly Color BgCard = new Color(0.129f, 0.149f, 0.208f, 0.96f);
-        public static readonly Color BgCardAlt = new Color(0.110f, 0.129f, 0.180f, 0.96f);
-        public static readonly Color BgInput = new Color(0.043f, 0.067f, 0.110f, 1.0f);
-        public static readonly Color BgTrack = new Color(0.118f, 0.173f, 0.259f, 1.0f);
-        public static readonly Color BgModalBackdrop = new Color(0.024f, 0.039f, 0.071f, 0.76f);
-        public static readonly Color BgOverlayStrip = new Color(0.059f, 0.086f, 0.137f, 0.90f);
+        public static readonly Color BgPanelDark = new Color(0.082f, 0.094f, 0.114f, 0.92f);
+        public static readonly Color BgPanelSolid = new Color(0.098f, 0.114f, 0.137f, 0.97f);
+        public static readonly Color BgPanelHeader = new Color(0.118f, 0.137f, 0.165f, 0.98f);
+        public static readonly Color BgCard = new Color(0.137f, 0.157f, 0.188f, 0.96f);
+        public static readonly Color BgCardAlt = new Color(0.118f, 0.137f, 0.165f, 0.96f);
+        public static readonly Color BgInput = new Color(0.067f, 0.078f, 0.094f, 1.0f);
+        public static readonly Color BgTrack = new Color(0.165f, 0.192f, 0.231f, 1.0f);
+        public static readonly Color BgModalBackdrop = new Color(0.035f, 0.043f, 0.055f, 0.72f);
+        public static readonly Color BgOverlayStrip = new Color(0.078f, 0.090f, 0.110f, 0.90f);
 
-        // Crisp borders (#27364B panel, #26374E card, #FFFFFF @ 7% top inner highlight)
-        public static readonly Color BorderSubtle = new Color(0.220f, 0.255f, 0.345f, 1.0f);
-        public static readonly Color BorderCard = new Color(0.243f, 0.278f, 0.376f, 1.0f);
-        public static readonly Color BorderStrong = new Color(0.329f, 0.373f, 0.486f, 1.0f);
-        public static readonly Color BorderAccent = new Color(0.918f, 0.698f, 0.259f, 1.0f);
-        public static readonly Color InnerHighlight = new Color(1.0f, 1.0f, 1.0f, 0.07f);
+        // Crisp neutral glass hairlines (Big Ambitions dark-glass style)
+        public static readonly Color BorderSubtle = new Color(1.0f, 1.0f, 1.0f, 0.08f);
+        public static readonly Color BorderCard = new Color(1.0f, 1.0f, 1.0f, 0.11f);
+        public static readonly Color BorderStrong = new Color(1.0f, 1.0f, 1.0f, 0.18f);
+        public static readonly Color BorderAccent = new Color(0.180f, 0.545f, 1.0f, 0.85f);
+        public static readonly Color InnerHighlight = new Color(1.0f, 1.0f, 1.0f, 0.04f);
 
-        // Accents & interactive states (Champagne Brass + Indigo/Blue)
-        public static readonly Color AccentPrimary = new Color(0.231f, 0.510f, 0.965f, 1.0f);
-        public static readonly Color AccentActive = new Color(0.145f, 0.388f, 0.922f, 1.0f);
-        public static readonly Color AccentSoft = new Color(0.102f, 0.196f, 0.337f, 1.0f);
-        public static readonly Color AccentGold = new Color(0.961f, 0.718f, 0.231f, 1.0f);
-        public static readonly Color BtnNeutral = new Color(0.157f, 0.184f, 0.255f, 1.0f);
-        public static readonly Color BtnHover = new Color(0.208f, 0.243f, 0.329f, 1.0f);
+        // Primary accents & controls (Focus Blue #2E8BFF, Warm Gold #D9A441)
+        public static readonly Color AccentPrimary = new Color(0.180f, 0.545f, 1.0f, 1.0f);
+        public static readonly Color AccentActive = new Color(0.133f, 0.459f, 0.902f, 1.0f);
+        public static readonly Color AccentSoft = new Color(0.106f, 0.212f, 0.345f, 0.95f);
+        public static readonly Color AccentGold = new Color(0.851f, 0.643f, 0.255f, 1.0f);
+        public static readonly Color BtnNeutral = new Color(0.165f, 0.192f, 0.231f, 1.0f);
+        public static readonly Color BtnHover = new Color(0.216f, 0.251f, 0.302f, 1.0f);
 
-        // MGT2 category accents & tinted idle fills for color-coded dock tiles
-        public static readonly Color CatBuild = new Color(0.961f, 0.620f, 0.043f, 1.0f);     // #F59E0B
-        public static readonly Color CatBuildBg = new Color(0.227f, 0.153f, 0.063f, 1.0f);   // #3A2710
-        public static readonly Color CatFinance = new Color(0.133f, 0.773f, 0.369f, 1.0f);   // #22C55E
-        public static readonly Color CatFinanceBg = new Color(0.067f, 0.184f, 0.125f, 1.0f); // #112F20
-        public static readonly Color CatMarket = new Color(0.984f, 0.443f, 0.522f, 1.0f);    // #FB7185
-        public static readonly Color CatMarketBg = new Color(0.212f, 0.090f, 0.133f, 1.0f);  // #361722
-        public static readonly Color CatLoans = new Color(0.918f, 0.702f, 0.031f, 1.0f);     // #EAB308
-        public static readonly Color CatLoansBg = new Color(0.200f, 0.161f, 0.063f, 1.0f);   // #332910
-        public static readonly Color CatStaff = new Color(0.220f, 0.741f, 0.973f, 1.0f);     // #38BDF8
-        public static readonly Color CatStaffBg = new Color(0.067f, 0.165f, 0.227f, 1.0f);   // #112A3A
-        public static readonly Color CatReviews = new Color(0.655f, 0.545f, 0.980f, 1.0f);   // #A78BFA
-        public static readonly Color CatReviewsBg = new Color(0.141f, 0.102f, 0.231f, 1.0f); // #241A3B
-        public static readonly Color CatGoals = new Color(0.957f, 0.447f, 0.714f, 1.0f);     // #F472B6
-        public static readonly Color CatGoalsBg = new Color(0.208f, 0.094f, 0.169f, 1.0f);   // #35182B
-        public static readonly Color BtnDisabled = new Color(0.078f, 0.114f, 0.169f, 0.85f);
+        // Disciplined BizMan / Smartphone App Accents (neutral charcoal tiles, crisp icon colors)
+        public static readonly Color CatBuild = new Color(0.922f, 0.659f, 0.243f, 1.0f);
+        public static readonly Color CatBuildBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatFinance = new Color(0.110f, 0.788f, 0.357f, 1.0f);
+        public static readonly Color CatFinanceBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatMarket = new Color(0.290f, 0.620f, 1.0f, 1.0f);
+        public static readonly Color CatMarketBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatLoans = new Color(0.851f, 0.643f, 0.255f, 1.0f);
+        public static readonly Color CatLoansBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatStaff = new Color(0.220f, 0.741f, 0.973f, 1.0f);
+        public static readonly Color CatStaffBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatReviews = new Color(0.655f, 0.545f, 0.980f, 1.0f);
+        public static readonly Color CatReviewsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatGoals = new Color(0.957f, 0.447f, 0.569f, 1.0f);
+        public static readonly Color CatGoalsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color BtnDisabled = new Color(0.106f, 0.122f, 0.145f, 0.75f);
 
-        // Status colors (Emerald #22C55E, Warm Gold #F5B73B, Coral #F43F5E, Blue #60A5FA)
-        public static readonly Color Success = new Color(0.133f, 0.773f, 0.369f, 1.0f);
-        public static readonly Color SuccessBtn = new Color(0.082f, 0.502f, 0.239f, 1.0f);
-        public static readonly Color SuccessBg = new Color(0.047f, 0.165f, 0.106f, 0.95f);
+        // Semantic statuses (Big Ambitions emerald #1CC95B, gold #D9A441, crimson #F23D3D)
+        public static readonly Color Success = new Color(0.110f, 0.788f, 0.357f, 1.0f);
+        public static readonly Color SuccessBtn = new Color(0.078f, 0.588f, 0.267f, 1.0f);
+        public static readonly Color SuccessBg = new Color(0.067f, 0.184f, 0.118f, 0.95f);
 
-        public static readonly Color Warning = new Color(0.961f, 0.718f, 0.231f, 1.0f);
-        public static readonly Color WarningBtn = new Color(0.706f, 0.325f, 0.035f, 1.0f);
-        public static readonly Color WarningBg = new Color(0.176f, 0.129f, 0.043f, 0.95f);
+        public static readonly Color Warning = new Color(0.851f, 0.643f, 0.255f, 1.0f);
+        public static readonly Color WarningBtn = new Color(0.690f, 0.471f, 0.133f, 1.0f);
+        public static readonly Color WarningBg = new Color(0.196f, 0.157f, 0.082f, 0.95f);
 
-        public static readonly Color Danger = new Color(0.957f, 0.247f, 0.369f, 1.0f);
-        public static readonly Color DangerBtn = new Color(0.745f, 0.071f, 0.235f, 1.0f);
-        public static readonly Color DangerBg = new Color(0.192f, 0.071f, 0.106f, 0.95f);
+        public static readonly Color Danger = new Color(0.949f, 0.239f, 0.239f, 1.0f);
+        public static readonly Color DangerBtn = new Color(0.769f, 0.165f, 0.165f, 1.0f);
+        public static readonly Color DangerBg = new Color(0.212f, 0.090f, 0.098f, 0.95f);
 
-        public static readonly Color Info = new Color(0.376f, 0.647f, 0.980f, 1.0f);
-        public static readonly Color InfoBg = new Color(0.059f, 0.141f, 0.259f, 0.95f);
+        public static readonly Color Info = new Color(0.290f, 0.620f, 1.0f, 1.0f);
+        public static readonly Color InfoBg = new Color(0.086f, 0.165f, 0.267f, 0.95f);
 
         public static readonly Color Purple = new Color(0.655f, 0.545f, 0.980f, 1.0f);
-        public static readonly Color PurpleBg = new Color(0.137f, 0.106f, 0.243f, 0.95f);
-        public static readonly Color Gold = new Color(0.961f, 0.718f, 0.231f, 1.0f);
-        public static readonly Color GapRed = new Color(0.451f, 0.133f, 0.200f, 0.90f);
-        public static readonly Color StaffedGreen = new Color(0.133f, 0.773f, 0.369f, 0.95f);
+        public static readonly Color PurpleBg = new Color(0.145f, 0.118f, 0.220f, 0.95f);
+        public static readonly Color Gold = AccentGold;
+        public static readonly Color GapRed = new Color(0.478f, 0.141f, 0.165f, 0.90f);
+        public static readonly Color StaffedGreen = new Color(0.110f, 0.788f, 0.357f, 0.95f);
 
-        // Crisp Slate typography (#F8FAFC / #94A3B8 / #64748B)
-        public static readonly Color TextPrimary = new Color(0.984f, 0.976f, 0.953f, 1.0f);
-        public static readonly Color TextSecondary = new Color(0.710f, 0.745f, 0.816f, 1.0f);
-        public static readonly Color TextMuted = new Color(0.392f, 0.455f, 0.545f, 1.0f);
-        public static readonly Color TextDisabled = new Color(0.278f, 0.333f, 0.412f, 1.0f);
+        // Typography colors
+        public static readonly Color TextPrimary = new Color(0.957f, 0.965f, 0.976f, 1.0f);
+        public static readonly Color TextSecondary = new Color(0.651f, 0.694f, 0.745f, 1.0f);
+        public static readonly Color TextMuted = new Color(0.431f, 0.471f, 0.522f, 1.0f);
+        public static readonly Color TextDisabled = new Color(0.310f, 0.345f, 0.392f, 1.0f);
 
         // Typography scale hierarchy (11 / 12 / 14 / 17 / 22)
         public const int FontTitle = 22;
@@ -114,7 +114,7 @@ namespace Hotelium.Presentation.UI
         public const float WorldLensBarHeight = 54f;
         public const float BottomTotalHeight = BottomBarHeight;
         public const float BuildTrayHeight = 104f;
-        public const float DrawerWidth = 600f;
+        public const float DrawerWidth = 680f;
         public const float InspectorWidth = 348f;
         public const float LiveSidebarWidth = 256f;
         public const float EventTickerWidth = 310f;
@@ -185,26 +185,34 @@ namespace Hotelium.Presentation.UI
                 _regularFontLoaded = true;
                 resolvedAny = true;
 
-                Font candidate = Resources.Load<Font>("Fonts/Inter-Regular");
+                Font candidate = Resources.Load<Font>("Fonts/Rubik-Regular");
                 if (IsFontUsable(candidate))
                 {
                     _cachedRegularFont = candidate;
                 }
                 else
                 {
-                    if (candidate != null)
-                    {
-                        Debug.LogWarning("[Hotelium] Fonts/Inter-Regular loaded but has no usable glyphs — falling back to LegacyRuntime.ttf.");
-                    }
-
-                    candidate = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    candidate = Resources.Load<Font>("Fonts/Inter-Regular");
                     if (IsFontUsable(candidate))
                     {
                         _cachedRegularFont = candidate;
                     }
                     else
                     {
-                        _cachedRegularFont = Resources.GetBuiltinResource<Font>("Arial.ttf") ?? candidate;
+                        if (candidate != null)
+                        {
+                            Debug.LogWarning("[Hotelium] Bundled regular fonts loaded but have no usable glyphs — falling back to LegacyRuntime.ttf.");
+                        }
+
+                        candidate = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                        if (IsFontUsable(candidate))
+                        {
+                            _cachedRegularFont = candidate;
+                        }
+                        else
+                        {
+                            _cachedRegularFont = Resources.GetBuiltinResource<Font>("Arial.ttf") ?? candidate;
+                        }
                     }
                 }
             }
@@ -214,19 +222,27 @@ namespace Hotelium.Presentation.UI
                 _boldFontLoaded = true;
                 resolvedAny = true;
 
-                Font boldCandidate = Resources.Load<Font>("Fonts/Inter-Bold");
+                Font boldCandidate = Resources.Load<Font>("Fonts/Rubik-Bold");
                 if (IsFontUsable(boldCandidate))
                 {
                     _cachedBoldFont = boldCandidate;
                 }
                 else
                 {
-                    if (boldCandidate != null)
+                    boldCandidate = Resources.Load<Font>("Fonts/Inter-Bold");
+                    if (IsFontUsable(boldCandidate))
                     {
-                        Debug.LogWarning("[Hotelium] Fonts/Inter-Bold loaded but has no usable glyphs — falling back to regular font + Bold style.");
+                        _cachedBoldFont = boldCandidate;
                     }
+                    else
+                    {
+                        if (boldCandidate != null)
+                        {
+                            Debug.LogWarning("[Hotelium] Bundled bold fonts loaded but have no usable glyphs — falling back to regular font + Bold style.");
+                        }
 
-                    _cachedBoldFont = null;
+                        _cachedBoldFont = null;
+                    }
                 }
             }
 

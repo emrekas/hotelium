@@ -1,0 +1,54 @@
+TITLE
+Downtown City Kit - Modular Low-Poly PBR City (glTF / FBX, Godot 4 ready)
+
+SHORT DESCRIPTION
+Build a city downtown fast. 9 brick, stone and glass buildings with LODs, modular road tiles and 11 street props, all sharing 1k CC0 PBR textures.
+
+CONTENTS
+Buildings (LOD0 tris / LOD1 tris):
+- bldg_shop_brick_2st: 532 tris (LOD1 292 tris), height 8.7 m, footprint 8x12 m
+- bldg_shop_brick_3st: 868 tris (LOD1 388 tris), height 12.0 m, footprint 10x14 m
+- bldg_shop_stone_4st: 1324 tris (LOD1 508 tris), height 15.3 m, footprint 12x14 m
+- bldg_shop_brick_6st: 1360 tris (LOD1 544 tris), height 21.9 m, footprint 10x14 m
+- bldg_apartments_5st: 2104 tris (LOD1 652 tris), height 18.6 m, footprint 16x14 m
+- bldg_corner_4st: 2504 tris (LOD1 908 tris), height 15.3 m, footprint 14x14 m
+- bldg_corner_4st_L: 2504 tris (LOD1 908 tris), height 15.3 m, footprint 14x14 m
+- bldg_bank_3st: 1986 tris (LOD1 710 tris), height 14.0 m, footprint 18x16 m
+- bldg_office_tower_10st: 1384 tris (LOD1 928 tris), height 38.3 m, footprint 20x20 m
+Roads:
+- road_straight: 186 tris
+- road_crossroads: 212 tris
+- road_t_junction: 198 tris
+- road_corner: 180 tris
+- road_crosswalk: 198 tris
+- road_sidewalk: 12 tris
+- road_curb: 12 tris
+Props:
+- prop_streetlight: 116 tris
+- prop_traffic_light: 416 tris
+- prop_bench: 132 tris
+- prop_trash_can: 116 tris
+- prop_fire_hydrant: 252 tris
+- prop_bus_stop: 126 tris
+- prop_tree: 264 tris
+- prop_parking_meter: 78 tris
+- prop_sign_stop: 52 tris
+- prop_sign_street_name: 64 tris
+- prop_sign_parking: 52 tris
+Also included: a sample city block (Godot .tscn plus a merged .gltf, 118 placed pieces), 31 shared PBR texture maps at 1024 px and a 512 px set.
+
+FORMATS
+glTF 2.0 (separate .gltf + .bin with shared textures) and FBX. Textures are JPG/PNG at 1024 and 512 px (albedo, normal, ARM).
+Units are metres, Y-up, with bottom-centre pivots.
+
+GODOT NOTE
+Drop the folder into a Godot 4 project and open scenes/sample_block.tscn. Keep textures/ beside models/. Works with the Compatibility renderer on integrated GPUs. Swap in textures_512 for very low-end hardware.
+
+LICENCE SUMMARY
+Royalty-free for unlimited commercial and non-commercial games, apps, renders and video. Modifying is allowed. Reselling or redistributing the asset files as assets is not. Textures are CC0 from Poly Haven. See LICENSE.txt and CREDITS.txt.
+
+AI DISCLOSURE
+No AI used. All geometry is procedural (Blender) and the textures are CC0 from Poly Haven.
+
+SUGGESTED PRICE
+$7.99 USD (or $5.99 launch discount)

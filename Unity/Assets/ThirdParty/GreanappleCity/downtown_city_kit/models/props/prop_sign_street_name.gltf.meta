@@ -1,0 +1,40 @@
+fileFormatVersion: 2
+guid: 8584fe61dd480fa4787b9a4521e51d0e
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\ThirdParty\GreanappleCity\downtown_city_kit\models\props\prop_sign_street_name.bin
+    assetPath: Assets\ThirdParty\GreanappleCity\downtown_city_kit\models\props\prop_sign_street_name.bin
+  - type: 1
+    originalUri: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_nor.jpg
+    assetPath: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_nor.jpg
+  - type: 1
+    originalUri: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_diff.jpg
+    assetPath: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_diff.jpg
+  - type: 1
+    originalUri: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_arm.jpg
+    assetPath: Assets\ThirdParty\GreanappleCity\downtown_city_kit\textures\metal_plate_arm.jpg
+  reportItems: []

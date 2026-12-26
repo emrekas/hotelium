@@ -71,6 +71,16 @@ namespace Hotelium.Presentation.UI
         private Text _drawerTitle;
         private RectTransform _drawerTabPanes;
         private ManagementTab _activeTab = ManagementTab.None;
+        private UnityEngine.UI.Button[] _drawerTabButtons;
+        private static readonly ManagementTab[] DrawerTabsOrder =
+        {
+            ManagementTab.Finance,
+            ManagementTab.Market,
+            ManagementTab.Loans,
+            ManagementTab.Staff,
+            ManagementTab.Reviews,
+            ManagementTab.Progression
+        };
 
         private FinancePanel _financePanel;
         private MarketPanel _marketPanel;
@@ -325,7 +335,7 @@ namespace Hotelium.Presentation.UI
 
         private void BuildManagementDrawer(RectTransform parent)
         {
-            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f, true, 12, true);
+            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
             drawer.anchorMin = new Vector2(1f, 0f);
             drawer.anchorMax = new Vector2(1f, 1f);
             drawer.pivot = new Vector2(1f, 0.5f);
@@ -335,30 +345,81 @@ namespace Hotelium.Presentation.UI
 
             RectTransform fill = UiFactory.GetPanelFill(drawer);
 
-            // Header bar (46px)
-            RectTransform header = UiFactory.CreatePanel("Header", fill, UiTheme.BgPanelHeader, UiTheme.BorderSubtle, 1f, true, 10, false);
+            // BizMan-style App Header Bar (48px)
+            RectTransform header = UiFactory.CreateRect("Header", fill);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.sizeDelta = new Vector2(0f, 46f);
+            header.sizeDelta = new Vector2(0f, 48f);
             header.anchoredPosition = Vector2.zero;
+            UiFactory.AddImage(header.gameObject, UiTheme.BgPanelHeader, true);
 
-            RectTransform hFill = UiFactory.GetPanelFill(header);
-            var hlg = hFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(16, 10, 6, 6);
-            hlg.spacing = 8f;
+            var hlg = header.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(16, 12, 8, 8);
+            hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
 
-            _drawerTitle = UiFactory.CreateLabel("Title", hFill, "FINANCE", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(_drawerTitle.gameObject, flexWidth: 1f, prefHeight: 28f);
-            UiFactory.CreateButton("CloseDrawer", hFill, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseDrawer, 11, 30f, 28f);
+            RectTransform brandPill = UiFactory.CreateBadge("BizManBrand", header, "BIZMAN", UiTheme.AccentSoft, UiTheme.AccentPrimary, 10, 22f);
+            UiFactory.SetLayout(brandPill.gameObject, minWidth: 64f, prefWidth: 68f, prefHeight: 22f);
 
-            // Tab body container
+            _drawerTitle = UiFactory.CreateLabel("Title", header, "FINANCE", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _drawerTitle.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_drawerTitle.gameObject, flexWidth: 1f, prefHeight: 28f);
+
+            UiFactory.CreateButton("CloseDrawer", header, "\u00D7", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseDrawer, 16, 30f, 28f, UiTheme.BorderSubtle);
+
+            // Integrated Top Segmented Module Tab Strip (36px)
+            RectTransform tabStrip = UiFactory.CreateRect("BizManTabStrip", fill);
+            tabStrip.anchorMin = new Vector2(0f, 1f);
+            tabStrip.anchorMax = new Vector2(1f, 1f);
+            tabStrip.pivot = new Vector2(0.5f, 1f);
+            tabStrip.sizeDelta = new Vector2(0f, 36f);
+            tabStrip.anchoredPosition = new Vector2(0f, -48f);
+            UiFactory.AddImage(tabStrip.gameObject, UiTheme.BgPanelDark, true);
+
+            var tabHlg = tabStrip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            tabHlg.padding = new RectOffset(12, 12, 4, 4);
+            tabHlg.spacing = 5f;
+            tabHlg.childAlignment = TextAnchor.MiddleLeft;
+            tabHlg.childControlWidth = true;
+            tabHlg.childControlHeight = true;
+            tabHlg.childForceExpandWidth = true;
+            tabHlg.childForceExpandHeight = true;
+
+            string[] tabLabels = { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals" };
+            _drawerTabButtons = new UnityEngine.UI.Button[DrawerTabsOrder.Length];
+            for (int i = 0; i < DrawerTabsOrder.Length; i++)
+            {
+                ManagementTab tab = DrawerTabsOrder[i];
+                _drawerTabButtons[i] = UiFactory.CreateButton(
+                    "Tab_" + tab,
+                    tabStrip,
+                    tabLabels[i],
+                    UiTheme.BtnNeutral,
+                    UiTheme.TextSecondary,
+                    () => SelectManagementTab(tab),
+                    11,
+                    0f,
+                    26f,
+                    UiTheme.BorderSubtle,
+                    FontStyle.Bold);
+            }
+
+            // Hairline divider separating tab strip from module body
+            RectTransform divider = UiFactory.CreateRect("HeaderDivider", fill);
+            divider.anchorMin = new Vector2(0f, 1f);
+            divider.anchorMax = new Vector2(1f, 1f);
+            divider.pivot = new Vector2(0.5f, 1f);
+            divider.sizeDelta = new Vector2(0f, 1f);
+            divider.anchoredPosition = new Vector2(0f, -84f);
+            UiFactory.AddImage(divider.gameObject, UiTheme.BorderSubtle, false);
+
+            // Tab body container (shifted cleanly below 48px header + 36px tab strip + 1px divider)
             _drawerTabPanes = UiFactory.CreateRect("TabPanes", fill);
-            UiFactory.Stretch(_drawerTabPanes, 0f, 0f, 0f, 46f);
+            UiFactory.Stretch(_drawerTabPanes, 0f, 0f, 0f, 85f);
 
             RectTransform finPane = UiFactory.CreateRect("FinancePane", _drawerTabPanes);
             _financePanel = gameObject.AddComponent<FinancePanel>();
@@ -395,6 +456,17 @@ namespace Hotelium.Presentation.UI
                 return;
             }
 
+            SelectManagementTab(tab);
+        }
+
+        public void SelectManagementTab(ManagementTab tab)
+        {
+            if (tab == ManagementTab.None)
+            {
+                CloseDrawer();
+                return;
+            }
+
             if (_topBar != null) _topBar.CloseToolsPopover();
             if (_bottomBar != null && _bottomBar.IsBuildTrayOpen) _bottomBar.CloseBuildTray();
 
@@ -413,33 +485,48 @@ namespace Hotelium.Presentation.UI
             switch (tab)
             {
                 case ManagementTab.Finance:
-                    _drawerTitle.text = "FINANCE & P&L";
+                    _drawerTitle.text = "Finance & P&L";
                     _financePanel.Refresh(Game, force: true);
                     break;
                 case ManagementTab.Market:
-                    _drawerTitle.text = "MARKET & PRICING";
+                    _drawerTitle.text = "Market & Pricing";
                     _marketPanel.Refresh(Game, force: true);
                     break;
                 case ManagementTab.Loans:
-                    _drawerTitle.text = "LOANS & CREDIT";
+                    _drawerTitle.text = "Loans & Credit";
                     _loansPanel.Refresh(Game, force: true);
                     break;
                 case ManagementTab.Staff:
-                    _drawerTitle.text = "STAFF & CANDIDATES";
+                    _drawerTitle.text = "Staff & Candidates";
                     _staffPanel.Refresh(Game, force: true);
                     break;
                 case ManagementTab.Reviews:
-                    _drawerTitle.text = "GUEST REVIEWS";
+                    _drawerTitle.text = "Guest Reviews";
                     _reviewsPanel.Refresh(Game, force: true);
                     break;
                 case ManagementTab.Progression:
-                    _drawerTitle.text = "PROGRESSION & TIERS";
+                    _drawerTitle.text = "Progression & Tiers";
                     _progressionPanel.Refresh(Game, force: true);
                     break;
             }
 
+            UpdateDrawerTabButtons();
             _topBar.Refresh(Game, _activeTab, CurrentOverlayMode());
             if (_bottomBar != null) _bottomBar.Refresh(Game, _buildTool, _activeTab);
+        }
+
+        private void UpdateDrawerTabButtons()
+        {
+            if (_drawerTabButtons == null) return;
+            for (int i = 0; i < DrawerTabsOrder.Length && i < _drawerTabButtons.Length; i++)
+            {
+                bool active = DrawerTabsOrder[i] == _activeTab;
+                UiFactory.SetButtonStyle(
+                    _drawerTabButtons[i],
+                    active ? UiTheme.AccentPrimary : Color.clear,
+                    active ? UiTheme.TextPrimary : UiTheme.TextSecondary,
+                    active ? UiTheme.AccentPrimary : Color.clear);
+            }
         }
 
         public void CloseDrawer()

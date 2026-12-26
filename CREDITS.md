@@ -16,7 +16,20 @@ Thank you for playing. This file acknowledges the third-party tools, libraries, 
 
 ## Audio, UI & Art
 
-- **Procedural In-House Content** — All in-game audio cues, user interface elements, and low-poly visual assets were designed and authored procedurally in-house by the development team. No external third-party audio, font, or mesh assets are included. Any resemblance to existing commercial assets is coincidental.
+- **Procedural In-House Content** — All in-game audio cues, user interface layouts/sprites, and low-poly visual assets were designed and authored procedurally in-house by the development team.
+- **Rubik** (Regular & Bold) — Licensed under the SIL Open Font License 1.1 (Google Fonts).
+- **Inter** (Regular & Bold, fallback) — Licensed under the SIL Open Font License 1.1 (`Unity/Assets/Resources/Fonts/OFL.txt`).
+
+## Third-Party 3D & Texture Assets
+
+- **Microsoft Rocketbox Avatar Library** (curated 10 avatars + 10 animations in `Unity/Assets/ThirdParty/Characters/MicrosoftRocketbox/`) — Licensed under the MIT License (`Unity/Assets/ThirdParty/Characters/MicrosoftRocketbox/LICENSE.md`).
+  Copyright (c) Microsoft Corporation. Source: `https://github.com/microsoft/Microsoft-Rocketbox` (Gonzalez-Franco et al., 2020).
+- **ambientCG PBR Textures** (`WoodFloor051`, `Carpet016`, `Marble012`, `PaintedPlaster017`, `Asphalt012`, `Concrete034`) — CC0 1.0 Public Domain (`https://ambientcg.com`).
+- **Poly Haven PBR Textures** (`red_brick_03`, `concrete_wall_008`) — CC0 1.0 Public Domain (`https://polyhaven.com`).
+- **Grab3D 1990s Vehicles** (`1990s-taxi.glb`, `1990s-sedan.glb`, `1990s-suv.glb`, `1990s-compact-car.glb`, `1990s-hatchback.glb` in `Unity/Assets/ThirdParty/Grab3D/`) — CC0 1.0 Public Domain (`https://grab3d.com/free-3d-models/car/`).
+- **Interior Kit v1 & Downtown City Kit** (Greanapple Games, `Unity/Assets/ThirdParty/GreanappleInterior/` & `GreanappleCity/`) — Royalty-free commercial license (no attribution required; credited appreciatively).
+- **Street Props Pack** (CrazyDrPants, `Unity/Assets/ThirdParty/StreetProps/Street Props Pack.fbx`) — CC BY 4.0 (`https://crazydrpants.itch.io/street-props-pack`).
+- **Furniture Mega Pack – Free** (dlgames, curated `Bed`, `Closet`, `Drawer`, and `Kitchen` subset in `Unity/Assets/Furniture Mega Pack/`) — Unity Asset Store Standard EULA (`https://assetstore.unity.com/packages/3d/props/furniture/furniture-mega-pack-free-330002`).
 
 ## External Data & Services
 

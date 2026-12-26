@@ -245,9 +245,101 @@ namespace Hotelium.Editor
             SetInt(rendererSo, "m_DepthPrimingMode", (int)DepthPrimingMode.Disabled);
             rendererSo.ApplyModifiedPropertiesWithoutUndo();
 
+            EnsureSsaoFeature(data);
+
             ResourceReloader.ReloadAllNullIn(data, UniversalRenderPipelineAsset.packagePath);
+            data.SetDirty();
             EditorUtility.SetDirty(data);
             return data;
+        }
+
+        private static void EnsureSsaoFeature(UniversalRendererData data)
+        {
+            System.Type ssaoType = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+            if (ssaoType == null)
+            {
+                Debug.LogWarning("[Hotelium] URP ScreenSpaceAmbientOcclusion type not found; skipping SSAO setup.");
+                return;
+            }
+
+            ScriptableRendererFeature existing = null;
+            if (data.rendererFeatures != null)
+            {
+                for (int i = 0; i < data.rendererFeatures.Count; i++)
+                {
+                    if (data.rendererFeatures[i] != null && data.rendererFeatures[i].GetType() == ssaoType)
+                    {
+                        existing = data.rendererFeatures[i];
+                        break;
+                    }
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = ScriptableObject.CreateInstance(ssaoType) as ScriptableRendererFeature;
+                if (existing == null)
+                {
+                    return;
+                }
+
+                existing.name = "ScreenSpaceAmbientOcclusion";
+                AssetDatabase.AddObjectToAsset(existing, data);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(existing, out _, out long localId);
+
+                var dataSo = new SerializedObject(data);
+                SerializedProperty featuresProp = dataSo.FindProperty("m_RendererFeatures");
+                SerializedProperty mapProp = dataSo.FindProperty("m_RendererFeatureMap");
+                if (featuresProp != null && featuresProp.isArray)
+                {
+                    int idx = featuresProp.arraySize;
+                    featuresProp.InsertArrayElementAtIndex(idx);
+                    featuresProp.GetArrayElementAtIndex(idx).objectReferenceValue = existing;
+                    if (mapProp != null && mapProp.isArray)
+                    {
+                        mapProp.InsertArrayElementAtIndex(idx);
+                        mapProp.GetArrayElementAtIndex(idx).longValue = localId;
+                    }
+                }
+
+                dataSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            existing.SetActive(true);
+            var ssaoSo = new SerializedObject(existing);
+            SerializedProperty settings = ssaoSo.FindProperty("m_Settings");
+            if (settings != null)
+            {
+                SetFloat(settings, "Intensity", 0.48f);
+                SetFloat(settings, "Radius", 0.36f);
+                SetFloat(settings, "DirectLightingStrength", 0.25f);
+                SetBool(settings, "Downsample", false);
+                SetBool(settings, "AfterOpaque", false);
+                SetInt(settings, "Source", 0); // DepthNormals
+                SetInt(settings, "NormalSamples", 1); // Medium
+                SetInt(settings, "Samples", 1); // Medium
+            }
+
+            ssaoSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(existing);
+        }
+
+        private static void SetFloat(SerializedProperty parent, string name, float value)
+        {
+            SerializedProperty p = parent.FindPropertyRelative(name);
+            if (p != null) p.floatValue = value;
+        }
+
+        private static void SetBool(SerializedProperty parent, string name, bool value)
+        {
+            SerializedProperty p = parent.FindPropertyRelative(name);
+            if (p != null) p.boolValue = value;
+        }
+
+        private static void SetInt(SerializedProperty parent, string name, int value)
+        {
+            SerializedProperty p = parent.FindPropertyRelative(name);
+            if (p != null) p.intValue = value;
         }
 
         private static UniversalRenderPipelineAsset EnsurePipelineAsset(UniversalRendererData rendererData)
@@ -261,10 +353,10 @@ namespace Hotelium.Editor
 
             asset.supportsHDR = true;
             asset.mainLightShadowmapResolution = 2048;
-            asset.shadowDistance = 48f;
-            asset.shadowCascadeCount = 2;
-            asset.shadowDepthBias = 1.5f;
-            asset.shadowNormalBias = 1.5f;
+            asset.shadowDistance = 56f;
+            asset.shadowCascadeCount = 4;
+            asset.shadowDepthBias = 0.55f;
+            asset.shadowNormalBias = 0.55f;
             asset.msaaSampleCount = 4;
 
             // supportsMainLightShadows, supportsSoftShadows, softShadowQuality & additional light settings have internal setters in URP 17.7.
@@ -273,12 +365,13 @@ namespace Hotelium.Editor
             SetBool(so, "m_MainLightShadowsSupported", true);
             SetBool(so, "m_AnyShadowsSupported", true);
             SetBool(so, "m_SoftShadowsSupported", true);
-            SetInt(so, "m_SoftShadowQuality", (int)SoftShadowQuality.Medium);
+            SetInt(so, "m_SoftShadowQuality", (int)SoftShadowQuality.High);
             SetInt(so, "m_MSAA", 4);
-            SetFloat(so, "m_ShadowDistance", 48f);
-            SetInt(so, "m_ShadowCascadeCount", 2);
-            SetFloat(so, "m_ShadowDepthBias", 1.5f);
-            SetFloat(so, "m_ShadowNormalBias", 1.5f);
+            SetFloat(so, "m_ShadowDistance", 56f);
+            SetInt(so, "m_ShadowCascadeCount", 4);
+            SetFloat(so, "m_ShadowDepthBias", 0.55f);
+            SetFloat(so, "m_ShadowNormalBias", 0.55f);
+            SetInt(so, "m_MainLightShadowmapResolution", 2048);
             SetInt(so, "m_AdditionalLightsRenderingMode", (int)LightRenderingMode.PerPixel);
             SetInt(so, "m_AdditionalLightsPerObjectLimit", 8);
 
@@ -327,25 +420,26 @@ namespace Hotelium.Editor
 
             Bloom bloom = GetOrAddComponent<Bloom>(profile);
             bloom.active = true;
-            bloom.intensity.Override(0.30f);
-            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.18f);
+            bloom.threshold.Override(1.15f);
             EditorUtility.SetDirty(bloom);
 
             Vignette vignette = GetOrAddComponent<Vignette>(profile);
             vignette.active = true;
-            vignette.intensity.Override(0.18f);
+            vignette.intensity.Override(0.14f);
             vignette.smoothness.Override(0.45f);
             EditorUtility.SetDirty(vignette);
 
             ColorAdjustments colorAdj = GetOrAddComponent<ColorAdjustments>(profile);
             colorAdj.active = true;
-            colorAdj.saturation.Override(10f);
-            colorAdj.contrast.Override(7f);
+            colorAdj.saturation.Override(-8f);
+            colorAdj.contrast.Override(6f);
+            colorAdj.postExposure.Override(0.06f);
             EditorUtility.SetDirty(colorAdj);
 
             WhiteBalance whiteBalance = GetOrAddComponent<WhiteBalance>(profile);
             whiteBalance.active = true;
-            whiteBalance.temperature.Override(6f);
+            whiteBalance.temperature.Override(2f);
             EditorUtility.SetDirty(whiteBalance);
 
             EditorUtility.SetDirty(profile);

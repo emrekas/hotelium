@@ -39,9 +39,9 @@ namespace Hotelium.Presentation.UI
             RectTransform heroPanel = UiFactory.CreatePanel(
                 "MainMenuPanel",
                 container,
-                UiTheme.BgPanelSolid,
+                UiTheme.BgPanelDark,
                 UiTheme.BorderStrong,
-                1.5f,
+                1f,
                 true,
                 14,
                 true);
@@ -49,38 +49,46 @@ namespace Hotelium.Presentation.UI
             heroPanel.anchorMax = new Vector2(0f, 1f);
             heroPanel.pivot = new Vector2(0f, 0.5f);
             heroPanel.offsetMin = new Vector2(36f, 36f);
-            heroPanel.offsetMax = new Vector2(446f, -36f);
+            heroPanel.offsetMax = new Vector2(436f, -36f);
 
             RectTransform fill = UiFactory.GetPanelFill(heroPanel);
-            RectTransform col = UiFactory.CreateColumn("Layout", fill, 12f, new RectOffset(28, 28, 30, 22));
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 11f, new RectOffset(28, 28, 32, 22));
             UiFactory.Stretch(col);
+
+            // Subtle Big Ambitions executive brand accent bar
+            RectTransform accentBarRow = UiFactory.CreateRow("BrandBar", col, 8f, TextAnchor.MiddleLeft);
+            UiFactory.SetLayout(accentBarRow.gameObject, minHeight: 16f, prefHeight: 16f);
+
+            RectTransform accentPill = UiFactory.CreateRect("AccentRule", accentBarRow);
+            UiFactory.AddSlicedImage(accentPill.gameObject, UiSprites.Pill(2), UiTheme.AccentPrimary, false);
+            UiFactory.SetLayout(accentPill.gameObject, minWidth: 24f, prefWidth: 24f, minHeight: 3f, prefHeight: 3f);
 
             Text eyebrow = UiFactory.CreateLabel(
                 "Eyebrow",
-                col,
-                "BOUTIQUE HOTEL TYCOON",
+                accentBarRow,
+                "HOSPITALITY MANAGEMENT",
                 10,
-                UiTheme.AccentGold,
+                UiTheme.AccentPrimary,
                 TextAnchor.MiddleLeft,
                 FontStyle.Bold);
             eyebrow.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(eyebrow.gameObject, minHeight: 16f, prefHeight: 16f);
+            UiFactory.SetLayout(eyebrow.gameObject, flexWidth: 1f, minHeight: 16f, prefHeight: 16f);
 
             Text title = UiFactory.CreateLabel(
                 "Title",
                 col,
                 "HOTELIUM",
-                32,
+                36,
                 UiTheme.TextPrimary,
                 TextAnchor.MiddleLeft,
                 FontStyle.Bold);
             title.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(title.gameObject, minHeight: 42f, prefHeight: 42f);
+            UiFactory.SetLayout(title.gameObject, minHeight: 46f, prefHeight: 46f);
 
             Text tagline = UiFactory.CreateLabel(
                 "Tagline",
                 col,
-                "Design, operate, and scale your signature hospitality empire.",
+                "Build, staff, and scale your hospitality empire from street motel to city landmark.",
                 UiTheme.FontSmall,
                 UiTheme.TextSecondary,
                 TextAnchor.MiddleLeft,
@@ -95,7 +103,7 @@ namespace Hotelium.Presentation.UI
                 "ContinueCard",
                 col,
                 UiTheme.BgCard,
-                UiTheme.Success,
+                UiTheme.BorderSubtle,
                 new RectOffset(10, 10, 10, 10),
                 6f,
                 false,
@@ -115,7 +123,7 @@ namespace Hotelium.Presentation.UI
                 44f,
                 UiTheme.Success,
                 FontStyle.Bold,
-                16f);
+                15f);
 
             _continueMetaLabel = UiFactory.CreateLabel(
                 "ContinueMeta",
@@ -130,19 +138,19 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_continueMetaLabel.gameObject, minHeight: 28f, prefHeight: 28f);
             _continueCardRoot.SetActive(false);
 
-            // Primary navigation stack
+            // Primary navigation stack (clean flat Big Ambitions hierarchy)
             _btnNewGame = UiFactory.CreateButton(
                 "NewGameBtn",
                 col,
                 "New Game",
                 UiIcons.Building,
-                UiTheme.AccentActive,
+                UiTheme.AccentPrimary,
                 UiTheme.TextPrimary,
                 OnNewGameClicked,
                 14,
                 0f,
                 44f,
-                UiTheme.BorderAccent,
+                UiTheme.AccentPrimary,
                 FontStyle.Bold,
                 15f);
 
@@ -182,7 +190,7 @@ namespace Hotelium.Presentation.UI
                 "Credits",
                 UiIcons.InfoCircle,
                 UiTheme.BtnNeutral,
-                UiTheme.Info,
+                UiTheme.TextPrimary,
                 () => _root.OpenCreditsModal(),
                 13,
                 0f,
@@ -195,13 +203,13 @@ namespace Hotelium.Presentation.UI
                 "QuitBtn",
                 col,
                 "Quit to Desktop",
-                UiTheme.DangerBg,
-                UiTheme.Danger,
+                UiTheme.BgCard,
+                UiTheme.TextSecondary,
                 () => _root.QuitGame(),
                 13,
                 0f,
-                42f,
-                UiTheme.Danger,
+                40f,
+                UiTheme.BorderSubtle,
                 FontStyle.Bold);
 
             _statusLabel = UiFactory.CreateLabel(
@@ -225,7 +233,7 @@ namespace Hotelium.Presentation.UI
             Text versionLabel = UiFactory.CreateLabel(
                 "VersionLabel",
                 footer,
-                "v" + UnityEngine.Application.version + "  \u00B7  Obsidian Glass",
+                "v" + UnityEngine.Application.version + "  \u00B7  Executive Edition",
                 UiTheme.FontCaption,
                 UiTheme.TextMuted,
                 TextAnchor.MiddleLeft);

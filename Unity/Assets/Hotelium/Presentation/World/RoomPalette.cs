@@ -75,22 +75,22 @@ namespace Hotelium.Presentation.World
         public static readonly Color WarmEquatorColor = Hex("#E8D9BE");
         public static readonly Color GroundBounceColor = Hex("#4A433D");
         public static readonly Color AmbientDayColor = WarmEquatorColor;
-        public static readonly Color GrassColor = Hex("#79C253");
-        public static readonly Color StreetColor = Hex("#5C6066");
-        public static readonly Color SidewalkColor = Hex("#DBD5CA");
-        public static readonly Color AwningRedColor = Hex("#C0392B");
-        public static readonly Color ExteriorWallColor = Hex("#F5E6CA");
+        public static readonly Color GrassColor = Hex("#536947");
+        public static readonly Color StreetColor = Hex("#4A4F57");
+        public static readonly Color SidewalkColor = Hex("#CBC7BF");
+        public static readonly Color AwningRedColor = Hex("#9E342A");
+        public static readonly Color ExteriorWallColor = Hex("#CFC6B8");
         public static readonly Color LobbyMarbleColor = Hex("#FAF0E6");
-        public static readonly Color CorridorCarpetColor = Hex("#8C4E67");
-        public static readonly Color GuestWoodColor = Hex("#C8956E");
+        public static readonly Color CorridorCarpetColor = Hex("#4A5566");
+        public static readonly Color GuestWoodColor = Hex("#9B7B5E");
         public static readonly Color HkTileColor = Hex("#E4ECEC");
         public static readonly Color StaffCarpetColor = Hex("#557A6D");
         public static readonly Color AccentGoldColor = Hex("#F2B134");
 
         // Architectural accents & compatibility fields
         public static readonly Color WallColor = ExteriorWallColor;
-        public static readonly Color WallCapColor = Hex("#2F353D");
-        public static readonly Color WallTrimColor = Hex("#463930");
+        public static readonly Color WallCapColor = Hex("#242830");
+        public static readonly Color WallTrimColor = Hex("#2F2925");
         public static readonly Color SelectionColor = new Color(0.20f, 0.76f, 1.0f, 1f);
         public static readonly Color DoorConnectedColor = Hex("#27AE60");
         public static readonly Color DoorDisconnectedColor = Hex("#E74C3C");
@@ -516,6 +516,35 @@ namespace Hotelium.Presentation.World
                 return cached;
             }
 
+            Material pbr = null;
+            switch (category)
+            {
+                case RoomCategory.Reception:
+                    pbr = LoadPbrMaterial("PBR_LobbyMarble", new Vector2(1.4f, 1.4f));
+                    break;
+                case RoomCategory.GuestRoom:
+                    pbr = LoadPbrMaterial("PBR_WoodFloor", new Vector2(1.6f, 1.6f));
+                    break;
+                case RoomCategory.Corridor:
+                    pbr = LoadPbrMaterial("PBR_CorridorCarpet", new Vector2(2.0f, 2.0f));
+                    break;
+                case RoomCategory.HousekeepingRoom:
+                    pbr = LoadPbrMaterial("PBR_Sidewalk", new Vector2(2.4f, 2.4f), Hex("#D5DADC"));
+                    break;
+                case RoomCategory.StaffRoom:
+                    pbr = LoadPbrMaterial("PBR_StaffCarpet", new Vector2(1.8f, 1.8f));
+                    break;
+                case RoomCategory.Restaurant:
+                    pbr = LoadPbrMaterial("PBR_WoodFloor", new Vector2(1.8f, 1.8f), Hex("#A6846A"));
+                    break;
+            }
+
+            if (pbr != null)
+            {
+                FloorMaterialCache[category] = pbr;
+                return pbr;
+            }
+
             Texture2D tex;
             float gloss;
             switch (category)
@@ -525,11 +554,11 @@ namespace Hotelium.Presentation.World
                     gloss = 0.44f;
                     break;
                 case RoomCategory.GuestRoom:
-                    tex = CreateWoodPlanksTexture(GuestWoodColor, Hex("#A8744E"));
+                    tex = CreateWoodPlanksTexture(GuestWoodColor, Hex("#8C694D"));
                     gloss = 0.24f;
                     break;
                 case RoomCategory.Corridor:
-                    tex = CreateCarpetRunnerTexture(CorridorCarpetColor, Hex("#733D58"), Hex("#DFC19B"));
+                    tex = CreateCarpetRunnerTexture(CorridorCarpetColor, Hex("#3A4352"), Hex("#C7B49B"));
                     gloss = 0.07f;
                     break;
                 case RoomCategory.HousekeepingRoom:
@@ -537,11 +566,11 @@ namespace Hotelium.Presentation.World
                     gloss = 0.30f;
                     break;
                 case RoomCategory.StaffRoom:
-                    tex = CreateWovenCarpetTexture(StaffCarpetColor, Hex("#47665B"));
+                    tex = CreateWovenCarpetTexture(StaffCarpetColor, Hex("#47554E"));
                     gloss = 0.09f;
                     break;
                 case RoomCategory.Restaurant:
-                    tex = CreateTileGridTexture(Hex("#D68F6F"), Hex("#B86E50"));
+                    tex = CreateTileGridTexture(Hex("#9E6C54"), Hex("#7F523D"));
                     gloss = 0.22f;
                     break;
                 default:
@@ -552,6 +581,63 @@ namespace Hotelium.Presentation.World
             Material mat = CreateTexturedMaterial("Hotelium_Floor_" + category, tex, gloss, Vector2.one);
             FloorMaterialCache[category] = mat;
             return mat;
+        }
+
+        private static readonly Dictionary<string, Material> PbrMaterialCache = new Dictionary<string, Material>();
+
+        public static Material LoadPbrMaterial(string resourceName, Vector2 tiling, Color? tintOverride = null)
+        {
+            string tintKey = tintOverride.HasValue ? ColorUtility.ToHtmlStringRGBA(tintOverride.Value) : "default";
+            string key = resourceName + "|" + tiling.x.ToString("F2") + "x" + tiling.y.ToString("F2") + "|" + tintKey;
+            if (PbrMaterialCache.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Material template = Resources.Load<Material>("Materials/PBR/" + resourceName);
+            if (template == null)
+            {
+                return null;
+            }
+
+            var mat = new Material(template) { name = "Hotelium_" + resourceName };
+            if (mat.HasProperty("_BaseMap"))
+            {
+                mat.SetTextureScale("_BaseMap", tiling);
+            }
+            if (tintOverride.HasValue)
+            {
+                ApplyBaseColor(mat, tintOverride.Value);
+            }
+
+            PbrMaterialCache[key] = mat;
+            return mat;
+        }
+
+        public static Material GetInteriorWallMaterial()
+        {
+            return LoadPbrMaterial("PBR_InteriorPlaster", new Vector2(1.0f, 1.0f)) ?? GetOpaque(ExteriorWallColor);
+        }
+
+        public static Material GetExteriorWallMaterial()
+        {
+            return LoadPbrMaterial("PBR_ExteriorBrick", new Vector2(1.0f, 1.0f)) ?? GetOpaque(ExteriorWallColor);
+        }
+
+        public static Material GetExteriorConcreteMaterial(Vector2? tiling = null, Color? tint = null)
+        {
+            return LoadPbrMaterial("PBR_ExteriorConcrete", tiling ?? Vector2.one, tint) ?? GetOpaque(SidewalkColor);
+        }
+
+        public static Material GetLotConcreteMaterial(int width, int height)
+        {
+            var tiling = new Vector2(Mathf.Max(2f, width * 0.4f), Mathf.Max(2f, height * 0.4f));
+            return LoadPbrMaterial("PBR_LotConcrete", tiling) ?? GetOpaque(Hex("#BEB9B0"));
+        }
+
+        public static Material GetModernMarqueeMaterial()
+        {
+            return GetOpaque(Hex("#242A32"));
         }
 
         public static Material GetAwningMaterial()
@@ -574,7 +660,14 @@ namespace Hotelium.Presentation.World
                 return _grassMaterial;
             }
 
-            var tex = CreateGrassTexture(GrassColor, Hex("#69B146"), Hex("#88CE5F"));
+            Material pbr = LoadPbrMaterial("PBR_ExteriorConcrete", new Vector2(22f, 22f), Hex("#4C5158"));
+            if (pbr != null)
+            {
+                _grassMaterial = pbr;
+                return _grassMaterial;
+            }
+
+            var tex = CreateGrassTexture(GrassColor, Hex("#46593C"), Hex("#5D7351"));
             GeneratedTextures.Add(tex);
             _grassMaterial = CreateTexturedMaterial("Hotelium_Grass", tex, 0.05f, new Vector2(18f, 18f));
             return _grassMaterial;
@@ -587,7 +680,14 @@ namespace Hotelium.Presentation.World
                 return _sidewalkMaterial;
             }
 
-            var tex = CreateTileGridTexture(SidewalkColor, Hex("#BEB7AC"));
+            Material pbr = LoadPbrMaterial("PBR_Sidewalk", new Vector2(20f, 1.5f));
+            if (pbr != null)
+            {
+                _sidewalkMaterial = pbr;
+                return _sidewalkMaterial;
+            }
+
+            var tex = CreateTileGridTexture(SidewalkColor, Hex("#B2ABA0"));
             GeneratedTextures.Add(tex);
             _sidewalkMaterial = CreateTexturedMaterial("Hotelium_Sidewalk", tex, 0.08f, new Vector2(20f, 1.5f));
             return _sidewalkMaterial;
@@ -597,6 +697,13 @@ namespace Hotelium.Presentation.World
         {
             if (_asphaltMaterial != null)
             {
+                return _asphaltMaterial;
+            }
+
+            Material pbr = LoadPbrMaterial("PBR_Asphalt", new Vector2(24f, 3f));
+            if (pbr != null)
+            {
+                _asphaltMaterial = pbr;
                 return _asphaltMaterial;
             }
 

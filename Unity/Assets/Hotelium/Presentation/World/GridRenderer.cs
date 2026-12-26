@@ -171,6 +171,13 @@ namespace Hotelium.Presentation.World
 
         private void EnsureCheckerMaterial(int width, int height)
         {
+            Material pbr = RoomPalette.GetLotConcreteMaterial(width, height);
+            if (pbr != null)
+            {
+                _checkerMaterial = pbr;
+                return;
+            }
+
             if (_checkerTexture == null)
             {
                 const int size = 64;
@@ -181,14 +188,13 @@ namespace Hotelium.Presentation.World
                     name = "Hotelium_CourtyardStone"
                 };
 
-                Color seam = RoomPalette.Hex("#BEB6A8");
+                Color seam = RoomPalette.Hex("#ABA498");
                 for (int y = 0; y < size; y++)
                 {
                     for (int x = 0; x < size; x++)
                     {
                         bool alt = ((x / 32) + (y / 32)) % 2 == 0;
                         Color c = alt ? RoomPalette.GridTileLight : RoomPalette.GridTileDark;
-                        // Subtle organic stone fleck so patio feels handcrafted, never flat plastic.
                         int h = ((x * 73856093) ^ (y * 19349663)) & 255;
                         float fleck = ((h / 255f) - 0.5f) * 0.022f;
                         c = new Color(

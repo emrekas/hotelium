@@ -95,19 +95,24 @@ namespace Hotelium.Presentation.UI
             _insolvencyPillText = insolvBadge.GetComponentInChildren<Text>();
             _insolvencyPillGo.SetActive(false);
 
-            // Compact range selector capsule (7d / 14d / 30d)
-            RectTransform rangeCapsule = UiFactory.CreatePanel("RangeCapsule", titleRow, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 6, false);
-            RectTransform rangeFill = UiFactory.GetPanelFill(rangeCapsule);
-            var rangeHlg = rangeFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            rangeHlg.padding = new RectOffset(2, 2, 2, 2);
+            // Compact range selector capsule (7d / 14d / 30d) — sized cleanly so pills never clip past drawer edge
+            RectTransform rangeCapsule = UiFactory.CreateRect("RangeCapsule", titleRow);
+            UiFactory.AddSlicedImage(rangeCapsule.gameObject, UiSprites.Pill(6), UiTheme.BgInput, false);
+            UiFactory.SetLayout(rangeCapsule.gameObject, minWidth: 128f, prefWidth: 128f, flexWidth: 0f, minHeight: 24f, prefHeight: 24f);
+            var rangeHlg = rangeCapsule.gameObject.AddComponent<HorizontalLayoutGroup>();
+            rangeHlg.padding = new RectOffset(3, 3, 2, 2);
             rangeHlg.spacing = 2f;
             rangeHlg.childControlWidth = true;
             rangeHlg.childControlHeight = true;
-            rangeHlg.childForceExpandWidth = false;
+            rangeHlg.childForceExpandWidth = true;
+            rangeHlg.childForceExpandHeight = true;
 
-            _btn7d = UiFactory.CreateButton("Range7d", rangeFill, "7d", Color.clear, UiTheme.TextSecondary, () => SetRange(7), 10, 34f, 20f, Color.clear);
-            _btn14d = UiFactory.CreateButton("Range14d", rangeFill, "14d", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetRange(14), 10, 38f, 20f, UiTheme.BorderAccent);
-            _btn30d = UiFactory.CreateButton("Range30d", rangeFill, "30d", Color.clear, UiTheme.TextSecondary, () => SetRange(30), 10, 38f, 20f, Color.clear);
+            _btn7d = UiFactory.CreateButton("Range7d", rangeCapsule, "7d", Color.clear, UiTheme.TextSecondary, () => SetRange(7), 10, 0f, 20f, Color.clear);
+            UiFactory.SetLayout(_btn7d.gameObject, minWidth: 0f, flexWidth: 1f);
+            _btn14d = UiFactory.CreateButton("Range14d", rangeCapsule, "14d", UiTheme.AccentPrimary, UiTheme.TextPrimary, () => SetRange(14), 10, 0f, 20f, UiTheme.AccentPrimary);
+            UiFactory.SetLayout(_btn14d.gameObject, minWidth: 0f, flexWidth: 1f);
+            _btn30d = UiFactory.CreateButton("Range30d", rangeCapsule, "30d", Color.clear, UiTheme.TextSecondary, () => SetRange(30), 10, 0f, 20f, Color.clear);
+            UiFactory.SetLayout(_btn30d.gameObject, minWidth: 0f, flexWidth: 1f);
 
             RectTransform cashRow = UiFactory.CreateRow("CashRow", cashCard, 12f);
             _cashLabel = UiFactory.CreateLabel("CashValue", cashRow, "\u20AC0", 24, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -132,13 +137,13 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_finChartTitle.gameObject, flexWidth: 1f, prefHeight: 16f);
             AddLegendDot(chartHdr, "Rev", UiTheme.Success);
             AddLegendDot(chartHdr, "Exp", UiTheme.Danger);
-            AddLegendDot(chartHdr, "Net", UiTheme.AccentGold);
+            AddLegendDot(chartHdr, "Net", UiTheme.AccentPrimary);
 
             RectTransform plotRow = UiFactory.CreateRow("PlotRow", lineCard, 6f, TextAnchor.MiddleLeft);
             UiFactory.SetLayout(plotRow.gameObject, prefHeight: 136f);
 
             RectTransform yAxisCol = UiFactory.CreateColumn("YAxis", plotRow, 0f);
-            UiFactory.SetLayout(yAxisCol.gameObject, minWidth: 50f, prefWidth: 54f, prefHeight: 136f);
+            UiFactory.SetLayout(yAxisCol.gameObject, minWidth: 54f, prefWidth: 54f, flexWidth: 0f, prefHeight: 136f);
             _finYMaxLabel = UiFactory.CreateLabel("YMax", yAxisCol, "\u20AC0", 9, UiTheme.TextMuted, TextAnchor.UpperRight);
             UiFactory.SetLayout(_finYMaxLabel.gameObject, prefHeight: 18f);
             RectTransform ySp1 = UiFactory.CreateRect("Sp1", yAxisCol);
@@ -179,7 +184,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(occPlotRow.gameObject, prefHeight: 68f);
 
             RectTransform occYCol = UiFactory.CreateColumn("OccY", occPlotRow, 0f);
-            UiFactory.SetLayout(occYCol.gameObject, minWidth: 50f, prefWidth: 54f, prefHeight: 68f);
+            UiFactory.SetLayout(occYCol.gameObject, minWidth: 42f, prefWidth: 42f, flexWidth: 0f, prefHeight: 68f);
             Text occTopLbl = UiFactory.CreateLabel("Top", occYCol, "100%", 9, UiTheme.TextMuted, TextAnchor.UpperRight);
             UiFactory.SetLayout(occTopLbl.gameObject, prefHeight: 14f);
             RectTransform occYSp = UiFactory.CreateRect("Sp", occYCol);
@@ -194,7 +199,7 @@ namespace Hotelium.Presentation.UI
             _occChartImage = occRawRt.gameObject.AddComponent<RawImage>();
             _occChartImage.raycastTarget = false;
 
-            RectTransform occXRow = UiFactory.CreateRow("OccX", occCard, 0f, TextAnchor.MiddleLeft, new RectOffset(60, 0, 0, 0));
+            RectTransform occXRow = UiFactory.CreateRow("OccX", occCard, 0f, TextAnchor.MiddleLeft, new RectOffset(48, 0, 0, 0));
             _occXStartLabel = UiFactory.CreateLabel("XStart", occXRow, string.Empty, 9, UiTheme.TextMuted, TextAnchor.MiddleLeft);
             UiFactory.SetLayout(_occXStartLabel.gameObject, flexWidth: 1f, prefHeight: 12f);
             _occXEndLabel = UiFactory.CreateLabel("XEnd", occXRow, string.Empty, 9, UiTheme.TextMuted, TextAnchor.MiddleRight);

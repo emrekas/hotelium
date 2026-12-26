@@ -18,6 +18,7 @@ namespace Hotelium.Presentation.UI
         private HoteliumUiRoot _root;
         private RectTransform _cardRt;
         private Image _cardBorderImage;
+        private Image _accentStripeImage;
         private GameObject _bodyGo;
         private GameObject _footerGo;
         private Button _collapseBtn;
@@ -72,8 +73,11 @@ namespace Hotelium.Presentation.UI
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             RectTransform fill = UiFactory.GetPanelFill(_cardRt);
+            RectTransform stripe = UiFactory.AddAccentStripe(fill, UiTheme.AccentPrimary, leftSide: true, thickness: 3f, inset: 8f);
+            _accentStripeImage = stripe != null ? stripe.GetComponent<Image>() : null;
+
             var vlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(10, 10, 8, 9);
+            vlg.padding = new RectOffset(14, 10, 8, 9);
             vlg.spacing = 6f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
@@ -111,8 +115,8 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_tipLabel.gameObject, minHeight: 26f);
 
             RectTransform progRow = UiFactory.CreateRow("ProgressRow", body, 8f);
-            _progressBar = UiFactory.CreateProgressBar("ProgressBar", progRow, 0f, UiTheme.Info, 8f);
-            UiFactory.SetLayout(_progressBar.gameObject, flexWidth: 1f, prefHeight: 8f);
+            _progressBar = UiFactory.CreateProgressBar("ProgressBar", progRow, 0f, UiTheme.AccentPrimary, 6f);
+            UiFactory.SetLayout(_progressBar.gameObject, flexWidth: 1f, prefHeight: 6f);
 
             _progressText = UiFactory.CreateLabel("ProgressText", progRow, "0 / 1", 11, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
             _progressText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -122,12 +126,12 @@ namespace Hotelium.Presentation.UI
             RectTransform footer = UiFactory.CreateRow("Footer", body, 6f);
             _footerGo = footer.gameObject;
 
-            _actionBtn = UiFactory.CreateButton("ActionBtn", footer, "Open Build [B]", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnActionClicked, 11, 0f, 28f, UiTheme.BorderSubtle, FontStyle.Bold);
+            _actionBtn = UiFactory.CreateButton("ActionBtn", footer, "Open Build [B]", UiTheme.AccentPrimary, UiTheme.TextPrimary, OnActionClicked, 11, 0f, 28f, UiTheme.AccentPrimary, FontStyle.Bold);
             UiFactory.SetLayout(_actionBtn.gameObject, flexWidth: 1f);
             _actionBtnText = _actionBtn.GetComponentInChildren<Text>();
             if (_actionBtnText != null) _actionBtnText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            _claimBtn = UiFactory.CreateButton("ClaimBtn", footer, "CLAIM", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnClaimClicked, 11, 0f, 30f, UiTheme.AccentGold, FontStyle.Bold);
+            _claimBtn = UiFactory.CreateButton("ClaimBtn", footer, "CLAIM", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnClaimClicked, 11, 0f, 30f, UiTheme.Success, FontStyle.Bold);
             UiFactory.SetLayout(_claimBtn.gameObject, flexWidth: 1f);
             _claimBtnText = _claimBtn.GetComponentInChildren<Text>();
             if (_claimBtnText != null) _claimBtnText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -169,6 +173,7 @@ namespace Hotelium.Presentation.UI
                 _activeMissionId = string.Empty;
                 _activeActionHint = "Dismiss";
                 SetCardBorder(UiTheme.Success);
+                if (_accentStripeImage != null) _accentStripeImage.color = UiTheme.Success;
                 SetTierBadge("DONE", UiTheme.SuccessBg, UiTheme.Success);
                 _stepLabel.text = "Goals " + vm.ClaimedCount + " / " + vm.TotalCount;
                 _bodyGo.SetActive(!_collapsed);
@@ -201,12 +206,13 @@ namespace Hotelium.Presentation.UI
 
             float norm = vm.TargetValue > 0 ? Mathf.Clamp01((float)vm.CurrentValue / vm.TargetValue) : 0f;
             int shownCurrent = vm.CurrentValue > vm.TargetValue ? vm.TargetValue : vm.CurrentValue;
-            UiFactory.SetProgressBarValue(_progressBar, norm, vm.IsReadyToClaim ? UiTheme.AccentGold : UiTheme.Info);
+            UiFactory.SetProgressBarValue(_progressBar, norm, vm.IsReadyToClaim ? UiTheme.Success : UiTheme.AccentPrimary);
             _progressText.text = shownCurrent + " / " + vm.TargetValue;
 
             if (vm.IsReadyToClaim)
             {
-                SetCardBorder(UiTheme.AccentGold);
+                SetCardBorder(UiTheme.Success);
+                if (_accentStripeImage != null) _accentStripeImage.color = UiTheme.Success;
                 _footerGo.SetActive(true);
                 _actionBtn.gameObject.SetActive(false);
                 _claimBtn.gameObject.SetActive(true);
@@ -219,6 +225,7 @@ namespace Hotelium.Presentation.UI
             else
             {
                 SetCardBorder(UiTheme.BorderSubtle);
+                if (_accentStripeImage != null) _accentStripeImage.color = UiTheme.AccentPrimary;
                 _claimBtn.gameObject.SetActive(false);
 
                 string actionLabel = GetActionButtonLabel(_activeActionHint);

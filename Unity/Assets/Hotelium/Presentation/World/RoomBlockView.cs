@@ -17,7 +17,7 @@ namespace Hotelium.Presentation.World
     /// </summary>
     public sealed class RoomBlockView : MonoBehaviour
     {
-        private const float WallHeight = 0.76f;
+        private const float WallHeight = 1.18f;
         private const float WallThickness = 0.095f;
         private const float WallOuterInset = 0.008f;
         private const float WallCapHeight = 0.06f;
@@ -774,7 +774,7 @@ namespace Hotelium.Presentation.World
                 {
                     var lightGo = new GameObject("RoomWarmLight");
                     lightGo.transform.SetParent(_structureRoot.transform, false);
-                    lightGo.transform.localPosition = new Vector3(worldW * 0.5f, 1.55f, worldH * 0.5f);
+                    lightGo.transform.localPosition = new Vector3(worldW * 0.5f, 1.75f, worldH * 0.5f);
                     Light pt = lightGo.AddComponent<Light>();
                     pt.type = LightType.Point;
                     pt.color = new Color(1.0f, 0.86f, 0.58f, 1f);
@@ -829,9 +829,9 @@ namespace Hotelium.Presentation.World
             _warningBeacon = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _warningBeacon.name = "WarningBeacon";
             _warningBeacon.transform.SetParent(_structureRoot.transform, false);
-            _warningBeacon.transform.localPosition = new Vector3(worldW - 0.35f, 1.12f, worldH - 0.35f);
+            _warningBeacon.transform.localPosition = new Vector3(worldW - 0.35f, 1.48f, worldH - 0.35f);
             _warningBeacon.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
-            _warningBeacon.transform.localScale = new Vector3(0.22f, 0.22f, 0.22f);
+            _warningBeacon.transform.localScale = new Vector3(0.12f, 0.12f, 0.12f);
             _warningBeacon.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetEmissiveOpaque(
                 RoomPalette.WarningColor, RoomPalette.WarningColor, 0.8f);
             RoomPalette.SafeDestroy(_warningBeacon.GetComponent<Collider>());
@@ -842,7 +842,7 @@ namespace Hotelium.Presentation.World
         {
             var wallsRoot = new GameObject("Walls");
             wallsRoot.transform.SetParent(_structureRoot.transform, false);
-            Material wallMat = RoomPalette.GetOpaque(RoomPalette.ExteriorWallColor);
+            Material intWallMat = RoomPalette.GetInteriorWallMaterial();
             Material capMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
             Material trimMat = RoomPalette.GetOpaque(RoomPalette.WallTrimColor);
             Material windowGlassMat = CreateRegisteredWindowGlassMaterial("RoomWindowGlass_" + room.Label);
@@ -904,7 +904,7 @@ namespace Hotelium.Presentation.World
                     new Vector3(capLen, WallCapHeight, capThickness),
                     new Vector3(baseCx, baseY, WallOuterInset + innerBaseOffset),
                     new Vector3(baseLen, BaseboardHeight, BaseboardThickness),
-                    wallMat, capMat, trimMat,
+                    intWallMat, capMat, trimMat,
                     addWindow, 0f, windowGlassMat);
             }
 
@@ -943,7 +943,7 @@ namespace Hotelium.Presentation.World
                     new Vector3(capLen, WallCapHeight, capThickness),
                     new Vector3(baseCx, baseY, worldH - WallOuterInset - innerBaseOffset),
                     new Vector3(baseLen, BaseboardHeight, BaseboardThickness),
-                    wallMat, capMat, trimMat,
+                    intWallMat, capMat, trimMat,
                     addWindow, 180f, windowGlassMat);
             }
 
@@ -980,7 +980,7 @@ namespace Hotelium.Presentation.World
                     new Vector3(capThickness, WallCapHeight, capLen),
                     new Vector3(WallOuterInset + innerBaseOffset, baseY, baseCz),
                     new Vector3(BaseboardThickness, BaseboardHeight, baseLen),
-                    wallMat, capMat, trimMat,
+                    intWallMat, capMat, trimMat,
                     addWindow, 90f, windowGlassMat);
             }
 
@@ -1017,7 +1017,7 @@ namespace Hotelium.Presentation.World
                     new Vector3(capThickness, WallCapHeight, capLen),
                     new Vector3(worldW - WallOuterInset - innerBaseOffset, baseY, baseCz),
                     new Vector3(BaseboardThickness, BaseboardHeight, baseLen),
-                    wallMat, capMat, trimMat,
+                    intWallMat, capMat, trimMat,
                     addWindow, -90f, windowGlassMat);
             }
         }
@@ -1039,24 +1039,24 @@ namespace Hotelium.Presentation.World
                 return;
             }
 
-            // Recessed double-sided framed window protruding cleanly (+0.012m glass, +0.022m frame) off wall face.
+            // Recessed double-sided framed window scaled for 1.18m walls (protrudes cleanly off wall face with zero Z-clip).
             var win = new GameObject("Window");
             win.transform.SetParent(parent, false);
             win.transform.localPosition = new Vector3(bodyPos.x, WallHeight * 0.56f, bodyPos.z);
             win.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
 
             float glassDepth = WallThickness + 0.024f;
-            float frameDepth = WallThickness + 0.044f;
+            float frameDepth = WallThickness + 0.048f;
 
             // Glass pane (cool sky-tinted by day, warm amber glow at dusk/night)
-            CreateBox(win.transform, "WindowGlass", Vector3.zero, new Vector3(0.50f, 0.36f, glassDepth), glassMat);
-            // Mullion cross + dark walnut outer frame + protruding sill
-            CreateBox(win.transform, "MullionV", Vector3.zero, new Vector3(0.032f, 0.36f, frameDepth + 0.012f), trimMat);
-            CreateBox(win.transform, "MullionH", Vector3.zero, new Vector3(0.50f, 0.03f, frameDepth + 0.012f), trimMat);
-            CreateBox(win.transform, "FrameTop", new Vector3(0f, 0.195f, 0f), new Vector3(0.58f, 0.042f, frameDepth), trimMat);
-            CreateBox(win.transform, "FrameBot", new Vector3(0f, -0.195f, 0f), new Vector3(0.62f, 0.048f, frameDepth + 0.044f), trimMat);
-            CreateBox(win.transform, "FrameL", new Vector3(-0.27f, 0.0015f, 0f), new Vector3(0.045f, 0.345f, frameDepth), trimMat);
-            CreateBox(win.transform, "FrameR", new Vector3(0.27f, 0.0015f, 0f), new Vector3(0.045f, 0.345f, frameDepth), trimMat);
+            CreateBox(win.transform, "WindowGlass", Vector3.zero, new Vector3(0.52f, 0.48f, glassDepth), glassMat);
+            // Crisp dark-walnut mullions, outer frame & protruding sill (stays clean on both sides of wall)
+            CreateBox(win.transform, "MullionV", Vector3.zero, new Vector3(0.032f, 0.48f, frameDepth + 0.012f), trimMat);
+            CreateBox(win.transform, "MullionH", Vector3.zero, new Vector3(0.52f, 0.03f, frameDepth + 0.012f), trimMat);
+            CreateBox(win.transform, "FrameTop", new Vector3(0f, 0.255f, 0f), new Vector3(0.60f, 0.044f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameBot", new Vector3(0f, -0.255f, 0f), new Vector3(0.64f, 0.050f, frameDepth + 0.046f), trimMat);
+            CreateBox(win.transform, "FrameL", new Vector3(-0.28f, 0.0015f, 0f), new Vector3(0.045f, 0.465f, frameDepth), trimMat);
+            CreateBox(win.transform, "FrameR", new Vector3(0.28f, 0.0015f, 0f), new Vector3(0.045f, 0.465f, frameDepth), trimMat);
         }
 
         private void BuildFurnitureProps(PlacedRoomDto room, float tileSize, float worldW, float worldH)
@@ -1170,11 +1170,17 @@ namespace Hotelium.Presentation.World
                 CreatePropCylinder(parent, "StarterBell", new Vector3(cx + 0.24f, 0.62f, cz - 0.12f), new Vector3(0.12f, 0.04f, 0.12f), RoomPalette.BrassColor);
             }
 
-            // Potted monstera/palm plant welcoming guests in the lobby corner
-            BuildPottedPlant(parent, new Vector3(worldW - 0.48f, RoomFloorTopY, worldH - 0.52f), 1.05f);
+            // Real Greanapple furniture accents around the bespoke reception counter
+            VisualPrefabLibrary.TrySpawn("Furniture/OfficeChair", parent, new Vector3(cx, RoomFloorTopY, cz + 0.56f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.92f);
+            if (VisualPrefabLibrary.TrySpawn("Furniture/FloorLamp", parent, new Vector3(worldW - 0.46f, RoomFloorTopY, worldH - 0.48f), Quaternion.identity) == null)
+            {
+                BuildPottedPlant(parent, new Vector3(worldW - 0.48f, RoomFloorTopY, worldH - 0.52f), 1.05f);
+            }
             if (worldW >= 3.5f)
             {
-                BuildPottedPlant(parent, new Vector3(0.48f, RoomFloorTopY, worldH - 0.52f), 0.90f);
+                VisualPrefabLibrary.TrySpawn("Furniture/Armchair", parent, new Vector3(0.68f, RoomFloorTopY, worldH - 0.78f), Quaternion.Euler(0f, 145f, 0f), Vector3.one * 0.90f);
+                VisualPrefabLibrary.TrySpawn("Furniture/CoffeeTable", parent, new Vector3(1.18f, RoomFloorTopY, worldH - 1.18f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.72f);
+                BuildPottedPlant(parent, new Vector3(0.44f, RoomFloorTopY, worldH - 0.46f), 0.85f);
             }
 
             int rackCount = Mathf.Min(2, GetCount(counts, "reception_luggage_rack"));
@@ -1213,7 +1219,40 @@ namespace Hotelium.Presentation.World
             float cx = worldW * 0.5f;
             Material lampShadeMat = CreateRegisteredLampShadeMaterial("BedLampShade");
 
-            if (hasKing)
+            float bedScale = hasKing ? 1.05f : (hasSingle ? 0.95f : 1.0f);
+            float bedX = hasSingle ? Mathf.Max(0.76f, worldW * 0.36f) : cx;
+            string preferredBedKey = hasKing ? "Furniture/FmpBedKing" : (hasSingle ? "Furniture/FmpBedSingle" : "Furniture/BedDouble");
+            Quaternion bedRot = preferredBedKey == "Furniture/BedDouble" ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+            GameObject realBed = VisualPrefabLibrary.TrySpawn(
+                preferredBedKey,
+                parent,
+                new Vector3(bedX, RoomFloorTopY, worldH - 0.96f),
+                bedRot,
+                Vector3.one * bedScale);
+            if (realBed == null && preferredBedKey != "Furniture/BedDouble")
+            {
+                realBed = VisualPrefabLibrary.TrySpawn(
+                    "Furniture/BedDouble",
+                    parent,
+                    new Vector3(bedX, RoomFloorTopY, worldH - 0.96f),
+                    Quaternion.Euler(0f, 180f, 0f),
+                    Vector3.one * (hasKing ? 1.12f : 0.82f));
+            }
+            if (realBed != null)
+            {
+                VisualPrefabLibrary.TrySpawn("Furniture/Rug", parent, new Vector3(bedX, RoomFloorTopY + 0.004f, worldH - 1.06f), Quaternion.identity, Vector3.one * (hasKing ? 0.98f : 0.84f));
+                VisualPrefabLibrary.TrySpawn("Furniture/FmpNightstand", parent, new Vector3(Mathf.Min(worldW - 0.45f, bedX + 0.86f), RoomFloorTopY, worldH - 0.56f), Quaternion.identity);
+                if (worldW >= 2.8f)
+                {
+                    VisualPrefabLibrary.TrySpawn("Furniture/FmpWardrobe", parent, new Vector3(0.42f, RoomFloorTopY, worldH - 0.68f), Quaternion.Euler(0f, 90f, 0f));
+                }
+                VisualPrefabLibrary.TrySpawn("Furniture/FloorLamp", parent, new Vector3(worldW - 0.48f, RoomFloorTopY, worldH - 0.48f), Quaternion.identity);
+                if (worldW >= 3.0f)
+                {
+                    VisualPrefabLibrary.TrySpawn("Furniture/Armchair", parent, new Vector3(0.62f, RoomFloorTopY, 0.72f), Quaternion.Euler(0f, 35f, 0f), Vector3.one * 0.88f);
+                }
+            }
+            else if (hasKing)
             {
                 float bedW = Mathf.Min(1.78f, worldW * 0.56f);
                 float bedL = Mathf.Min(1.92f, worldH * 0.54f);
@@ -1258,6 +1297,10 @@ namespace Hotelium.Presentation.World
             {
                 float mx = 0.42f;
                 float mz = 0.46f;
+                if (VisualPrefabLibrary.TrySpawn("Furniture/Fridge", parent, new Vector3(mx, RoomFloorTopY, mz), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.55f) != null)
+                {
+                    return;
+                }
                 RoomPalette.CreateSoftShadowDisc(parent, new Vector3(mx, 0.064f, mz), 0.30f, 0.28f, 0.24f);
                 CreatePropBox(parent, "MinibarBody", new Vector3(mx, 0.30f, mz), new Vector3(0.44f, 0.48f, 0.40f), RoomPalette.WallCapColor);
                 CreatePropBox(parent, "MinibarDoor", new Vector3(mx, 0.30f, mz - 0.21f), new Vector3(0.38f, 0.40f, 0.035f), RoomPalette.Hex("#47515F"));
@@ -1397,7 +1440,11 @@ namespace Hotelium.Presentation.World
 
             if (!hasAnyUpgrade)
             {
-                BuildLinenRack(parent, worldW * 0.5f, worldH - 0.34f, Mathf.Min(1.3f, worldW * 0.65f));
+                if (VisualPrefabLibrary.TrySpawn("Furniture/FmpCabinet", parent, new Vector3(worldW * 0.5f, RoomFloorTopY, worldH - 0.40f), Quaternion.identity, Vector3.one * 0.92f) == null &&
+                    VisualPrefabLibrary.TrySpawn("Furniture/Bookshelf", parent, new Vector3(worldW * 0.5f, RoomFloorTopY, worldH - 0.34f), Quaternion.identity, Vector3.one * 0.92f) == null)
+                {
+                    BuildLinenRack(parent, worldW * 0.5f, worldH - 0.34f, Mathf.Min(1.3f, worldW * 0.65f));
+                }
                 BuildHkTrolley(parent, worldW * 0.5f, worldH * 0.36f, RoomPalette.HousekeeperTealColor, false);
                 return;
             }
@@ -1405,7 +1452,10 @@ namespace Hotelium.Presentation.World
             for (int i = 0; i < shelves; i++)
             {
                 float sx = shelves == 1 ? worldW * 0.36f : (i == 0 ? worldW * 0.28f : worldW * 0.68f);
-                BuildLinenRack(parent, sx, worldH - 0.32f, 0.84f);
+                if (VisualPrefabLibrary.TrySpawn("Furniture/Bookshelf", parent, new Vector3(sx, RoomFloorTopY, worldH - 0.34f), Quaternion.identity, Vector3.one * 0.88f) == null)
+                {
+                    BuildLinenRack(parent, sx, worldH - 0.32f, 0.84f);
+                }
             }
 
             if (hasIron)
@@ -1508,6 +1558,24 @@ namespace Hotelium.Presentation.World
             float sofaX = worldW * 0.42f;
             float sofaZ = worldH * 0.40f;
             float sofaW = Mathf.Min(1.50f, worldW * 0.50f);
+
+            // Real Greanapple lounge furniture (fallback to procedural sofa if prefab missing)
+            if (VisualPrefabLibrary.TrySpawn("Furniture/Sofa3Seat", parent, new Vector3(sofaX, RoomFloorTopY, sofaZ), Quaternion.identity, Vector3.one * 0.90f) != null)
+            {
+                VisualPrefabLibrary.TrySpawn("Furniture/Rug", parent, new Vector3(sofaX, RoomFloorTopY + 0.004f, sofaZ + 0.34f), Quaternion.identity, Vector3.one * 0.85f);
+                VisualPrefabLibrary.TrySpawn("Furniture/CoffeeTable", parent, new Vector3(sofaX, RoomFloorTopY, sofaZ + 0.62f), Quaternion.identity, Vector3.one * 0.88f);
+                VisualPrefabLibrary.TrySpawn("Furniture/OfficeDesk", parent, new Vector3(worldW - 0.85f, RoomFloorTopY, worldH - 0.56f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.82f);
+                VisualPrefabLibrary.TrySpawn("Furniture/OfficeChair", parent, new Vector3(worldW - 0.85f, RoomFloorTopY, worldH - 1.05f), Quaternion.identity, Vector3.one * 0.85f);
+                if (VisualPrefabLibrary.TrySpawn("Furniture/FmpFridge", parent, new Vector3(0.46f, RoomFloorTopY, worldH - 0.46f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.92f) == null)
+                {
+                    VisualPrefabLibrary.TrySpawn("Furniture/Fridge", parent, new Vector3(0.46f, RoomFloorTopY, worldH - 0.46f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.90f);
+                }
+                if (VisualPrefabLibrary.TrySpawn("Furniture/FmpWardrobe", parent, new Vector3(0.42f, RoomFloorTopY, 0.76f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.92f) == null)
+                {
+                    VisualPrefabLibrary.TrySpawn("Furniture/Bookshelf", parent, new Vector3(0.40f, RoomFloorTopY, 0.72f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.86f);
+                }
+                return;
+            }
 
             // Woven lounge rug under sofa & coffee table (top = 0.072, thickness = 0.010)
             CreatePropBox(parent, "LoungeRugBorder", new Vector3(sofaX, RugBorderCenterY, sofaZ + 0.26f), new Vector3(sofaW + 0.50f, RugBorderHeight, 1.46f), RoomPalette.Hex("#3E5B4F"));
@@ -1623,16 +1691,41 @@ namespace Hotelium.Presentation.World
         {
             int cols = Mathf.Max(1, Mathf.FloorToInt(worldW / 2.2f));
             int rows = Mathf.Max(1, Mathf.FloorToInt(worldH / 2.2f));
-            Color tableColor = RoomPalette.Hex("#8E5A3C");
-            Color clothColor = RoomPalette.LobbyMarbleColor;
-            Color chairColor = RoomPalette.WallTrimColor;
+            bool usedReal = false;
 
-            for (int r = 0; r < rows; r++)
+            if (worldH >= 3.0f)
+            {
+                if (VisualPrefabLibrary.TrySpawn("Furniture/FmpStove", parent, new Vector3(Mathf.Max(0.85f, worldW * 0.24f), RoomFloorTopY, worldH - 0.52f), Quaternion.Euler(0f, 180f, 0f)) != null)
+                {
+                    usedReal = true;
+                    VisualPrefabLibrary.TrySpawn("Furniture/KitchenCounter", parent, new Vector3(worldW * 0.50f, RoomFloorTopY, worldH - 0.52f), Quaternion.Euler(0f, 180f, 0f));
+                    VisualPrefabLibrary.TrySpawn("Furniture/FmpFridge", parent, new Vector3(worldW - 0.52f, RoomFloorTopY, worldH - 0.52f), Quaternion.Euler(0f, 180f, 0f));
+                }
+                else if (VisualPrefabLibrary.TrySpawn("Furniture/KitchenCounter", parent, new Vector3(worldW * 0.42f, RoomFloorTopY, worldH - 0.52f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.96f) != null)
+                {
+                    usedReal = true;
+                    VisualPrefabLibrary.TrySpawn("Furniture/Fridge", parent, new Vector3(worldW - 0.52f, RoomFloorTopY, worldH - 0.52f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.92f);
+                }
+            }
+
+            int maxRows = (usedReal && rows > 1) ? rows - 1 : rows;
+            for (int r = 0; r < maxRows; r++)
             {
                 for (int c = 0; c < cols; c++)
                 {
                     float x = (c + 0.5f) * (worldW / cols);
-                    float z = (r + 0.5f) * (worldH / rows);
+                    float z = (r + 0.5f) * ((worldH - (usedReal ? 1.15f : 0f)) / maxRows);
+                    if (VisualPrefabLibrary.TrySpawn("Furniture/DiningTable", parent, new Vector3(x, RoomFloorTopY, z), Quaternion.identity, Vector3.one * 0.88f) != null)
+                    {
+                        usedReal = true;
+                        VisualPrefabLibrary.TrySpawn("Furniture/DiningChair", parent, new Vector3(x - 0.58f, RoomFloorTopY, z), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.88f);
+                        VisualPrefabLibrary.TrySpawn("Furniture/DiningChair", parent, new Vector3(x + 0.58f, RoomFloorTopY, z), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 0.88f);
+                        continue;
+                    }
+
+                    Color tableColor = RoomPalette.Hex("#8E5A3C");
+                    Color clothColor = RoomPalette.LobbyMarbleColor;
+                    Color chairColor = RoomPalette.WallTrimColor;
                     RoomPalette.CreateSoftShadowDisc(parent, new Vector3(x, 0.064f, z), 0.62f, 0.52f, 0.22f);
                     CreatePropCylinder(parent, "TablePedestal", new Vector3(x, 0.24f, z), new Vector3(0.14f, 0.20f, 0.14f), tableColor);
                     CreatePropBox(parent, "TableTop", new Vector3(x, 0.45f, z), new Vector3(0.84f, 0.06f, 0.84f), tableColor);
@@ -1727,24 +1820,15 @@ namespace Hotelium.Presentation.World
         {
             var root = new GameObject("DirtyDust");
             root.transform.SetParent(_structureRoot.transform, false);
-            Material dustMat = RoomPalette.GetTransparent(new Color(0.46f, 0.44f, 0.42f, 0.62f));
             int seed = Mathf.Abs(room.Id.GetHashCode());
 
+            // Soft feathered dust decals instead of hard-edged translucent rectangular quads
             for (int i = 0; i < 6; i++)
             {
-                float rx = (((seed + i * 73) % 100) / 100f) * Mathf.Max(0.4f, worldW - 0.7f) + 0.35f;
-                float rz = (((seed + i * 131) % 100) / 100f) * Mathf.Max(0.4f, worldH - 0.7f) + 0.35f;
-                float sz = 0.22f + ((seed + i * 17) % 18) * 0.014f;
-
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                q.name = "DustPatch_" + i;
-                q.transform.SetParent(root.transform, false);
-                q.transform.localPosition = new Vector3(rx, DirtyOverlayY + i * 0.0008f, rz);
-                q.transform.localRotation = Quaternion.Euler(90f, (seed + i * 47) % 360, 0f);
-                q.transform.localScale = new Vector3(sz * 1.4f, sz, 1f);
-                q.GetComponent<Renderer>().sharedMaterial = dustMat;
-                q.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                RoomPalette.SafeDestroy(q.GetComponent<Collider>());
+                float rx = (((seed + i * 73) % 100) / 100f) * Mathf.Max(0.4f, worldW - 0.8f) + 0.4f;
+                float rz = (((seed + i * 131) % 100) / 100f) * Mathf.Max(0.4f, worldH - 0.8f) + 0.4f;
+                float r = 0.22f + ((seed + i * 17) % 16) * 0.015f;
+                RoomPalette.CreateSoftShadowDisc(root.transform, new Vector3(rx, DirtyOverlayY + i * 0.0008f, rz), r * 1.3f, r, 0.26f);
             }
 
             return root;

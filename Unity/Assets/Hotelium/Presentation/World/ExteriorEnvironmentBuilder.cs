@@ -108,9 +108,212 @@ namespace Hotelium.Presentation.World
 
             BuildGrassLawn(worldW, worldH, tileSize);
             BuildStreetAndSidewalk(worldW, entranceCenterX, tileSize);
+            BuildUrbanCityBackdrop(worldW, worldH, entranceCenterX, tileSize);
             BuildEntranceAwning(entranceX, entranceY, width, height, tileSize);
             BuildTreesHedgesAndFlowerbeds(worldW, worldH, entranceCenterX, tileSize);
             BuildStreetlamps(worldW, entranceCenterX, tileSize);
+            BuildStreetPropsAndParkedCars(worldW, entranceCenterX, tileSize);
+        }
+
+        private void BuildUrbanCityBackdrop(float worldW, float worldH, float entranceCenterX, float tileSize)
+        {
+            var cityRoot = new GameObject("UrbanBackdrop");
+            cityRoot.transform.SetParent(_root.transform, false);
+
+            Material brickWarm = RoomPalette.LoadPbrMaterial("PBR_ExteriorBrick", new Vector2(2.6f, 2.2f), RoomPalette.Hex("#D4C2B5")) ?? RoomPalette.GetOpaque(RoomPalette.Hex("#A48473"));
+            Material brickCool = RoomPalette.LoadPbrMaterial("PBR_ExteriorBrick", new Vector2(2.6f, 2.2f), RoomPalette.Hex("#9F9691")) ?? RoomPalette.GetOpaque(RoomPalette.Hex("#7E7672"));
+            Material concreteLight = RoomPalette.GetExteriorConcreteMaterial(new Vector2(2.4f, 2.4f), RoomPalette.Hex("#CFCBC4"));
+            Material concreteDark = RoomPalette.GetExteriorConcreteMaterial(new Vector2(2.4f, 2.4f), RoomPalette.Hex("#9A9EA4"));
+            Material parapetMat = RoomPalette.GetOpaque(RoomPalette.WallCapColor);
+            Material hvacMat = RoomPalette.GetOpaque(RoomPalette.Hex("#626870"));
+            Material windowFrameMat = RoomPalette.GetOpaque(RoomPalette.Hex("#2B3038"));
+            Material windowDarkMat = RoomPalette.GetOpaque(RoomPalette.Hex("#36414C"));
+            Material windowGlowMat = RoomPalette.CreateDynamicEmissiveMaterial(
+                RoomPalette.Hex("#4B5E72"),
+                new Color(1.0f, 0.82f, 0.50f, 1f),
+                0.60f,
+                "CityBackdropWindow");
+            _ownedGlowMaterials.Add(windowGlowMat);
+            if (_dayNightController != null)
+            {
+                _dayNightController.RegisterGlowMaterial(
+                    windowGlowMat,
+                    new Color(0.95f, 0.72f, 0.36f, 1f),
+                    RoomPalette.Hex("#46586B"),
+                    RoomPalette.Hex("#FFD282"));
+            }
+
+            // Surrounding sidewalk aprons framing the hotel lot on west, east, and north edges.
+            Material walkMat = RoomPalette.GetSidewalkMaterial();
+            CreateFlatBox("NorthWalkApron", new Vector3(worldW * 0.5f, SidewalkTopY - 0.045f, worldH + 1.2f * tileSize), new Vector3(worldW + 18f * tileSize, 0.09f, 2.4f * tileSize), walkMat);
+            CreateFlatBox("WestWalkApron", new Vector3(-1.3f * tileSize, SidewalkTopY - 0.045f, worldH * 0.5f), new Vector3(2.6f * tileSize, 0.09f, worldH + 4.8f * tileSize), walkMat);
+            CreateFlatBox("EastWalkApron", new Vector3(worldW + 1.3f * tileSize, SidewalkTopY - 0.045f, worldH * 0.5f), new Vector3(2.6f * tileSize, 0.09f, worldH + 4.8f * tileSize), walkMat);
+
+            // Try real Greanapple Downtown City Kit NYC buildings first.
+            var realSpecs = new (string key, float x, float z, float yaw, float scale)[]
+            {
+                // North row facing south toward the hotel lot (clear of north sidewalk apron)
+                ("City/BldgShopBrick3st", worldW * 0.04f, worldH + 7.2f * tileSize, 180f, 1.0f),
+                ("City/BldgApartments5st", worldW * 0.40f, worldH + 7.6f * tileSize, 180f, 1.0f),
+                ("City/BldgBank3st", worldW * 0.74f, worldH + 7.2f * tileSize, 180f, 1.0f),
+                ("City/BldgShopBrick6st", worldW * 1.06f, worldH + 7.5f * tileSize, 180f, 1.0f),
+
+                // West flank facing east
+                ("City/BldgShopBrick2st", -7.2f * tileSize, worldH * 0.22f, 90f, 1.0f),
+                ("City/BldgShopStone4st", -7.4f * tileSize, worldH * 0.72f, 90f, 1.0f),
+
+                // East flank facing west
+                ("City/BldgShopBrick3st", worldW + 7.2f * tileSize, worldH * 0.22f, -90f, 1.0f),
+                ("City/BldgCorner4st", worldW + 7.4f * tileSize, worldH * 0.72f, -90f, 1.0f),
+            };
+            int realBuilt = 0;
+            for (int i = 0; i < realSpecs.Length; i++)
+            {
+                var rs = realSpecs[i];
+                GameObject bldg = VisualPrefabLibrary.TrySpawn(rs.key, cityRoot.transform, new Vector3(rs.x, SidewalkTopY, rs.z), Quaternion.Euler(0f, rs.yaw, 0f), Vector3.one * (rs.scale * tileSize));
+                if (bldg != null)
+                {
+                    realBuilt++;
+                    // Swap building window glass material to DayNight-registered glow so city lights up at evening
+                    foreach (Renderer rr in bldg.GetComponentsInChildren<Renderer>(true))
+                    {
+                        Material[] rMats = rr.sharedMaterials;
+                        bool changed = false;
+                        for (int mi = 0; mi < rMats.Length; mi++)
+                        {
+                            if (rMats[mi] != null && rMats[mi].name.ToLowerInvariant().Contains("glass"))
+                            {
+                                rMats[mi] = windowGlowMat;
+                                changed = true;
+                            }
+                        }
+                        if (changed) rr.sharedMaterials = rMats;
+                    }
+                }
+            }
+            if (realBuilt > 0)
+            {
+                return;
+            }
+
+            // Procedural fallback if city kit prefabs are not yet built.
+            // Helper tuple: (centerX, centerZ, sizeX, height, sizeZ, matIndex)
+            var shells = new (float cx, float cz, float sx, float h, float sz, int m)[]
+            {
+                // North row behind hotel block (low-rise NYC brownstones / office mid-rises)
+                (worldW * 0.04f, worldH + 5.8f * tileSize, 6.2f * tileSize, 6.8f * tileSize, 5.0f * tileSize, 0),
+                (worldW * 0.36f, worldH + 6.2f * tileSize, 7.0f * tileSize, 8.8f * tileSize, 5.4f * tileSize, 2),
+                (worldW * 0.70f, worldH + 5.7f * tileSize, 6.6f * tileSize, 6.2f * tileSize, 4.9f * tileSize, 1),
+                (worldW * 1.04f, worldH + 6.4f * tileSize, 6.4f * tileSize, 9.4f * tileSize, 5.4f * tileSize, 3),
+
+                // West flank across alley
+                (-6.8f * tileSize, worldH * 0.18f, 5.2f * tileSize, 6.4f * tileSize, 6.2f * tileSize, 2),
+                (-7.0f * tileSize, worldH * 0.62f, 5.5f * tileSize, 8.0f * tileSize, 6.4f * tileSize, 0),
+                (-6.9f * tileSize, worldH * 1.04f, 5.4f * tileSize, 7.0f * tileSize, 5.6f * tileSize, 3),
+
+                // East flank across alley
+                (worldW + 6.8f * tileSize, worldH * 0.18f, 5.2f * tileSize, 7.2f * tileSize, 6.2f * tileSize, 1),
+                (worldW + 7.1f * tileSize, worldH * 0.64f, 5.6f * tileSize, 6.0f * tileSize, 6.4f * tileSize, 2),
+                (worldW + 6.9f * tileSize, worldH * 1.04f, 5.4f * tileSize, 8.4f * tileSize, 5.8f * tileSize, 0),
+            };
+
+            Material[] mats = { brickWarm, brickCool, concreteLight, concreteDark };
+            for (int i = 0; i < shells.Length; i++)
+            {
+                var s = shells[i];
+                var bGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bGo.name = "CityBuilding_" + i;
+                bGo.transform.SetParent(cityRoot.transform, false);
+                bGo.transform.localPosition = new Vector3(s.cx, GrassTopY + s.h * 0.5f, s.cz);
+                bGo.transform.localScale = new Vector3(s.sx, s.h, s.sz);
+                bGo.GetComponent<Renderer>().sharedMaterial = mats[s.m % mats.Length];
+                RoomPalette.SafeDestroy(bGo.GetComponent<Collider>());
+
+                // Roof parapet cap
+                var roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                roof.name = "Parapet_" + i;
+                roof.transform.SetParent(cityRoot.transform, false);
+                roof.transform.localPosition = new Vector3(s.cx, GrassTopY + s.h + 0.14f, s.cz);
+                roof.transform.localScale = new Vector3(s.sx + 0.24f, 0.28f, s.sz + 0.24f);
+                roof.GetComponent<Renderer>().sharedMaterial = parapetMat;
+                RoomPalette.SafeDestroy(roof.GetComponent<Collider>());
+
+                // Rooftop HVAC unit
+                var hvac = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                hvac.name = "RooftopHvac_" + i;
+                hvac.transform.SetParent(cityRoot.transform, false);
+                hvac.transform.localPosition = new Vector3(s.cx + (i % 2 == 0 ? 0.9f : -0.9f), GrassTopY + s.h + 0.62f, s.cz + 0.4f);
+                hvac.transform.localScale = new Vector3(1.25f * tileSize, 0.72f * tileSize, 1.0f * tileSize);
+                hvac.GetComponent<Renderer>().sharedMaterial = hvacMat;
+                RoomPalette.SafeDestroy(hvac.GetComponent<Collider>());
+
+                // Individual architectural windows with frames/sills and varied lit/unlit apartments.
+                int floors = Mathf.Clamp(Mathf.FloorToInt(s.h / (1.85f * tileSize)), 2, 4);
+                bool northRow = s.cz > worldH;
+                bool westRow = s.cx < 0f;
+                float faceSpan = northRow ? s.sx : s.sz;
+                int cols = Mathf.Clamp(Mathf.FloorToInt(faceSpan / (1.65f * tileSize)), 2, 4);
+                float winW = 0.78f * tileSize;
+                float winH = 0.96f * tileSize;
+
+                for (int f = 1; f <= floors; f++)
+                {
+                    float wy = GrassTopY + f * (s.h / (floors + 1));
+                    for (int c = 0; c < cols; c++)
+                    {
+                        float tOffset = ((c + 0.5f) / cols - 0.5f) * (faceSpan * 0.82f);
+                        bool lit = ((i * 13 + f * 7 + c * 5) % 5) < 2;
+                        Vector3 winPos;
+                        Vector3 frameScale;
+                        Vector3 glassScale;
+                        Vector3 sillScale;
+                        Vector3 mullionOffset;
+
+                        if (northRow)
+                        {
+                            float fz = s.cz - s.sz * 0.5f - 0.03f;
+                            winPos = new Vector3(s.cx + tOffset, wy, fz);
+                            frameScale = new Vector3(winW + 0.10f, winH + 0.10f, 0.08f);
+                            glassScale = new Vector3(winW, winH, 0.10f);
+                            sillScale = new Vector3(winW + 0.22f, 0.09f, 0.18f);
+                            mullionOffset = new Vector3(0f, -winH * 0.5f - 0.05f, -0.04f);
+                        }
+                        else
+                        {
+                            float fx = westRow ? (s.cx + s.sx * 0.5f + 0.03f) : (s.cx - s.sx * 0.5f - 0.03f);
+                            winPos = new Vector3(fx, wy, s.cz + tOffset);
+                            frameScale = new Vector3(0.08f, winH + 0.10f, winW + 0.10f);
+                            glassScale = new Vector3(0.10f, winH, winW);
+                            sillScale = new Vector3(0.18f, 0.09f, winW + 0.22f);
+                            mullionOffset = new Vector3(westRow ? 0.04f : -0.04f, -winH * 0.5f - 0.05f, 0f);
+                        }
+
+                        var frame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        frame.name = $"WinFrame_{i}_{f}_{c}";
+                        frame.transform.SetParent(cityRoot.transform, false);
+                        frame.transform.localPosition = winPos;
+                        frame.transform.localScale = frameScale;
+                        frame.GetComponent<Renderer>().sharedMaterial = windowFrameMat;
+                        RoomPalette.SafeDestroy(frame.GetComponent<Collider>());
+
+                        var glass = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        glass.name = $"WinGlass_{i}_{f}_{c}";
+                        glass.transform.SetParent(cityRoot.transform, false);
+                        glass.transform.localPosition = winPos;
+                        glass.transform.localScale = glassScale;
+                        glass.GetComponent<Renderer>().sharedMaterial = lit ? windowGlowMat : windowDarkMat;
+                        RoomPalette.SafeDestroy(glass.GetComponent<Collider>());
+
+                        var sill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        sill.name = $"WinSill_{i}_{f}_{c}";
+                        sill.transform.SetParent(cityRoot.transform, false);
+                        sill.transform.localPosition = winPos + mullionOffset;
+                        sill.transform.localScale = sillScale;
+                        sill.GetComponent<Renderer>().sharedMaterial = parapetMat;
+                        RoomPalette.SafeDestroy(sill.GetComponent<Collider>());
+                    }
+                }
+            }
         }
 
         private void BuildGrassLawn(float worldW, float worldH, float tileSize)
@@ -208,6 +411,14 @@ namespace Hotelium.Presentation.World
                 CreateFlatBox("ParkingLine", new Vector3(sx, RoadMarkingTopY - 0.005f, -2.55f * tileSize), new Vector3(0.11f * tileSize, 0.010f, 1.05f * tileSize), dashMat);
             }
 
+            // Pedestrian zebra crosswalk west of hotel drop-off bay
+            float cwX = entranceCenterX - 3.6f * tileSize;
+            for (int s = 0; s < 5; s++)
+            {
+                float sz = (-2.38f - s * 0.56f) * tileSize;
+                CreateFlatBox("CrosswalkStripe_" + s, new Vector3(cwX, RoadMarkingTopY - 0.005f, sz), new Vector3(1.15f * tileSize, 0.010f, 0.30f * tileSize), dashMat);
+            }
+
             // Taxi drop-off bay painted gold apron (top = -0.046, disjoint XZ from dashes/parking lines)
             var dropBay = CreateFlatBox("DropOffBay", new Vector3(entranceCenterX, RoadMarkingTopY - 0.005f, -2.28f * tileSize), new Vector3(3.9f * tileSize, 0.010f, 0.56f * tileSize), RoomPalette.GetOpaque(RoomPalette.AccentGoldColor));
             dropBay.name = "DropOffBay";
@@ -251,143 +462,117 @@ namespace Hotelium.Presentation.World
             awningRoot.transform.localPosition = canopyCenter;
             awningRoot.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
 
-            // Sloped red-and-white striped awning roof
-            var canopy = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            canopy.name = "AwningRoof";
-            canopy.transform.SetParent(awningRoot.transform, false);
-            canopy.transform.localPosition = new Vector3(0f, 1.14f, 0f);
-            canopy.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
-            canopy.transform.localScale = new Vector3(2.36f * tileSize, 0.12f, 1.56f * tileSize);
-            canopy.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetAwningMaterial();
-            RoomPalette.SafeDestroy(canopy.GetComponent<Collider>());
-
-            // Crisp red valance skirt + brass edge trim
-            var valance = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            valance.name = "AwningValance";
-            valance.transform.SetParent(awningRoot.transform, false);
-            valance.transform.localPosition = new Vector3(0f, 0.89f, 0.74f * tileSize);
-            valance.transform.localScale = new Vector3(2.38f * tileSize, 0.18f, 0.08f);
-            valance.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.AwningRedColor);
-            RoomPalette.SafeDestroy(valance.GetComponent<Collider>());
-
-            var goldEdge = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            goldEdge.name = "AwningGoldEdge";
-            goldEdge.transform.SetParent(awningRoot.transform, false);
-            goldEdge.transform.localPosition = new Vector3(0f, 0.79f, 0.75f * tileSize);
-            goldEdge.transform.localScale = new Vector3(2.40f * tileSize, 0.04f, 0.09f);
-            goldEdge.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
-            RoomPalette.SafeDestroy(goldEdge.GetComponent<Collider>());
-
-            // Glowing "HOTEL" sign board mounted proudly above the awning front
-            Material signFrameMat = RoomPalette.GetOpaque(RoomPalette.WallTrimColor);
-            Material brassMat = RoomPalette.GetOpaque(RoomPalette.BrassColor);
+            Material steelMat = RoomPalette.GetModernMarqueeMaterial();
+            Material brassMat = RoomPalette.GetOpaque(RoomPalette.Hex("#B89652"));
             Material signFaceMat = RoomPalette.CreateDynamicEmissiveMaterial(
-                RoomPalette.Hex("#FFF6E0"),
-                new Color(1.0f, 0.86f, 0.50f, 1f),
-                0.28f,
+                RoomPalette.Hex("#FFF7E8"),
+                new Color(1.0f, 0.90f, 0.68f, 1f),
+                0.30f,
                 "HotelSignFace");
             _ownedGlowMaterials.Add(signFaceMat);
             if (_dayNightController != null)
             {
                 _dayNightController.RegisterGlowMaterial(
                     signFaceMat,
-                    new Color(1.2f, 0.96f, 0.52f, 1f),
-                    RoomPalette.Hex("#FFF6E2"),
-                    RoomPalette.Hex("#FFE6A8"));
+                    new Color(1.25f, 1.05f, 0.70f, 1f),
+                    RoomPalette.Hex("#F5F1E8"),
+                    RoomPalette.Hex("#FFF1CC"));
             }
 
-            var signFrame = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            signFrame.name = "HotelSignFrame";
-            signFrame.transform.SetParent(awningRoot.transform, false);
-            signFrame.transform.localPosition = new Vector3(0f, 1.44f, 0.50f * tileSize);
-            signFrame.transform.localScale = new Vector3(1.88f * tileSize, 0.42f, 0.14f);
-            signFrame.GetComponent<Renderer>().sharedMaterial = signFrameMat;
-            RoomPalette.SafeDestroy(signFrame.GetComponent<Collider>());
+            // Flat modern matte-charcoal architectural steel canopy at 1.32m (fits 1.18m walls)
+            var canopy = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            canopy.name = "MarqueeCanopy";
+            canopy.transform.SetParent(awningRoot.transform, false);
+            canopy.transform.localPosition = new Vector3(0f, 1.32f, 0.04f * tileSize);
+            canopy.transform.localScale = new Vector3(2.50f * tileSize, 0.14f, 1.62f * tileSize);
+            canopy.GetComponent<Renderer>().sharedMaterial = steelMat;
+            RoomPalette.SafeDestroy(canopy.GetComponent<Collider>());
 
-            var signTrim = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            signTrim.name = "HotelSignTrim";
-            signTrim.transform.SetParent(awningRoot.transform, false);
-            signTrim.transform.localPosition = new Vector3(0f, 1.44f, 0.52f * tileSize);
-            signTrim.transform.localScale = new Vector3(1.94f * tileSize, 0.46f, 0.11f);
-            signTrim.GetComponent<Renderer>().sharedMaterial = brassMat;
-            RoomPalette.SafeDestroy(signTrim.GetComponent<Collider>());
+            // Thin warm brass fascia trim band around front and edges
+            var fascia = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fascia.name = "MarqueeBrassTrim";
+            fascia.transform.SetParent(awningRoot.transform, false);
+            fascia.transform.localPosition = new Vector3(0f, 1.24f, 0.04f * tileSize);
+            fascia.transform.localScale = new Vector3(2.54f * tileSize, 0.036f, 1.66f * tileSize);
+            fascia.GetComponent<Renderer>().sharedMaterial = brassMat;
+            RoomPalette.SafeDestroy(fascia.GetComponent<Collider>());
 
-            var signFace = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            signFace.name = "HotelSignFace";
-            signFace.transform.SetParent(awningRoot.transform, false);
-            signFace.transform.localPosition = new Vector3(0f, 1.44f, 0.575f * tileSize);
-            signFace.transform.localScale = new Vector3(1.72f * tileSize, 0.30f, 0.03f);
-            signFace.GetComponent<Renderer>().sharedMaterial = signFaceMat;
-            RoomPalette.SafeDestroy(signFace.GetComponent<Collider>());
+            // Clean backlit hotel marquee sign mounted flush on top edge
+            var signBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            signBox.name = "HotelSignHousing";
+            signBox.transform.SetParent(awningRoot.transform, false);
+            signBox.transform.localPosition = new Vector3(0f, 1.60f, 0.62f * tileSize);
+            signBox.transform.localScale = new Vector3(1.86f * tileSize, 0.36f, 0.16f);
+            signBox.GetComponent<Renderer>().sharedMaterial = steelMat;
+            RoomPalette.SafeDestroy(signBox.GetComponent<Collider>());
+
+            var signBorder = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            signBorder.name = "HotelSignBrassBorder";
+            signBorder.transform.SetParent(awningRoot.transform, false);
+            signBorder.transform.localPosition = new Vector3(0f, 1.60f, 0.635f * tileSize);
+            signBorder.transform.localScale = new Vector3(1.90f * tileSize, 0.40f, 0.12f);
+            signBorder.GetComponent<Renderer>().sharedMaterial = brassMat;
+            RoomPalette.SafeDestroy(signBorder.GetComponent<Collider>());
 
             var signTextGo = new GameObject("HotelSignText");
             signTextGo.transform.SetParent(awningRoot.transform, false);
-            signTextGo.transform.localPosition = new Vector3(0f, 1.44f, 0.60f * tileSize);
+            signTextGo.transform.localPosition = new Vector3(0f, 1.60f, 0.72f * tileSize);
             signTextGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var textMesh = signTextGo.AddComponent<TextMesh>();
             textMesh.text = "HOTEL";
             textMesh.font = RoomPalette.GetBuiltinFont();
             textMesh.fontSize = 48;
-            textMesh.characterSize = 0.056f;
+            textMesh.characterSize = 0.052f;
             textMesh.fontStyle = FontStyle.Bold;
             textMesh.alignment = TextAlignment.Center;
             textMesh.anchor = TextAnchor.MiddleCenter;
-            textMesh.color = RoomPalette.AwningRedColor;
+            textMesh.color = RoomPalette.Hex("#FAF5EA");
 
-            // Twin brass/white posts + diagonal brass support struts
-            Material whitePost = RoomPalette.GetOpaque(RoomPalette.Hex("#FAF7F2"));
+            // Recessed glowing strip beneath canopy
+            var downlight = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            downlight.name = "MarqueeUnderGlow";
+            downlight.transform.SetParent(awningRoot.transform, false);
+            downlight.transform.localPosition = new Vector3(0f, 1.242f, 0.16f * tileSize);
+            downlight.transform.localScale = new Vector3(1.65f * tileSize, 0.015f, 0.18f * tileSize);
+            downlight.GetComponent<Renderer>().sharedMaterial = signFaceMat;
+            RoomPalette.SafeDestroy(downlight.GetComponent<Collider>());
+
+            // Sleek dark steel columns with subtle brass base collars
             for (int side = -1; side <= 1; side += 2)
             {
-                float px = side * 1.02f * tileSize;
-                float pz = 0.62f * tileSize;
+                float px = side * 1.06f * tileSize;
+                float pz = 0.68f * tileSize;
 
-                var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                post.name = side < 0 ? "AwningPost_L" : "AwningPost_R";
+                var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                post.name = side < 0 ? "MarqueePost_L" : "MarqueePost_R";
                 post.transform.SetParent(awningRoot.transform, false);
-                post.transform.localPosition = new Vector3(px, 0.465f, pz);
-                post.transform.localScale = new Vector3(0.09f, 0.48f, 0.09f);
-                post.GetComponent<Renderer>().sharedMaterial = whitePost;
+                post.transform.localPosition = new Vector3(px, 0.61f, pz);
+                post.transform.localScale = new Vector3(0.085f, 1.24f, 0.085f);
+                post.GetComponent<Renderer>().sharedMaterial = steelMat;
                 RoomPalette.SafeDestroy(post.GetComponent<Collider>());
 
-                var baseRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                baseRing.name = side < 0 ? "AwningPostBase_L" : "AwningPostBase_R";
+                var baseRing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                baseRing.name = side < 0 ? "MarqueePostBase_L" : "MarqueePostBase_R";
                 baseRing.transform.SetParent(awningRoot.transform, false);
-                baseRing.transform.localPosition = new Vector3(px, 0.065f, pz);
-                baseRing.transform.localScale = new Vector3(0.17f, 0.08f, 0.17f);
+                baseRing.transform.localPosition = new Vector3(px, 0.055f, pz);
+                baseRing.transform.localScale = new Vector3(0.145f, 0.11f, 0.145f);
                 baseRing.GetComponent<Renderer>().sharedMaterial = brassMat;
                 RoomPalette.SafeDestroy(baseRing.GetComponent<Collider>());
 
-                var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                collar.name = side < 0 ? "AwningPostCap_L" : "AwningPostCap_R";
-                collar.transform.SetParent(awningRoot.transform, false);
-                collar.transform.localPosition = new Vector3(px, 0.90f, pz);
-                collar.transform.localScale = new Vector3(0.15f, 0.06f, 0.15f);
-                collar.GetComponent<Renderer>().sharedMaterial = brassMat;
-                RoomPalette.SafeDestroy(collar.GetComponent<Collider>());
-
-                var strut = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                strut.name = side < 0 ? "AwningStrut_L" : "AwningStrut_R";
-                strut.transform.SetParent(awningRoot.transform, false);
-                strut.transform.localPosition = new Vector3(px, 0.90f, 0.22f * tileSize);
-                strut.transform.localRotation = Quaternion.Euler(52f, 0f, 0f);
-                strut.transform.localScale = new Vector3(0.04f, 0.50f, 0.04f);
-                strut.GetComponent<Renderer>().sharedMaterial = brassMat;
-                RoomPalette.SafeDestroy(strut.GetComponent<Collider>());
-
-                RoomPalette.CreateSoftShadowDisc(awningRoot.transform, new Vector3(px, SidewalkTopY + 0.008f, pz), 0.24f, 0.24f, 0.24f);
+                RoomPalette.CreateSoftShadowDisc(awningRoot.transform, new Vector3(px, SidewalkTopY + 0.008f, pz), 0.24f, 0.24f, 0.26f);
             }
 
-            // Warm entrance sconce light under canopy
+            // Warm entrance downlight
             var sconceGo = new GameObject("AwningLight");
             sconceGo.transform.SetParent(awningRoot.transform, false);
-            sconceGo.transform.localPosition = new Vector3(0f, 0.92f, 0.18f);
+            sconceGo.transform.localPosition = new Vector3(0f, 1.18f, 0.22f);
             var sconce = sconceGo.AddComponent<Light>();
             sconce.type = LightType.Point;
-            sconce.color = new Color(1.0f, 0.85f, 0.56f, 1f);
-            sconce.range = 7.0f * tileSize;
-            sconce.intensity = 1.2f;
+            sconce.color = new Color(1.0f, 0.87f, 0.64f, 1f);
+            sconce.range = 7.5f * tileSize;
+            sconce.intensity = 1.4f;
             sconce.shadows = LightShadows.None;
-            RegisterLight(sconce, 2.2f);
+            RegisterLight(sconce, 2.4f);
         }
 
         private void BuildTreesHedgesAndFlowerbeds(float worldW, float worldH, float entranceCenterX, float tileSize)
@@ -395,57 +580,57 @@ namespace Hotelium.Presentation.World
             var greeneryRoot = new GameObject("Greenery");
             greeneryRoot.transform.SetParent(_root.transform, false);
 
-            var treeSpots = new List<Vector3>
+            // Urban street trees placed in concrete sidewalk tree-pits along the boulevard (no floating blob lawn)
+            float[] boulevardX =
             {
-                new Vector3(-2.4f * tileSize, GrassTopY, 2.2f * tileSize),
-                new Vector3(-3.0f * tileSize, GrassTopY, 6.8f * tileSize),
-                new Vector3(-2.5f * tileSize, GrassTopY, 12.2f * tileSize),
-                new Vector3(-2.8f * tileSize, GrassTopY, worldH + 1.8f * tileSize),
-                new Vector3(worldW + 2.4f * tileSize, GrassTopY, 2.5f * tileSize),
-                new Vector3(worldW + 3.0f * tileSize, GrassTopY, 7.6f * tileSize),
-                new Vector3(worldW + 2.6f * tileSize, GrassTopY, 12.8f * tileSize),
-                new Vector3(worldW + 2.8f * tileSize, GrassTopY, worldH + 1.9f * tileSize),
-                new Vector3(worldW * 0.22f, GrassTopY, worldH + 2.6f * tileSize),
-                new Vector3(worldW * 0.52f, GrassTopY, worldH + 3.1f * tileSize),
-                new Vector3(worldW * 0.80f, GrassTopY, worldH + 2.5f * tileSize),
-                new Vector3(entranceCenterX - 6.8f * tileSize, GrassTopY, -6.9f * tileSize),
-                new Vector3(entranceCenterX - 1.2f * tileSize, GrassTopY, -7.2f * tileSize),
-                new Vector3(entranceCenterX + 4.8f * tileSize, GrassTopY, -6.9f * tileSize),
-                new Vector3(entranceCenterX + 9.4f * tileSize, GrassTopY, -7.1f * tileSize)
+                entranceCenterX - 9.2f * tileSize,
+                entranceCenterX - 5.2f * tileSize,
+                entranceCenterX + 5.2f * tileSize,
+                entranceCenterX + 9.2f * tileSize,
+                -1.3f * tileSize,
+                worldW + 1.3f * tileSize,
+            };
+            float[] boulevardZ =
+            {
+                -5.6f * tileSize,
+                -5.6f * tileSize,
+                -5.6f * tileSize,
+                -5.6f * tileSize,
+                worldH * 0.45f,
+                worldH * 0.45f,
             };
 
-            for (int i = 0; i < treeSpots.Count; i++)
+            Material pitMat = RoomPalette.GetOpaque(RoomPalette.Hex("#3C3A36"));
+            Material curbMat = RoomPalette.GetOpaque(RoomPalette.Hex("#9B968D"));
+            for (int i = 0; i < boulevardX.Length; i++)
             {
-                float scale = 0.88f + ((i * 29) % 5) * 0.11f;
-                CreateStylizedTree(greeneryRoot.transform, "Tree_" + i, treeSpots[i], scale * tileSize, (i % 2) == 0, i);
+                Vector3 pos = new Vector3(boulevardX[i], SidewalkTopY, boulevardZ[i]);
+                CreateFlatBox("TreePitRim_" + i, pos + new Vector3(0f, 0.015f, 0f), new Vector3(1.1f * tileSize, 0.04f, 1.1f * tileSize), curbMat);
+                CreateFlatBox("TreePitSoil_" + i, pos + new Vector3(0f, 0.022f, 0f), new Vector3(0.92f * tileSize, 0.032f, 0.92f * tileSize), pitMat);
+                float scale = 0.85f + ((i * 23) % 4) * 0.09f;
+                if (VisualPrefabLibrary.TrySpawn("City/StreetTree", greeneryRoot.transform, pos + new Vector3(0f, 0.02f, 0f), Quaternion.Euler(0f, i * 67f, 0f), Vector3.one * (scale * tileSize)) == null)
+                {
+                    CreateStylizedTree(greeneryRoot.transform, "StreetTree_" + i, pos, scale * tileSize, false, i);
+                }
             }
 
-            // Neat rounded hedges & charming flowerbeds along the south building facade (flush on sidewalk -0.015)
-            float gapMin = entranceCenterX - 2.0f * tileSize;
-            float gapMax = entranceCenterX + 2.0f * tileSize;
+            // Clean architectural planters flanking hotel facade & entrance (muted charcoal box + olive shrubbery)
+            float gapMin = entranceCenterX - 2.1f * tileSize;
+            float gapMax = entranceCenterX + 2.1f * tileSize;
             int idx = 0;
-            for (float x = 0.9f * tileSize; x <= worldW - 0.9f * tileSize; x += 1.85f * tileSize)
+            for (float x = 1.2f * tileSize; x <= worldW - 1.2f * tileSize; x += 2.6f * tileSize)
             {
                 if (x >= gapMin && x <= gapMax)
                 {
                     continue;
                 }
 
-                if ((idx % 2) == 0)
-                {
-                    CreateRoundedHedge(greeneryRoot.transform, "Hedge_" + idx, new Vector3(x, SidewalkTopY, -0.50f * tileSize), tileSize, idx);
-                }
-                else
-                {
-                    CreateFlowerbed(greeneryRoot.transform, "Flowerbed_" + idx, new Vector3(x, SidewalkTopY, -0.52f * tileSize), tileSize, idx);
-                }
-
+                CreatePlanterBox(greeneryRoot.transform, new Vector3(x, SidewalkTopY, -0.56f * tileSize), tileSize);
                 idx++;
             }
 
-            // Planter bushes flanking the entrance awning (flush on sidewalk -0.015)
-            CreatePlanterBox(greeneryRoot.transform, new Vector3(entranceCenterX - 1.68f * tileSize, SidewalkTopY, -0.68f * tileSize), tileSize);
-            CreatePlanterBox(greeneryRoot.transform, new Vector3(entranceCenterX + 1.68f * tileSize, SidewalkTopY, -0.68f * tileSize), tileSize);
+            CreatePlanterBox(greeneryRoot.transform, new Vector3(entranceCenterX - 1.72f * tileSize, SidewalkTopY, -0.70f * tileSize), tileSize);
+            CreatePlanterBox(greeneryRoot.transform, new Vector3(entranceCenterX + 1.72f * tileSize, SidewalkTopY, -0.70f * tileSize), tileSize);
         }
 
         private static void CreateRoundedHedge(Transform parent, string name, Vector3 pos, float tileSize, int seed)
@@ -549,7 +734,7 @@ namespace Hotelium.Presentation.World
             RoomPalette.CreateSoftShadowDisc(tree.transform, new Vector3(0f, 0.008f, 0f), 0.88f * scale, 0.88f * scale, 0.26f);
 
             // Tapered trunk (wider base + slightly tilted slimmer upper trunk)
-            Material bark = RoomPalette.GetOpaque(RoomPalette.Hex("#785032"));
+            Material bark = RoomPalette.GetOpaque(RoomPalette.Hex("#4B3F35"));
             var trunkBase = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             trunkBase.name = "TrunkBase";
             trunkBase.transform.SetParent(tree.transform, false);
@@ -568,9 +753,9 @@ namespace Hotelium.Presentation.World
             trunkTop.GetComponent<Renderer>().sharedMaterial = bark;
             RoomPalette.SafeDestroy(trunkTop.GetComponent<Collider>());
 
-            Material leafA = RoomPalette.GetOpaque(RoomPalette.Hex("#4CAF50"));
-            Material leafB = RoomPalette.GetOpaque(RoomPalette.Hex("#6BC76E"));
-            Material leafC = RoomPalette.GetOpaque(RoomPalette.Hex("#3B8D40"));
+            Material leafA = RoomPalette.GetOpaque(RoomPalette.Hex("#46583D"));
+            Material leafB = RoomPalette.GetOpaque(RoomPalette.Hex("#546848"));
+            Material leafC = RoomPalette.GetOpaque(RoomPalette.Hex("#374630"));
 
             if (spherical)
             {
@@ -611,31 +796,64 @@ namespace Hotelium.Presentation.World
 
         private static void CreatePlanterBox(Transform parent, Vector3 pos, float tileSize)
         {
-            RoomPalette.CreateSoftShadowDisc(parent, pos + new Vector3(0f, 0.008f, 0f), 0.34f * tileSize, 0.34f * tileSize, 0.24f);
+            RoomPalette.CreateSoftShadowDisc(parent, pos + new Vector3(0f, 0.008f, 0f), 0.38f * tileSize, 0.38f * tileSize, 0.28f);
 
             var planter = GameObject.CreatePrimitive(PrimitiveType.Cube);
             planter.name = "Planter";
             planter.transform.SetParent(parent, false);
             planter.transform.localPosition = pos + new Vector3(0f, 0.16f * tileSize, 0f);
-            planter.transform.localScale = new Vector3(0.46f * tileSize, 0.32f * tileSize, 0.46f * tileSize);
-            planter.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#B36A47"));
+            planter.transform.localScale = new Vector3(0.50f * tileSize, 0.32f * tileSize, 0.50f * tileSize);
+            planter.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#2E343B"));
             RoomPalette.SafeDestroy(planter.GetComponent<Collider>());
 
             var rim = GameObject.CreatePrimitive(PrimitiveType.Cube);
             rim.name = "PlanterRim";
             rim.transform.SetParent(parent, false);
             rim.transform.localPosition = pos + new Vector3(0f, 0.32f * tileSize, 0f);
-            rim.transform.localScale = new Vector3(0.52f * tileSize, 0.06f * tileSize, 0.52f * tileSize);
-            rim.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#C57A54"));
+            rim.transform.localScale = new Vector3(0.56f * tileSize, 0.055f * tileSize, 0.56f * tileSize);
+            rim.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#494F56"));
             RoomPalette.SafeDestroy(rim.GetComponent<Collider>());
 
-            var bush = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bush.name = "Bush";
-            bush.transform.SetParent(parent, false);
-            bush.transform.localPosition = pos + new Vector3(0f, 0.50f * tileSize, 0f);
-            bush.transform.localScale = new Vector3(0.46f * tileSize, 0.42f * tileSize, 0.46f * tileSize);
-            bush.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#43A047"));
-            RoomPalette.SafeDestroy(bush.GetComponent<Collider>());
+            var soil = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            soil.name = "PlanterSoil";
+            soil.transform.SetParent(parent, false);
+            soil.transform.localPosition = pos + new Vector3(0f, 0.335f * tileSize, 0f);
+            soil.transform.localScale = new Vector3(0.44f * tileSize, 0.03f * tileSize, 0.44f * tileSize);
+            soil.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.Hex("#3A312A"));
+            RoomPalette.SafeDestroy(soil.GetComponent<Collider>());
+
+            // Organic alpha-clipped foliage cards using real Greanapple leaf texture (zero smooth green spheres)
+            Material leafMat = Resources.Load<Material>("Visuals/City/Materials/StreetTree_Leaf_1")
+                ?? Resources.Load<Material>("Visuals/City/Materials/mat_leaves")
+                ?? RoomPalette.GetOpaque(RoomPalette.Hex("#3F5239"));
+
+            var shrub = new GameObject("ShrubCluster");
+            shrub.transform.SetParent(parent, false);
+            shrub.transform.localPosition = pos + new Vector3(0f, 0.50f * tileSize, 0f);
+
+            var cardAngles = new Vector3[]
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(0f, 60f, 0f),
+                new Vector3(0f, 120f, 0f),
+                new Vector3(28f, 30f, 0f),
+                new Vector3(-28f, 90f, 0f),
+                new Vector3(24f, 150f, 0f),
+            };
+            for (int i = 0; i < cardAngles.Length; i++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "FoliageCard_" + i;
+                q.transform.SetParent(shrub.transform, false);
+                float offX = ((i % 3) - 1) * 0.06f * tileSize;
+                float offY = (i >= 3 ? 0.07f : 0f) * tileSize;
+                q.transform.localPosition = new Vector3(offX, offY, 0f);
+                q.transform.localRotation = Quaternion.Euler(cardAngles[i]);
+                float sz = (i >= 3 ? 0.46f : 0.56f) * tileSize;
+                q.transform.localScale = new Vector3(sz, sz * 0.88f, 1f);
+                q.GetComponent<Renderer>().sharedMaterial = leafMat;
+                RoomPalette.SafeDestroy(q.GetComponent<Collider>());
+            }
         }
 
         private void BuildStreetlamps(float worldW, float entranceCenterX, float tileSize)
@@ -655,7 +873,62 @@ namespace Hotelium.Presentation.World
             for (int i = 0; i < xCoords.Length; i++)
             {
                 bool attachLight = (i == 1 || i == 2);
-                CreateStreetlamp(lampsRoot.transform, "Streetlamp_" + i, new Vector3(xCoords[i], SidewalkTopY, -1.78f * tileSize), tileSize, poleMat, attachLight);
+                Vector3 pos = new Vector3(xCoords[i], SidewalkTopY, -1.78f * tileSize);
+                if (VisualPrefabLibrary.TrySpawn("City/Streetlight", lampsRoot.transform, pos, Quaternion.Euler(0f, 180f, 0f), Vector3.one * tileSize) != null)
+                {
+                    RoomPalette.CreateSoftShadowDisc(lampsRoot.transform, pos + new Vector3(0f, 0.008f, 0f), 0.24f * tileSize, 0.24f * tileSize, 0.24f);
+                    if (attachLight)
+                    {
+                        var lGo = new GameObject("StreetlampLight_" + i);
+                        lGo.transform.SetParent(lampsRoot.transform, false);
+                        lGo.transform.localPosition = pos + new Vector3(0f, 2.35f * tileSize, -0.35f * tileSize);
+                        var lt = lGo.AddComponent<Light>();
+                        lt.type = LightType.Point;
+                        lt.color = new Color(1.0f, 0.86f, 0.58f, 1f);
+                        lt.range = 8.5f * tileSize;
+                        lt.intensity = 1.6f;
+                        lt.shadows = LightShadows.None;
+                        RegisterLight(lt, 2.6f);
+                    }
+                    continue;
+                }
+
+                CreateStreetlamp(lampsRoot.transform, "Streetlamp_" + i, pos, tileSize, poleMat, attachLight);
+            }
+        }
+
+        private void BuildStreetPropsAndParkedCars(float worldW, float entranceCenterX, float tileSize)
+        {
+            var propsRoot = new GameObject("StreetPropsAndCars");
+            propsRoot.transform.SetParent(_root.transform, false);
+
+            // Real Greanapple sidewalk props
+            VisualPrefabLibrary.TrySpawn("City/Bench", propsRoot.transform, new Vector3(entranceCenterX - 3.6f * tileSize, SidewalkTopY, -1.25f * tileSize), Quaternion.Euler(0f, 180f, 0f), Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/Bench", propsRoot.transform, new Vector3(entranceCenterX + 3.6f * tileSize, SidewalkTopY, -1.25f * tileSize), Quaternion.Euler(0f, 180f, 0f), Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/TrashCan", propsRoot.transform, new Vector3(entranceCenterX - 2.3f * tileSize, SidewalkTopY, -1.62f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/TrashCan", propsRoot.transform, new Vector3(entranceCenterX + 2.3f * tileSize, SidewalkTopY, -1.62f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/FireHydrant", propsRoot.transform, new Vector3(entranceCenterX - 7.4f * tileSize, SidewalkTopY, -1.78f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/StreetSign", propsRoot.transform, new Vector3(entranceCenterX + 7.6f * tileSize, SidewalkTopY, -1.78f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/ParkingMeter", propsRoot.transform, new Vector3(entranceCenterX - 5.5f * tileSize, SidewalkTopY, -1.82f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/ParkingMeter", propsRoot.transform, new Vector3(entranceCenterX + 5.5f * tileSize, SidewalkTopY, -1.82f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+            VisualPrefabLibrary.TrySpawn("City/BusStop", propsRoot.transform, new Vector3(entranceCenterX - 3.0f * tileSize, SidewalkTopY, -5.60f * tileSize), Quaternion.identity, Vector3.one * tileSize);
+
+            // Real CC0 Grab3D parked cars in street stalls (west & east of drop-off bay, facing east/west along curb)
+            var parked = new (string key, float dx, float dz, float yaw)[]
+            {
+                ("Vehicles/CarSedan", -5.5f, -2.55f, 0f),
+                ("Vehicles/CarSuv", 5.5f, -2.55f, 180f),
+                ("Vehicles/CarCompact", -8.0f, -4.20f, 180f),
+                ("Vehicles/CarHatchback", 8.2f, -4.20f, 0f),
+            };
+            for (int i = 0; i < parked.Length; i++)
+            {
+                var p = parked[i];
+                Vector3 carPos = new Vector3(entranceCenterX + p.dx * tileSize, AsphaltTopY, p.dz * tileSize);
+                if (VisualPrefabLibrary.TrySpawn(p.key, propsRoot.transform, carPos, Quaternion.Euler(0f, p.yaw, 0f), Vector3.one * tileSize) != null)
+                {
+                    RoomPalette.CreateSoftShadowDisc(propsRoot.transform, carPos + new Vector3(0f, 0.018f, 0f), 1.42f * tileSize, 0.74f * tileSize, 0.36f);
+                }
             }
         }
 

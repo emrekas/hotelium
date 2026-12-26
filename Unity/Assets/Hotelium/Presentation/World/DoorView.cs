@@ -56,7 +56,7 @@ namespace Hotelium.Presentation.World
             _geometryRoot = new GameObject("DoorGeometry").transform;
             _geometryRoot.SetParent(transform, false);
 
-            // Threshold strip tinted green/red for connectivity clarity (world y = 0.040..0.062, above corridor 0.036 and room 0.056).
+            // Threshold strip tinted green/red for connectivity clarity.
             var threshold = GameObject.CreatePrimitive(PrimitiveType.Cube);
             threshold.name = "DoorThreshold";
             threshold.transform.SetParent(_geometryRoot, false);
@@ -65,33 +65,33 @@ namespace Hotelium.Presentation.World
             _statusPanelRenderer = threshold.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(threshold.GetComponent<Collider>());
 
-            // Side jambs framing the carved doorway (world y = 0.062..0.722, zero overlap with threshold or lintel).
+            // Side jambs scaled for 1.18m walls (height 0.98m, center Y 0.51m).
             var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
             left.name = "DoorJamb_L";
             left.transform.SetParent(_geometryRoot, false);
-            left.transform.localPosition = new Vector3(-0.34f, 0.352f, 0f);
-            left.transform.localScale = new Vector3(0.08f, 0.66f, 0.16f);
+            left.transform.localPosition = new Vector3(-0.34f, 0.51f, 0f);
+            left.transform.localScale = new Vector3(0.08f, 0.98f, 0.16f);
             _frameLeftRenderer = left.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(left.GetComponent<Collider>());
 
             var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
             right.name = "DoorJamb_R";
             right.transform.SetParent(_geometryRoot, false);
-            right.transform.localPosition = new Vector3(0.34f, 0.352f, 0f);
-            right.transform.localScale = new Vector3(0.08f, 0.66f, 0.16f);
+            right.transform.localPosition = new Vector3(0.34f, 0.51f, 0f);
+            right.transform.localScale = new Vector3(0.08f, 0.98f, 0.16f);
             _frameRightRenderer = right.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(right.GetComponent<Collider>());
 
-            // Top lintel header bar resting cleanly atop jambs (world y = 0.722..0.790).
+            // Top lintel header bar resting cleanly atop jambs (center Y 1.03m).
             var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
             lintel.name = "DoorLintel";
             lintel.transform.SetParent(_geometryRoot, false);
-            lintel.transform.localPosition = new Vector3(0f, 0.716f, 0f);
+            lintel.transform.localPosition = new Vector3(0f, 1.03f, 0f);
             lintel.transform.localScale = new Vector3(0.76f, 0.068f, 0.18f);
             _lintelRenderer = lintel.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(lintel.GetComponent<Collider>());
 
-            // Hinged door leaf + tiny brass knob (world y = 0.068..0.716, clears threshold cleanly).
+            // Hinged door leaf + sleek horizontal brass lever handle.
             _hingePivot = new GameObject("DoorHinge").transform;
             _hingePivot.SetParent(_geometryRoot, false);
             _hingePivot.localPosition = new Vector3(-0.29f, 0f, 0f);
@@ -99,18 +99,41 @@ namespace Hotelium.Presentation.World
             var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
             leaf.name = "DoorLeaf";
             leaf.transform.SetParent(_hingePivot, false);
-            leaf.transform.localPosition = new Vector3(0.29f, 0.352f, 0f);
-            leaf.transform.localScale = new Vector3(0.56f, 0.648f, 0.05f);
+            leaf.transform.localPosition = new Vector3(0.29f, 0.50f, 0f);
+            leaf.transform.localScale = new Vector3(0.56f, 0.95f, 0.05f);
             _leafRenderer = leaf.GetComponent<Renderer>();
             RoomPalette.SafeDestroy(leaf.GetComponent<Collider>());
 
-            var knob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            knob.name = "DoorKnob";
-            knob.transform.SetParent(_hingePivot, false);
-            knob.transform.localPosition = new Vector3(0.49f, 0.32f, -0.045f);
-            knob.transform.localScale = new Vector3(0.055f, 0.055f, 0.055f);
-            knob.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
-            RoomPalette.SafeDestroy(knob.GetComponent<Collider>());
+            var handle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            handle.name = "DoorHandle";
+            handle.transform.SetParent(_hingePivot, false);
+            handle.transform.localPosition = new Vector3(0.47f, 0.48f, -0.042f);
+            handle.transform.localScale = new Vector3(0.11f, 0.022f, 0.032f);
+            handle.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
+            RoomPalette.SafeDestroy(handle.GetComponent<Collider>());
+
+            var handleBack = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            handleBack.name = "DoorHandleBack";
+            handleBack.transform.SetParent(_hingePivot, false);
+            handleBack.transform.localPosition = new Vector3(0.47f, 0.48f, 0.042f);
+            handleBack.transform.localScale = new Vector3(0.11f, 0.022f, 0.032f);
+            handleBack.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.BrassColor);
+            RoomPalette.SafeDestroy(handleBack.GetComponent<Collider>());
+
+            // Prefer real Greanapple oak interior door mesh if built (keep fallback primitive fields valid for Configure()).
+            GameObject realDoor = VisualPrefabLibrary.TrySpawn(
+                "Furniture/DoorInterior",
+                _geometryRoot,
+                new Vector3(0f, 0.022f, 0f),
+                Quaternion.identity,
+                new Vector3(1.32f, 1.0f, 1.0f));
+            if (realDoor != null)
+            {
+                left.SetActive(false);
+                right.SetActive(false);
+                lintel.SetActive(false);
+                _hingePivot.gameObject.SetActive(false);
+            }
         }
     }
 }

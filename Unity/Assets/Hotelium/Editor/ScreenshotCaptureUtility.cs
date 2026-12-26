@@ -152,27 +152,27 @@ namespace Hotelium.Editor
                 cam.farClipPlane = cam.orthographic ? 200f : 180f;
                 Vector3 centerFocus = new Vector3(worldW * 0.5f, 0f, worldH * 0.42f);
 
-                // 01: Standard golden afternoon isometric overview (NE facing; 3 warm-up frames for sync shader compile).
+                // 01: Standard golden afternoon isometric overview (tighter 30deg FOV matching Big Ambitions).
                 if (dayNight != null) dayNight.ForceApplyHour(14.5f);
-                PositionCamera(cam, centerFocus, yaw: 34f, pitch: 42f, distance: Mathf.Max(worldW, worldH) * 1.18f, fov: 38f);
+                PositionCamera(cam, centerFocus, yaw: 34f, pitch: 42f, distance: Mathf.Max(worldW, worldH) * 1.42f, fov: 30f);
                 if (worldView != null) worldView.ApplyCameraCutawayImmediate(cam);
                 RenderToPng(cam, Path.Combine(outputDir, "01_gameplay_ne.png"), warmupFrames: 3);
 
-                // 02: Same golden afternoon overview rotated 90 degrees (NW facing) to prove zero vanishing rooms/walls.
-                PositionCamera(cam, centerFocus, yaw: 124f, pitch: 42f, distance: Mathf.Max(worldW, worldH) * 1.18f, fov: 38f);
+                // 02: Same golden afternoon overview rotated 90 degrees (NW facing).
+                PositionCamera(cam, centerFocus, yaw: 124f, pitch: 42f, distance: Mathf.Max(worldW, worldH) * 1.42f, fov: 30f);
                 if (worldView != null) worldView.ApplyCameraCutawayImmediate(cam);
                 RenderToPng(cam, Path.Combine(outputDir, "02_gameplay_nw.png"), warmupFrames: 1);
 
-                // 03: Close-up of Reception + HK + Guest Room silhouettes, windows, wall corners & contact shadows.
+                // 03: Close-up of Reception + silhouettes, windows, wall corners & contact shadows.
                 if (dayNight != null) dayNight.ForceApplyHour(15.0f);
                 Vector3 closeupTarget = FindReceptionCloseupTarget(grid, tileSize, entranceX);
-                PositionCamera(cam, closeupTarget, yaw: 28f, pitch: 35f, distance: 7.8f, fov: 40f);
+                PositionCamera(cam, closeupTarget, yaw: 28f, pitch: 35f, distance: 9.2f, fov: 32f);
                 if (worldView != null) worldView.ApplyCameraCutawayImmediate(cam);
                 RenderToPng(cam, Path.Combine(outputDir, "03_closeup.png"), warmupFrames: 1);
 
                 // 04: Cozy 19:30 sunset/evening with Forward+ warm room lights, streetlamps & glowing windows.
                 if (dayNight != null) dayNight.ForceApplyHour(19.5f);
-                PositionCamera(cam, centerFocus, yaw: 34f, pitch: 40f, distance: Mathf.Max(worldW, worldH) * 1.15f, fov: 38f);
+                PositionCamera(cam, centerFocus, yaw: 34f, pitch: 40f, distance: Mathf.Max(worldW, worldH) * 1.38f, fov: 30f);
                 if (worldView != null) worldView.ApplyCameraCutawayImmediate(cam);
                 RenderToPng(cam, Path.Combine(outputDir, "04_evening.png"), warmupFrames: 2);
             }

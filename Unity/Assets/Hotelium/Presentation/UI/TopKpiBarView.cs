@@ -127,7 +127,7 @@ namespace Hotelium.Presentation.UI
                 parent,
                 UiTheme.BgPanelDark,
                 UiTheme.BorderStrong,
-                1.5f,
+                1f,
                 true,
                 12,
                 true);
@@ -139,16 +139,7 @@ namespace Hotelium.Presentation.UI
 
             RectTransform fill = UiFactory.GetPanelFill(barPanel);
 
-            // Subtle warm champagne-brass bottom accent stripe along bar edge
-            RectTransform brassStripe = UiFactory.CreateRect("BrassBottomStripe", fill);
-            var bsLe = brassStripe.gameObject.AddComponent<LayoutElement>();
-            bsLe.ignoreLayout = true;
-            brassStripe.anchorMin = new Vector2(0f, 0f);
-            brassStripe.anchorMax = new Vector2(1f, 0f);
-            brassStripe.pivot = new Vector2(0.5f, 0f);
-            brassStripe.offsetMin = new Vector2(16f, 0f);
-            brassStripe.offsetMax = new Vector2(-16f, 2f);
-            UiFactory.AddImage(brassStripe.gameObject, new Color(UiTheme.AccentGold.r, UiTheme.AccentGold.g, UiTheme.AccentGold.b, 0.38f), false);
+            // Clean frosted glass edge (brass accent stripe removed for Big Ambitions executive styling).
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(14, 10, 6, 6);
             hlg.spacing = 8f;
@@ -260,7 +251,7 @@ namespace Hotelium.Presentation.UI
             _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 14, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
             _clockValue.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(_clockValue.gameObject, minHeight: 17f, prefHeight: 17f);
-            _dayCycleBar = UiFactory.CreateProgressBar("DayCycleBar", clockStack, 0.3f, UiTheme.AccentGold, 4f);
+            _dayCycleBar = UiFactory.CreateProgressBar("DayCycleBar", clockStack, 0.3f, UiTheme.AccentPrimary, 3f);
 
             // Compact segmented speed control capsule (explicit width so outer reserves space in parent HLG!)
             RectTransform speedCapsule = UiFactory.CreatePanel("SpeedCapsule", fill, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 8, false);
@@ -297,7 +288,7 @@ namespace Hotelium.Presentation.UI
             UiTooltipTrigger.Attach(_btnNightReport.gameObject, "Night Report", "Open daily P&L, occupancy & audit summary");
 
             // Quick Tools dropdown button
-            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.AccentSoft, UiTheme.TextPrimary, ToggleToolsPopover, 11, 82f, 38f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
+            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.BtnNeutral, UiTheme.TextPrimary, ToggleToolsPopover, 11, 82f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
             _toolsAlertDot = CreateAlertDot(_btnTools.transform, UiTheme.Danger);
             UiTooltipTrigger.Attach(_btnTools.gameObject, "Quick Tools", "Grid expansion, auto-place, overlays, camera & audio");
 
@@ -349,7 +340,7 @@ namespace Hotelium.Presentation.UI
 
             // Header
             RectTransform hdr = UiFactory.CreateRow("Header", col, 6f);
-            Text title = UiFactory.CreateLabel("Title", hdr, "QUICK TOOLS", 11, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text title = UiFactory.CreateLabel("Title", hdr, "QUICK TOOLS", 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
             UiFactory.CreateButton("Close", hdr, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseToolsPopover, 10, 24f, 22f);
 
@@ -452,7 +443,7 @@ namespace Hotelium.Presentation.UI
 
         private void BuildOverlayLegendPill(RectTransform canvasParent)
         {
-            _overlayLegendRt = UiFactory.CreatePanel("OverlayLegendPill", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f, true, 10, false);
+            _overlayLegendRt = UiFactory.CreatePanel("OverlayLegendPill", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 10, false);
             _overlayLegendRt.anchorMin = new Vector2(1f, 1f);
             _overlayLegendRt.anchorMax = new Vector2(1f, 1f);
             _overlayLegendRt.pivot = new Vector2(1f, 1f);
@@ -463,7 +454,7 @@ namespace Hotelium.Presentation.UI
             RectTransform row = UiFactory.CreateRow("LegendRow", fill, 6f, TextAnchor.MiddleLeft, new RectOffset(10, 6, 4, 4));
             UiFactory.Stretch(row);
 
-            _overlayLegendTitle = UiFactory.CreateLabel("Title", row, "OVERLAY", 9, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _overlayLegendTitle = UiFactory.CreateLabel("Title", row, "OVERLAY", 9, UiTheme.AccentPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             _overlayLegendTitle.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(_overlayLegendTitle.gameObject, minWidth: 62f, prefWidth: 68f, prefHeight: 20f);
 
@@ -495,11 +486,10 @@ namespace Hotelium.Presentation.UI
 
         private static RectTransform CreateKpiPill(Transform parent, string name, float width, Sprite icon, Color iconColor, out RectTransform stack)
         {
-            RectTransform outer = UiFactory.CreatePanel(name, parent, UiTheme.BgCard, UiTheme.BorderCard, 1f, false, 9, false);
+            RectTransform outer = UiFactory.CreatePanel(name, parent, new Color(1f, 1f, 1f, 0.03f), null, 0f, false, 8, false);
             UiFactory.SetLayout(outer.gameObject, minWidth: width - 8f, prefWidth: width, prefHeight: 42f);
 
-            RectTransform fill = UiFactory.GetPanelFill(outer);
-            var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            var hlg = outer.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(9, 10, 3, 3);
             hlg.spacing = 8f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
@@ -508,7 +498,7 @@ namespace Hotelium.Presentation.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            RectTransform iconChip = UiFactory.CreateRect("IconChip", fill);
+            RectTransform iconChip = UiFactory.CreateRect("IconChip", outer);
             UiFactory.AddSlicedImage(iconChip.gameObject, UiSprites.RoundedCard(6), new Color(iconColor.r, iconColor.g, iconColor.b, 0.14f), false);
             UiFactory.SetLayout(iconChip.gameObject, minWidth: 26f, minHeight: 26f, prefWidth: 26f, prefHeight: 26f);
 
@@ -516,7 +506,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.Stretch(iconRt, 6f, 6f, 6f, 6f);
             UiFactory.AddIconImage(iconRt.gameObject, icon, iconColor, false);
 
-            stack = UiFactory.CreateColumn("Stack", fill, 0f);
+            stack = UiFactory.CreateColumn("Stack", outer, 0f);
             UiFactory.SetLayout(stack.gameObject, flexWidth: 1f, minHeight: 35f, prefHeight: 35f);
             return outer;
         }
@@ -849,7 +839,7 @@ namespace Hotelium.Presentation.UI
                 }
                 else if (hour >= 8 && hour < 17)
                 {
-                    phaseColor = UiTheme.AccentGold; // Bright day gold
+                    phaseColor = UiTheme.AccentPrimary; // Clean focus blue daytime indicator
                 }
                 else if (hour >= 17 && hour < 20)
                 {
@@ -984,9 +974,9 @@ namespace Hotelium.Presentation.UI
         private void UpdateSpeedButtons(SimulationSpeed active)
         {
             HighlightSpeed(_btnPause, active == SimulationSpeed.Paused, UiTheme.DangerBtn, UiTheme.Danger);
-            HighlightSpeed(_btn1x, active == SimulationSpeed.Normal1x, UiTheme.SuccessBtn, UiTheme.Success);
-            HighlightSpeed(_btn2x, active == SimulationSpeed.Fast2x, UiTheme.WarningBtn, UiTheme.Warning);
-            HighlightSpeed(_btn4x, active == SimulationSpeed.VeryFast4x, UiTheme.AccentActive, UiTheme.AccentGold);
+            HighlightSpeed(_btn1x, active == SimulationSpeed.Normal1x, UiTheme.AccentPrimary, UiTheme.AccentPrimary);
+            HighlightSpeed(_btn2x, active == SimulationSpeed.Fast2x, UiTheme.AccentPrimary, UiTheme.AccentPrimary);
+            HighlightSpeed(_btn4x, active == SimulationSpeed.VeryFast4x, UiTheme.AccentPrimary, UiTheme.AccentPrimary);
         }
 
         private static void HighlightSpeed(Button btn, bool active, Color activeBg, Color activeBorder)

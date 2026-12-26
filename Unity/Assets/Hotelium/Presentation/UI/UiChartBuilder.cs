@@ -22,14 +22,14 @@ namespace Hotelium.Presentation.UI
     /// </summary>
     public static class UiChartBuilder
     {
-        private static readonly Color PlotBg = new Color(0.043f, 0.067f, 0.110f, 1.0f);
-        private static readonly Color GridLine = new Color(0.153f, 0.212f, 0.294f, 0.55f);
-        private static readonly Color ZeroLine = new Color(0.392f, 0.455f, 0.545f, 0.70f);
-        private static readonly Color RevenueColor = new Color(0.133f, 0.773f, 0.369f, 1.0f);
-        private static readonly Color ExpensesColor = new Color(0.957f, 0.247f, 0.369f, 1.0f);
-        private static readonly Color ProfitColor = new Color(0.961f, 0.718f, 0.231f, 1.0f);
-        private static readonly Color OccMidColor = new Color(0.231f, 0.510f, 0.965f, 1.0f);
-        private static readonly Color TrackBarColor = new Color(0.118f, 0.173f, 0.259f, 0.45f);
+        private static readonly Color PlotBg = new Color(0.075f, 0.086f, 0.106f, 1.0f);
+        private static readonly Color GridLine = new Color(1.0f, 1.0f, 1.0f, 0.07f);
+        private static readonly Color ZeroLine = new Color(1.0f, 1.0f, 1.0f, 0.18f);
+        private static readonly Color RevenueColor = new Color(0.110f, 0.788f, 0.357f, 1.0f);
+        private static readonly Color ExpensesColor = new Color(0.949f, 0.239f, 0.239f, 1.0f);
+        private static readonly Color ProfitColor = new Color(0.180f, 0.545f, 1.0f, 1.0f);
+        private static readonly Color OccMidColor = new Color(0.180f, 0.545f, 1.0f, 1.0f);
+        private static readonly Color TrackBarColor = new Color(0.165f, 0.192f, 0.231f, 0.55f);
 
         public static Texture2D EnsureTexture(Texture2D existing, int width, int height, string name)
         {

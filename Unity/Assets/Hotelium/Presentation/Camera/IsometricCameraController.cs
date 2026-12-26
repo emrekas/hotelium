@@ -79,6 +79,10 @@ namespace Hotelium.Presentation.Camera
                 ? CameraClearFlags.Skybox
                 : CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.529f, 0.808f, 0.922f, 1f); // #87CEEB sky
+            if (!_useOrthographic)
+            {
+                _camera.fieldOfView = 32f;
+            }
             ApplyClipPlanes();
             ApplyCameraTransform();
         }

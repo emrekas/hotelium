@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &377954540
+--- !u!1 &571684101
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,21 +127,174 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 377954555}
-  - component: {fileID: 377954554}
-  - component: {fileID: 377954553}
-  - component: {fileID: 377954552}
-  - component: {fileID: 377954551}
-  - component: {fileID: 377954550}
-  - component: {fileID: 377954549}
-  - component: {fileID: 377954548}
-  - component: {fileID: 377954547}
-  - component: {fileID: 377954546}
-  - component: {fileID: 377954545}
-  - component: {fileID: 377954544}
-  - component: {fileID: 377954543}
-  - component: {fileID: 377954542}
-  - component: {fileID: 377954541}
+  - component: {fileID: 571684104}
+  - component: {fileID: 571684103}
+  - component: {fileID: 571684102}
+  - component: {fileID: 571684105}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &571684102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 571684101}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eb1ea057e7d34341bd2f773ee703947, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.Camera.IsometricCameraController
+  _focusPoint: {x: 10, y: 0, z: 8}
+  _yawDegrees: 45
+  _pitchDegrees: 48
+  _distance: 24
+  _useOrthographic: 0
+  _keyboardPanSpeed: 16
+  _dragPanScale: 1
+  _zoomSpeed: 6
+  _minDistance: 8
+  _maxDistance: 54
+  _rotateSpeedDegrees: 90
+  _boundsPadding: 2.5
+--- !u!20 &571684103
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 571684101}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.5294118, g: 0.80784315, b: 0.92156863, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 1.2
+  far clip plane: 180
+  field of view: 38
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &571684104
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 571684101}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &571684105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 571684101}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 1
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!1 &640038344
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 640038359}
+  - component: {fileID: 640038358}
+  - component: {fileID: 640038357}
+  - component: {fileID: 640038356}
+  - component: {fileID: 640038355}
+  - component: {fileID: 640038354}
+  - component: {fileID: 640038353}
+  - component: {fileID: 640038352}
+  - component: {fileID: 640038351}
+  - component: {fileID: 640038350}
+  - component: {fileID: 640038349}
+  - component: {fileID: 640038348}
+  - component: {fileID: 640038347}
+  - component: {fileID: 640038346}
+  - component: {fileID: 640038345}
   m_Layer: 0
   m_Name: HoteliumApp
   m_TagString: Untagged
@@ -149,178 +302,178 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &377954541
+--- !u!114 &640038345
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f7be8ec5d95796f48a8d6781839a01cd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.UI.HoteliumUiRoot
-  _bootstrap: {fileID: 377954554}
-  _simulationHost: {fileID: 377954553}
-  _buildTool: {fileID: 377954542}
-  _overlayController: {fileID: 377954552}
-  _cameraController: {fileID: 2004819794}
---- !u!114 &377954542
+  _bootstrap: {fileID: 640038358}
+  _simulationHost: {fileID: 640038357}
+  _buildTool: {fileID: 640038346}
+  _overlayController: {fileID: 640038356}
+  _cameraController: {fileID: 571684102}
+--- !u!114 &640038346
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3e1de22e7d17f024d872d90b1a409586, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.Build.BuildToolController
-  _simulationHost: {fileID: 377954553}
-  _worldView: {fileID: 377954549}
-  _raycastCamera: {fileID: 2004819795}
---- !u!114 &377954543
+  _simulationHost: {fileID: 640038357}
+  _worldView: {fileID: 640038353}
+  _raycastCamera: {fileID: 571684103}
+--- !u!114 &640038347
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a1e9949531bcee84494b7d90bfb40271, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.Audio.HoteliumAudioManager
---- !u!114 &377954544
+--- !u!114 &640038348
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 57b3503c7afef574a81506b220ff32b9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.WorldFeedbackSystem
-  _simulationHost: {fileID: 377954553}
-  _worldView: {fileID: 377954549}
-  _agentManager: {fileID: 377954547}
-  _guestManager: {fileID: 377954546}
+  _simulationHost: {fileID: 640038357}
+  _worldView: {fileID: 640038353}
+  _agentManager: {fileID: 640038351}
+  _guestManager: {fileID: 640038350}
   _buildToolController: {fileID: 0}
---- !u!114 &377954545
+--- !u!114 &640038349
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8b699120002cafc42b1c2b31881fe18c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.TaxiShuttleView
-  _guestManager: {fileID: 377954546}
-  _worldView: {fileID: 377954549}
-  _dayNightController: {fileID: 377954551}
---- !u!114 &377954546
+  _guestManager: {fileID: 640038350}
+  _worldView: {fileID: 640038353}
+  _dayNightController: {fileID: 640038355}
+--- !u!114 &640038350
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 43317fe54e66aef4f9b97d7dd6091ce0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.GuestProxyManager
-  _simulationHost: {fileID: 377954553}
-  _worldView: {fileID: 377954549}
---- !u!114 &377954547
+  _simulationHost: {fileID: 640038357}
+  _worldView: {fileID: 640038353}
+--- !u!114 &640038351
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 90bda0a35c980a34d949b5e959bdb909, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.AgentProxyManager
-  _simulationHost: {fileID: 377954553}
-  _worldView: {fileID: 377954549}
---- !u!114 &377954548
+  _simulationHost: {fileID: 640038357}
+  _worldView: {fileID: 640038353}
+--- !u!114 &640038352
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8965d3b8ae1c4834a8f454982a183ecd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.ExteriorEnvironmentBuilder
-  _worldView: {fileID: 377954549}
-  _dayNightController: {fileID: 377954551}
---- !u!114 &377954549
+  _worldView: {fileID: 640038353}
+  _dayNightController: {fileID: 640038355}
+--- !u!114 &640038353
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a2f8811b30dde8845b5e325d86543c0d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.HotelWorldView
-  _simulationHost: {fileID: 377954553}
-  _gridRenderer: {fileID: 377954550}
-  _overlayController: {fileID: 377954552}
-  _buildToolController: {fileID: 377954542}
-  _cameraController: {fileID: 2004819794}
-  _dayNightController: {fileID: 377954551}
-  _feedbackSystem: {fileID: 377954544}
+  _simulationHost: {fileID: 640038357}
+  _gridRenderer: {fileID: 640038354}
+  _overlayController: {fileID: 640038356}
+  _buildToolController: {fileID: 640038346}
+  _cameraController: {fileID: 571684102}
+  _dayNightController: {fileID: 640038355}
+  _feedbackSystem: {fileID: 640038348}
   _tileSize: 1
---- !u!114 &377954550
+--- !u!114 &640038354
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 33e42603b9e5fbe459e89f5e633e1f4a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.GridRenderer
---- !u!114 &377954551
+--- !u!114 &640038355
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8277894058cd31c469b273aeeb0a37ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.DayNightController
-  _simulationHost: {fileID: 377954553}
-  _sunLight: {fileID: 1609187529}
-  _targetCamera: {fileID: 2004819795}
---- !u!114 &377954552
+  _simulationHost: {fileID: 640038357}
+  _sunLight: {fileID: 1854351099}
+  _targetCamera: {fileID: 571684103}
+--- !u!114 &640038356
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82cd228945ccf6146968082522cf6d08, type: 3}
@@ -328,29 +481,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.World.OverlayController
   _initialMode: 0
   _wallDuckingEnabled: 1
---- !u!114 &377954553
+--- !u!114 &640038357
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 94a2ff44ffaf24b499051eea04181dcd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.Bootstrap.SimulationHost
-  _bootstrap: {fileID: 377954554}
+  _bootstrap: {fileID: 640038358}
   _overlayController: {fileID: 0}
   _buildToolController: {fileID: 0}
   _allowHotkeys: 1
---- !u!114 &377954554
+--- !u!114 &640038358
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b5b0b0c100abb3b44960d3dcff78a0f0, type: 3}
@@ -368,13 +521,13 @@ MonoBehaviour:
   _autosaveDayInterval: 1
   _enableCommandJournal: 1
   _dontDestroyOnLoad: 1
---- !u!4 &377954555
+--- !u!4 &640038359
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 377954540}
+  m_GameObject: {fileID: 640038344}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -383,7 +536,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1448626503
+--- !u!1 &898424058
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -391,75 +544,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1448626506}
-  - component: {fileID: 1448626505}
-  - component: {fileID: 1448626504}
-  m_Layer: 0
-  m_Name: EventSystem
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1448626504
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1448626503}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.StandaloneInputModule
-  m_SendPointerHoverToParent: 1
-  m_HorizontalAxis: Horizontal
-  m_VerticalAxis: Vertical
-  m_SubmitButton: Submit
-  m_CancelButton: Cancel
-  m_InputActionsPerSecond: 10
-  m_RepeatDelay: 0.5
---- !u!114 &1448626505
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1448626503}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
-  m_FirstSelected: {fileID: 0}
-  m_sendNavigationEvents: 1
-  m_DragThreshold: 10
---- !u!4 &1448626506
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1448626503}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1490080018
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1490080020}
-  - component: {fileID: 1490080019}
+  - component: {fileID: 898424060}
+  - component: {fileID: 898424059}
   m_Layer: 0
   m_Name: Global Volume
   m_TagString: Untagged
@@ -467,13 +553,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1490080019
+--- !u!114 &898424059
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1490080018}
+  m_GameObject: {fileID: 898424058}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
@@ -487,13 +573,13 @@ MonoBehaviour:
   m_SceneObjectReference:
     m_OverrideState: 0
     m_Value: {fileID: 0}
---- !u!4 &1490080020
+--- !u!4 &898424060
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1490080018}
+  m_GameObject: {fileID: 898424058}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -502,7 +588,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1609187528
+--- !u!1 &1384870876
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -510,8 +596,75 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1609187530}
-  - component: {fileID: 1609187529}
+  - component: {fileID: 1384870879}
+  - component: {fileID: 1384870878}
+  - component: {fileID: 1384870877}
+  m_Layer: 0
+  m_Name: EventSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1384870877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1384870876}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.StandaloneInputModule
+  m_SendPointerHoverToParent: 1
+  m_HorizontalAxis: Horizontal
+  m_VerticalAxis: Vertical
+  m_SubmitButton: Submit
+  m_CancelButton: Cancel
+  m_InputActionsPerSecond: 10
+  m_RepeatDelay: 0.5
+--- !u!114 &1384870878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1384870876}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
+  m_FirstSelected: {fileID: 0}
+  m_sendNavigationEvents: 1
+  m_DragThreshold: 10
+--- !u!4 &1384870879
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1384870876}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1854351098
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1854351100}
+  - component: {fileID: 1854351099}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -519,13 +672,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &1609187529
+--- !u!108 &1854351099
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1609187528}
+  m_GameObject: {fileID: 1854351098}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -584,13 +737,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &1609187530
+--- !u!4 &1854351100
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1609187528}
+  m_GameObject: {fileID: 1854351098}
   serializedVersion: 2
   m_LocalRotation: {x: 0.31049988, y: -0.28432295, z: 0.097900234, w: 0.9017571}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -599,165 +752,12 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2004819793
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2004819796}
-  - component: {fileID: 2004819795}
-  - component: {fileID: 2004819794}
-  - component: {fileID: 2004819797}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &2004819794
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2004819793}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6eb1ea057e7d34341bd2f773ee703947, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotelium.Presentation::Hotelium.Presentation.Camera.IsometricCameraController
-  _focusPoint: {x: 10, y: 0, z: 8}
-  _yawDegrees: 45
-  _pitchDegrees: 48
-  _distance: 24
-  _useOrthographic: 0
-  _keyboardPanSpeed: 16
-  _dragPanScale: 1
-  _zoomSpeed: 6
-  _minDistance: 8
-  _maxDistance: 54
-  _rotateSpeedDegrees: 90
-  _boundsPadding: 2.5
---- !u!20 &2004819795
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2004819793}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.5294118, g: 0.80784315, b: 0.92156863, a: 1}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 1.2
-  far clip plane: 180
-  field of view: 38
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
---- !u!4 &2004819796
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2004819793}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2004819797
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2004819793}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
-  m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
-  m_RequiresOpaqueTextureOption: 2
-  m_CameraType: 0
-  m_Cameras: []
-  m_RendererIndex: -1
-  m_VolumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  m_VolumeTrigger: {fileID: 0}
-  m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 1
-  m_Antialiasing: 1
-  m_AntialiasingQuality: 2
-  m_StopNaN: 0
-  m_Dithering: 0
-  m_ClearDepth: 1
-  m_AllowXRRendering: 1
-  m_AllowHDROutput: 1
-  m_UseScreenCoordOverride: 0
-  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  m_RequiresDepthTexture: 0
-  m_RequiresColorTexture: 0
-  m_TaaSettings:
-    m_Quality: 3
-    m_FrameInfluence: 0.1
-    m_JitterScale: 1
-    m_MipBias: 0
-    m_VarianceClampScale: 0.9
-    m_ContrastAdaptiveSharpening: 0
-  m_Version: 2
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 2004819796}
-  - {fileID: 1609187530}
-  - {fileID: 1448626506}
-  - {fileID: 377954555}
-  - {fileID: 1490080020}
+  - {fileID: 571684104}
+  - {fileID: 1854351100}
+  - {fileID: 1384870879}
+  - {fileID: 640038359}
+  - {fileID: 898424060}

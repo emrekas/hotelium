@@ -1,0 +1,382 @@
+[gd_scene load_steps=25 format=3]
+
+[ext_resource type="PackedScene" path="../models/buildings/bldg_apartments_5st.gltf" id="1"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_bank_3st.gltf" id="2"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_corner_4st.gltf" id="3"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_corner_4st_L.gltf" id="4"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_office_tower_10st.gltf" id="5"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_shop_brick_2st.gltf" id="6"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_shop_brick_3st.gltf" id="7"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_shop_brick_6st.gltf" id="8"]
+[ext_resource type="PackedScene" path="../models/buildings/bldg_shop_stone_4st.gltf" id="9"]
+[ext_resource type="PackedScene" path="../models/props/prop_bench.gltf" id="10"]
+[ext_resource type="PackedScene" path="../models/props/prop_bus_stop.gltf" id="11"]
+[ext_resource type="PackedScene" path="../models/props/prop_fire_hydrant.gltf" id="12"]
+[ext_resource type="PackedScene" path="../models/props/prop_parking_meter.gltf" id="13"]
+[ext_resource type="PackedScene" path="../models/props/prop_sign_parking.gltf" id="14"]
+[ext_resource type="PackedScene" path="../models/props/prop_sign_stop.gltf" id="15"]
+[ext_resource type="PackedScene" path="../models/props/prop_sign_street_name.gltf" id="16"]
+[ext_resource type="PackedScene" path="../models/props/prop_streetlight.gltf" id="17"]
+[ext_resource type="PackedScene" path="../models/props/prop_traffic_light.gltf" id="18"]
+[ext_resource type="PackedScene" path="../models/props/prop_trash_can.gltf" id="19"]
+[ext_resource type="PackedScene" path="../models/props/prop_tree.gltf" id="20"]
+[ext_resource type="PackedScene" path="../models/roads/road_crossroads.gltf" id="21"]
+[ext_resource type="PackedScene" path="../models/roads/road_crosswalk.gltf" id="22"]
+[ext_resource type="PackedScene" path="../models/roads/road_sidewalk.gltf" id="23"]
+[ext_resource type="PackedScene" path="../models/roads/road_straight.gltf" id="24"]
+
+[node name="SampleBlock" type="Node3D"]
+
+[node name="road_sidewalk_01" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, 40.000)
+
+[node name="road_sidewalk_02" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, 30.000)
+
+[node name="road_sidewalk_03" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, 20.000)
+
+[node name="road_sidewalk_04" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, 10.000)
+
+[node name="road_straight_01" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, -0.000)
+
+[node name="road_sidewalk_05" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, -10.000)
+
+[node name="road_sidewalk_06" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, -20.000)
+
+[node name="road_sidewalk_07" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, -30.000)
+
+[node name="road_sidewalk_08" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -40.000, 0.000, -40.000)
+
+[node name="road_sidewalk_09" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, 40.000)
+
+[node name="road_sidewalk_10" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, 30.000)
+
+[node name="road_sidewalk_11" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, 20.000)
+
+[node name="road_sidewalk_12" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, 10.000)
+
+[node name="road_straight_02" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, -0.000)
+
+[node name="road_sidewalk_13" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, -10.000)
+
+[node name="road_sidewalk_14" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, -20.000)
+
+[node name="road_sidewalk_15" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, -30.000)
+
+[node name="road_sidewalk_16" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.000, -40.000)
+
+[node name="road_sidewalk_17" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, 40.000)
+
+[node name="road_sidewalk_18" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, 30.000)
+
+[node name="road_sidewalk_19" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, 20.000)
+
+[node name="road_sidewalk_20" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, 10.000)
+
+[node name="road_straight_03" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, -0.000)
+
+[node name="road_sidewalk_21" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, -10.000)
+
+[node name="road_sidewalk_22" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, -20.000)
+
+[node name="road_sidewalk_23" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, -30.000)
+
+[node name="road_sidewalk_24" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.000, -40.000)
+
+[node name="road_sidewalk_25" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, 40.000)
+
+[node name="road_sidewalk_26" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, 30.000)
+
+[node name="road_sidewalk_27" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, 20.000)
+
+[node name="road_sidewalk_28" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, 10.000)
+
+[node name="road_crosswalk_01" parent="." instance=ExtResource("22")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, -0.000)
+
+[node name="road_sidewalk_29" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, -10.000)
+
+[node name="road_sidewalk_30" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, -20.000)
+
+[node name="road_sidewalk_31" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, -30.000)
+
+[node name="road_sidewalk_32" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -10.000, 0.000, -40.000)
+
+[node name="road_straight_04" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, 40.000)
+
+[node name="road_straight_05" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, 30.000)
+
+[node name="road_straight_06" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, 20.000)
+
+[node name="road_crosswalk_02" parent="." instance=ExtResource("22")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, 10.000)
+
+[node name="road_crossroads_01" parent="." instance=ExtResource("21")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 0.000, 0.000, -0.000)
+
+[node name="road_crosswalk_03" parent="." instance=ExtResource("22")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, -10.000)
+
+[node name="road_straight_07" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, -20.000)
+
+[node name="road_straight_08" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, -30.000)
+
+[node name="road_straight_09" parent="." instance=ExtResource("24")]
+transform = Transform3D(-0.000000, 0, -1.000000, 0, 1, 0, 1.000000, 0, -0.000000, 0.000, 0.000, -40.000)
+
+[node name="road_sidewalk_33" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, 40.000)
+
+[node name="road_sidewalk_34" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, 30.000)
+
+[node name="road_sidewalk_35" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, 20.000)
+
+[node name="road_sidewalk_36" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, 10.000)
+
+[node name="road_crosswalk_04" parent="." instance=ExtResource("22")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, -0.000)
+
+[node name="road_sidewalk_37" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, -10.000)
+
+[node name="road_sidewalk_38" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, -20.000)
+
+[node name="road_sidewalk_39" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, -30.000)
+
+[node name="road_sidewalk_40" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 10.000, 0.000, -40.000)
+
+[node name="road_sidewalk_41" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, 40.000)
+
+[node name="road_sidewalk_42" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, 30.000)
+
+[node name="road_sidewalk_43" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, 20.000)
+
+[node name="road_sidewalk_44" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, 10.000)
+
+[node name="road_straight_10" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, -0.000)
+
+[node name="road_sidewalk_45" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, -10.000)
+
+[node name="road_sidewalk_46" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, -20.000)
+
+[node name="road_sidewalk_47" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, -30.000)
+
+[node name="road_sidewalk_48" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.000, -40.000)
+
+[node name="road_sidewalk_49" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, 40.000)
+
+[node name="road_sidewalk_50" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, 30.000)
+
+[node name="road_sidewalk_51" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, 20.000)
+
+[node name="road_sidewalk_52" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, 10.000)
+
+[node name="road_straight_11" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, -0.000)
+
+[node name="road_sidewalk_53" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, -10.000)
+
+[node name="road_sidewalk_54" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, -20.000)
+
+[node name="road_sidewalk_55" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, -30.000)
+
+[node name="road_sidewalk_56" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 30.000, 0.000, -40.000)
+
+[node name="road_sidewalk_57" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, 40.000)
+
+[node name="road_sidewalk_58" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, 30.000)
+
+[node name="road_sidewalk_59" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, 20.000)
+
+[node name="road_sidewalk_60" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, 10.000)
+
+[node name="road_straight_12" parent="." instance=ExtResource("24")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, -0.000)
+
+[node name="road_sidewalk_61" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, -10.000)
+
+[node name="road_sidewalk_62" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, -20.000)
+
+[node name="road_sidewalk_63" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, -30.000)
+
+[node name="road_sidewalk_64" parent="." instance=ExtResource("23")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 40.000, 0.000, -40.000)
+
+[node name="bldg_corner_4st_L_01" parent="." instance=ExtResource("4")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 12.000, 0.150, 12.000)
+
+[node name="bldg_shop_brick_3st_01" parent="." instance=ExtResource("7")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 24.000, 0.150, 12.000)
+
+[node name="bldg_shop_stone_4st_01" parent="." instance=ExtResource("9")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 35.000, 0.150, 12.000)
+
+[node name="bldg_corner_4st_01" parent="." instance=ExtResource("3")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -12.000, 0.150, 12.000)
+
+[node name="bldg_shop_brick_6st_01" parent="." instance=ExtResource("8")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -24.000, 0.150, 12.000)
+
+[node name="bldg_apartments_5st_01" parent="." instance=ExtResource("1")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -37.000, 0.150, 12.000)
+
+[node name="bldg_shop_brick_2st_01" parent="." instance=ExtResource("6")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -49.000, 0.150, 11.000)
+
+[node name="bldg_bank_3st_01" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 14.000, 0.150, -13.000)
+
+[node name="bldg_shop_brick_3st_02" parent="." instance=ExtResource("7")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 28.000, 0.150, -12.000)
+
+[node name="bldg_shop_brick_2st_02" parent="." instance=ExtResource("6")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 37.000, 0.150, -11.000)
+
+[node name="bldg_office_tower_10st_01" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -15.000, 0.150, -15.000)
+
+[node name="bldg_shop_stone_4st_02" parent="." instance=ExtResource("9")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -31.000, 0.150, -12.000)
+
+[node name="prop_streetlight_01" parent="." instance=ExtResource("17")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -35.000, 0.150, -4.400)
+
+[node name="prop_streetlight_02" parent="." instance=ExtResource("17")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -35.000, 0.150, 4.400)
+
+[node name="prop_streetlight_03" parent="." instance=ExtResource("17")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -20.000, 0.150, -4.400)
+
+[node name="prop_streetlight_04" parent="." instance=ExtResource("17")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -20.000, 0.150, 4.400)
+
+[node name="prop_streetlight_05" parent="." instance=ExtResource("17")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 20.000, 0.150, -4.400)
+
+[node name="prop_streetlight_06" parent="." instance=ExtResource("17")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 20.000, 0.150, 4.400)
+
+[node name="prop_streetlight_07" parent="." instance=ExtResource("17")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 35.000, 0.150, -4.400)
+
+[node name="prop_streetlight_08" parent="." instance=ExtResource("17")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 35.000, 0.150, 4.400)
+
+[node name="prop_tree_01" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -12.000, 0.150, 4.200)
+
+[node name="prop_tree_02" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 12.000, 0.150, 4.200)
+
+[node name="prop_tree_03" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 27.000, 0.150, 4.200)
+
+[node name="prop_tree_04" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -16.000, 0.150, -4.200)
+
+[node name="prop_tree_05" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 16.000, 0.150, -4.200)
+
+[node name="prop_tree_06" parent="." instance=ExtResource("20")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 31.000, 0.150, -4.200)
+
+[node name="prop_traffic_light_01" parent="." instance=ExtResource("18")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 4.400, 0.150, 4.400)
+
+[node name="prop_traffic_light_02" parent="." instance=ExtResource("18")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -4.400, 0.150, -4.400)
+
+[node name="prop_bench_01" parent="." instance=ExtResource("10")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, -15.000, 0.150, 4.000)
+
+[node name="prop_trash_can_01" parent="." instance=ExtResource("19")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -17.000, 0.150, 4.200)
+
+[node name="prop_fire_hydrant_01" parent="." instance=ExtResource("12")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 8.000, 0.150, 4.300)
+
+[node name="prop_bus_stop_01" parent="." instance=ExtResource("11")]
+transform = Transform3D(-1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, -1.000000, 24.000, 0.150, -4.000)
+
+[node name="prop_parking_meter_01" parent="." instance=ExtResource("13")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 15.000, 0.150, 4.400)
+
+[node name="prop_parking_meter_02" parent="." instance=ExtResource("13")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 18.000, 0.150, 4.400)
+
+[node name="prop_sign_stop_01" parent="." instance=ExtResource("15")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -4.500, 0.150, 6.000)
+
+[node name="prop_sign_street_name_01" parent="." instance=ExtResource("16")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, 4.600, 0.150, -4.600)
+
+[node name="prop_sign_parking_01" parent="." instance=ExtResource("14")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1, 0, 0.000000, 0, 1.000000, -30.000, 0.150, 4.400)

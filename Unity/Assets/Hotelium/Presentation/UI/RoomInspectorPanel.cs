@@ -73,14 +73,14 @@ namespace Hotelium.Presentation.UI
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
-            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 480f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 548f);
             _panelRt.anchoredPosition = new Vector2(12f, 12f + UiTheme.EventTickerExpandedHeight + 8f);
             _panelGo = _panelRt.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             var vlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(12, 12, 10, 12);
-            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(10, 10, 8, 10);
+            vlg.spacing = 4f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -151,20 +151,21 @@ namespace Hotelium.Presentation.UI
             _renovBoostBadge = UiFactory.CreateBadge("RenovBoost", occRow, "Renovated Boost", UiTheme.SuccessBg, UiTheme.Success, 8, 15f);
             _renovBoostBadge.gameObject.SetActive(false);
 
-            // Equipment / Decor Shop section
+            // Equipment / Decor Shop section (capped RectMask2D scroll viewport so footer rows never overlap)
             RectTransform shopCol = UiFactory.CreateColumn("ShopSection", fill, 4f);
-            UiFactory.SetLayout(shopCol.gameObject, flexHeight: 1f, minHeight: 80f);
+            UiFactory.SetLayout(shopCol.gameObject, flexHeight: 1f, minHeight: 112f);
             _shopSection = shopCol.gameObject;
 
             UiFactory.CreateDivider(shopCol);
             Text shopHdr = UiFactory.CreateLabel("ShopHdr", shopCol, "EQUIPMENT & DECOR SHOP", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(shopHdr.gameObject, prefHeight: 15f);
 
-            RectTransform shopScroll = UiFactory.CreateScrollView("ShopScroll", shopCol, out _shopListContent, out _, 4f, new RectOffset(0, 2, 0, 2), true);
-            UiFactory.SetLayout(shopScroll.gameObject, flexHeight: 1f, minHeight: 60f);
+            RectTransform shopScroll = UiFactory.CreateScrollView("ShopScroll", shopCol, out _shopListContent, out _, 4f, new RectOffset(0, 2, 2, 4), true);
+            UiFactory.SetLayout(shopScroll.gameObject, flexHeight: 1f, minHeight: 88f, prefHeight: 132f);
 
             // Save Blueprint Template row
             RectTransform tmplRow = UiFactory.CreateRow("SaveTemplateRow", fill, 5f);
+            UiFactory.SetLayout(tmplRow.gameObject, minHeight: 28f, prefHeight: 28f);
             _templateNameInput = UiFactory.CreateInputField("TmplName", tmplRow, "Template name...", string.Empty, InputField.ContentType.Standard, 26f, 11);
             UiFactory.SetLayout(_templateNameInput.gameObject, flexWidth: 1f);
             _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save BP", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 78f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 11f);
@@ -172,6 +173,7 @@ namespace Hotelium.Presentation.UI
 
             // Bottom Action buttons
             RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 5f);
+            UiFactory.SetLayout(actionRow.gameObject, minHeight: 30f, prefHeight: 30f);
             _btnRenovate = UiFactory.CreateButton(
                 "Renovate",
                 actionRow,

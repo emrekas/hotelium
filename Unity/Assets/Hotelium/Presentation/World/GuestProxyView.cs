@@ -37,6 +37,21 @@ namespace Hotelium.Presentation.World
         private GuestSegment _segment;
         private float _moodScore = 70f;
         private float _bobPhase;
+        private GameObject _humanoidRoot;
+        private Animator _humanoidAnimator;
+        private string _loadedAvatarName;
+
+        private static readonly string[] GuestAvatarPool =
+        {
+            "Female_Adult_01",
+            "Female_Adult_04",
+            "Male_Adult_01",
+            "Male_Adult_05",
+            "Business_Female_01",
+            "Business_Male_01",
+            "Business_Female_02",
+            "Business_Male_02",
+        };
         private float _walkCycle;
         private bool _hasPosition;
         private UnityEngine.Camera _cachedCam;
@@ -63,6 +78,7 @@ namespace Hotelium.Presentation.World
             {
                 _segment = dto.Segment;
                 _bobPhase = Mathf.Abs(idHash % 628) * 0.01f;
+                EnsureHumanoidPrefab(idHash);
             }
 
             Color coatColor = RoomPalette.GetGuestSegmentColor(dto.Segment);
@@ -171,6 +187,31 @@ namespace Hotelium.Presentation.World
 
         private void ApplyPose(bool isWalking)
         {
+            if (_humanoidAnimator != null && _humanoidRoot != null && _humanoidRoot.activeSelf)
+            {
+                bool resting = _visualState == GuestVisualState.InRoomResting;
+                bool activeInRoom = _visualState == GuestVisualState.InRoomActive;
+                Vector3 pos = resting ? new Vector3(0f, 0.36f, 0.16f)
+                    : activeInRoom ? new Vector3(-0.72f, 0.056f, 0f)
+                    : new Vector3(0f, 0.056f, 0f);
+                _humanoidRoot.transform.localPosition = pos;
+                _humanoidAnimator.SetFloat("Speed", (!resting && isWalking) ? 1f : 0f);
+                _humanoidAnimator.SetBool("IsSitting", resting);
+
+                if (_shadowDisc != null)
+                {
+                    _shadowDisc.SetActive(!resting);
+                    _shadowDisc.transform.localPosition = new Vector3(pos.x, 0.064f, pos.z);
+                }
+
+                if (_stateBadge != null && _stateBadge.gameObject.activeSelf)
+                {
+                    _stateBadge.transform.localPosition = new Vector3(pos.x, pos.y + 1.15f, pos.z);
+                }
+
+                return;
+            }
+
             if (_visualRoot == null)
             {
                 return;
@@ -190,7 +231,6 @@ namespace Hotelium.Presentation.World
 
             if (_visualState == GuestVisualState.InRoomResting)
             {
-                // Lounging neatly atop the bed mattress near the pillows (zero mattress clipping).
                 bodyY = 0.43f;
                 bodyZ = 0.16f;
                 bodyPitch = -18f;
@@ -202,7 +242,6 @@ namespace Hotelium.Presentation.World
             }
             else if (_visualState == GuestVisualState.InRoomActive)
             {
-                // Standing cleanly beside the bed on top of the floor slab (0.056) facing the room.
                 bodyX = -0.72f;
                 bodyY = 0.056f + Mathf.Abs(Mathf.Sin(Time.time * 2.8f + _bobPhase)) * 0.02f;
                 legAngle = 0f;
@@ -243,6 +282,45 @@ namespace Hotelium.Presentation.World
             if (_stateBadge != null && _stateBadge.gameObject.activeSelf)
             {
                 _stateBadge.transform.localPosition = new Vector3(bodyX, bodyY + 1.15f, bodyZ);
+            }
+        }
+
+        private void EnsureHumanoidPrefab(int idHash)
+        {
+            int idx = Mathf.Abs(idHash) % GuestAvatarPool.Length;
+            string avatarName = GuestAvatarPool[idx];
+            if (_humanoidRoot != null && _loadedAvatarName == avatarName)
+            {
+                if (_visualRoot != null) _visualRoot.gameObject.SetActive(false);
+                _humanoidRoot.SetActive(true);
+                return;
+            }
+
+            if (_humanoidRoot != null)
+            {
+                RoomPalette.SafeDestroy(_humanoidRoot);
+                _humanoidRoot = null;
+                _humanoidAnimator = null;
+                _loadedAvatarName = null;
+            }
+
+            GameObject prefab = Resources.Load<GameObject>("Visuals/Characters/" + avatarName);
+            if (prefab == null)
+            {
+                if (_visualRoot != null) _visualRoot.gameObject.SetActive(true);
+                return;
+            }
+
+            _humanoidRoot = Instantiate(prefab, transform, false);
+            _humanoidRoot.name = "HumanoidModel";
+            _humanoidRoot.transform.localPosition = new Vector3(0f, 0.056f, 0f);
+            _humanoidRoot.transform.localRotation = Quaternion.identity;
+            _humanoidAnimator = _humanoidRoot.GetComponentInChildren<Animator>();
+            _loadedAvatarName = avatarName;
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.gameObject.SetActive(false);
             }
         }
 

@@ -123,9 +123,22 @@ namespace Hotelium.Presentation.World
         private void BuildTaxiModel()
         {
             _carRoot = new GameObject("YellowTaxi");
-            // Lower sedan chassis onto asphalt (-0.060) so wheels rest flush without floating.
+            // Lower chassis onto asphalt (-0.060) so wheels rest flush without floating.
             _carRoot.transform.localPosition = new Vector3(0f, -0.060f, 0f);
             _carRoot.transform.SetParent(transform, false);
+
+            // Soft grounded contact shadow disc underneath the taxi.
+            RoomPalette.CreateSoftShadowDisc(_carRoot.transform, new Vector3(0f, 0.018f, 0f), 1.48f, 0.78f, 0.38f);
+
+            GameObject taxiPrefab = Resources.Load<GameObject>("Visuals/Vehicles/TaxiPrefab");
+            if (taxiPrefab != null)
+            {
+                GameObject instance = Instantiate(taxiPrefab, _carRoot.transform, false);
+                instance.name = "TaxiMesh";
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
+                return;
+            }
 
             Material yellow = RoomPalette.GetOpaque(RoomPalette.AccentGoldColor);
             Material yellowShade = RoomPalette.GetOpaque(RoomPalette.Hex("#D89B22"));
@@ -134,9 +147,6 @@ namespace Hotelium.Presentation.World
             Material hubcap = RoomPalette.GetOpaque(RoomPalette.Hex("#DCE2E8"));
             Material glass = RoomPalette.GetOpaque(RoomPalette.Hex("#4B6E8A"));
             Material chrome = RoomPalette.GetOpaque(RoomPalette.Hex("#D0D7DE"));
-
-            // Soft grounded contact shadow disc underneath the sedan (_carRoot sits at y=-0.060, so local +0.018 => world -0.042 above dashes -0.046).
-            RoomPalette.CreateSoftShadowDisc(_carRoot.transform, new Vector3(0f, 0.018f, 0f), 1.38f, 0.72f, 0.34f);
 
             // Lower sedan chassis body (slightly tapered waist + hood + trunk)
             CreateBox("ChassisCore", new Vector3(0f, 0.31f, 0f), new Vector3(2.26f, 0.34f, 1.06f), yellow);

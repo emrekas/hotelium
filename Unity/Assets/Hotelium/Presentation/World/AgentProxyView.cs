@@ -51,6 +51,9 @@ namespace Hotelium.Presentation.World
 
         private Vector3 _targetWorldPos;
         private float _bobPhase;
+        private GameObject _humanoidRoot;
+        private Animator _humanoidAnimator;
+        private string _loadedAvatarName;
         private float _walkCycle;
         private float _taskProgress01;
         private EmployeeState _state;
@@ -91,6 +94,7 @@ namespace Hotelium.Presentation.World
                 _hasBuiltRoleProps = true;
                 _bobPhase = Mathf.Abs(idHash % 628) * 0.01f;
                 ApplyRoleAppearance(dto.Role);
+                EnsureHumanoidPrefab(dto.Role, idHash);
             }
 
             Color uniformColor = RoomPalette.GetAgentRoleColor(dto.Role);
@@ -174,75 +178,83 @@ namespace Hotelium.Presentation.World
             transform.position = nextPos;
 
             bool walking = _state == EmployeeState.Walking || speed > 0.25f * tileSize;
-            float breathe = Mathf.Sin(Time.time * 3.77f + _bobPhase); // ~0.6 Hz idle breath
-            float bobY = 0f;
-            float armSwingL = 0f;
-            float armSwingR = 0f;
-            float legSwing = 0f;
-            float headNod = 0f;
-            float propSwing = 0f;
-            float bodyScaleY = 1f + breathe * 0.018f;
-
-            if (walking)
+            if (_humanoidAnimator != null && _humanoidRoot != null && _humanoidRoot.activeSelf)
             {
-                _walkCycle += deltaTime * 11f;
-                float s = Mathf.Sin(_walkCycle + _bobPhase);
-                bobY = Mathf.Abs(s) * 0.06f;
-                armSwingL = s * 32f;
-                armSwingR = -s * 32f;
-                legSwing = s * 34f;
-                propSwing = s * 10f;
-            }
-            else if (_state == EmployeeState.Working)
-            {
-                float t = Time.time * 7f + _bobPhase;
-                bobY = Mathf.Abs(Mathf.Sin(t)) * 0.025f;
-                if (_role == EmployeeRole.Receptionist)
-                {
-                    armSwingL = -52f + Mathf.Sin(t * 2.2f) * 14f;
-                    armSwingR = -52f - Mathf.Sin(t * 2.4f) * 14f;
-                    headNod = 10f + Mathf.Sin(t * 1.1f) * 5f;
-                }
-                else if (_role == EmployeeRole.Housekeeper)
-                {
-                    armSwingR = -48f + Mathf.Sin(t * 1.3f) * 20f;
-                    armSwingL = -25f + Mathf.Sin(t * 1.3f) * 10f;
-                    propSwing = Mathf.Sin(t * 1.3f) * 26f;
-                }
-                else if (_role == EmployeeRole.MaintenanceTechnician)
-                {
-                    armSwingR = -68f + Mathf.Sin(t * 2.0f) * 26f;
-                    propSwing = Mathf.Sin(t * 2.0f) * 32f;
-                }
-                else
-                {
-                    armSwingR = -35f + Mathf.Sin(t) * 15f;
-                }
-            }
-            else if (_state == EmployeeState.Resting)
-            {
-                bobY = -0.05f + breathe * 0.015f;
-                headNod = 14f;
+                _humanoidAnimator.SetFloat("Speed", walking ? 1f : 0f);
+                _humanoidAnimator.SetBool("IsWorking", !walking && _state == EmployeeState.Working);
+                _humanoidAnimator.SetBool("IsSitting", !walking && _state == EmployeeState.Resting);
             }
             else
             {
-                // Subtle breathing idle when standing still
-                bobY = breathe * 0.014f;
-                armSwingL = breathe * 2.5f;
-                armSwingR = -breathe * 2.5f;
-                headNod = breathe * 2.0f;
-            }
+                float breathe = Mathf.Sin(Time.time * 3.77f + _bobPhase);
+                float bobY = 0f;
+                float armSwingL = 0f;
+                float armSwingR = 0f;
+                float legSwing = 0f;
+                float headNod = 0f;
+                float propSwing = 0f;
+                float bodyScaleY = 1f + breathe * 0.018f;
 
-            _visualRoot.localPosition = new Vector3(0f, bobY, 0f);
-            _visualRoot.localScale = new Vector3(1f, bodyScaleY, 1f);
-            _armL.localRotation = Quaternion.Euler(armSwingL, 0f, -4f);
-            _armR.localRotation = Quaternion.Euler(armSwingR, 0f, 4f);
-            _legL.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
-            _legR.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
-            _headPivot.localRotation = Quaternion.Euler(headNod, 0f, 0f);
-            if (_propPivot != null)
-            {
-                _propPivot.localRotation = Quaternion.Euler(propSwing, 0f, 0f);
+                if (walking)
+                {
+                    _walkCycle += deltaTime * 11f;
+                    float s = Mathf.Sin(_walkCycle + _bobPhase);
+                    bobY = Mathf.Abs(s) * 0.06f;
+                    armSwingL = s * 32f;
+                    armSwingR = -s * 32f;
+                    legSwing = s * 34f;
+                    propSwing = s * 10f;
+                }
+                else if (_state == EmployeeState.Working)
+                {
+                    float t = Time.time * 7f + _bobPhase;
+                    bobY = Mathf.Abs(Mathf.Sin(t)) * 0.025f;
+                    if (_role == EmployeeRole.Receptionist)
+                    {
+                        armSwingL = -52f + Mathf.Sin(t * 2.2f) * 14f;
+                        armSwingR = -52f - Mathf.Sin(t * 2.4f) * 14f;
+                        headNod = 10f + Mathf.Sin(t * 1.1f) * 5f;
+                    }
+                    else if (_role == EmployeeRole.Housekeeper)
+                    {
+                        armSwingR = -48f + Mathf.Sin(t * 1.3f) * 20f;
+                        armSwingL = -25f + Mathf.Sin(t * 1.3f) * 10f;
+                        propSwing = Mathf.Sin(t * 1.3f) * 26f;
+                    }
+                    else if (_role == EmployeeRole.MaintenanceTechnician)
+                    {
+                        armSwingR = -68f + Mathf.Sin(t * 2.0f) * 26f;
+                        propSwing = Mathf.Sin(t * 2.0f) * 32f;
+                    }
+                    else
+                    {
+                        armSwingR = -35f + Mathf.Sin(t) * 15f;
+                    }
+                }
+                else if (_state == EmployeeState.Resting)
+                {
+                    bobY = -0.05f + breathe * 0.015f;
+                    headNod = 14f;
+                }
+                else
+                {
+                    bobY = breathe * 0.014f;
+                    armSwingL = breathe * 2.5f;
+                    armSwingR = -breathe * 2.5f;
+                    headNod = breathe * 2.0f;
+                }
+
+                _visualRoot.localPosition = new Vector3(0f, bobY, 0f);
+                _visualRoot.localScale = new Vector3(1f, bodyScaleY, 1f);
+                _armL.localRotation = Quaternion.Euler(armSwingL, 0f, -4f);
+                _armR.localRotation = Quaternion.Euler(armSwingR, 0f, 4f);
+                _legL.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
+                _legR.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
+                _headPivot.localRotation = Quaternion.Euler(headNod, 0f, 0f);
+                if (_propPivot != null)
+                {
+                    _propPivot.localRotation = Quaternion.Euler(propSwing, 0f, 0f);
+                }
             }
 
             if (_cachedCam == null)
@@ -262,9 +274,63 @@ namespace Hotelium.Presentation.World
                 if (_statusBadge != null && _statusBadge.gameObject.activeSelf)
                 {
                     _statusBadge.transform.rotation = Quaternion.LookRotation(camForward, camUp);
-                    float floatOffset = 1.26f + Mathf.Sin(Time.time * 3.5f + _bobPhase) * 0.04f;
+                    float floatOffset = 1.18f + Mathf.Sin(Time.time * 3.5f + _bobPhase) * 0.04f;
                     _statusBadge.transform.localPosition = new Vector3(0f, floatOffset, 0f);
                 }
+            }
+        }
+
+        private void EnsureHumanoidPrefab(EmployeeRole role, int idHash)
+        {
+            string avatarName;
+            switch (role)
+            {
+                case EmployeeRole.Receptionist:
+                    avatarName = (Mathf.Abs(idHash) % 2 == 0) ? "Business_Female_01" : "Business_Male_01";
+                    break;
+                case EmployeeRole.Housekeeper:
+                    avatarName = (Mathf.Abs(idHash) % 2 == 0) ? "Chef_Female_01" : "Business_Female_02";
+                    break;
+                case EmployeeRole.MaintenanceTechnician:
+                    avatarName = "Security_Male_01";
+                    break;
+                default:
+                    avatarName = "Business_Male_02";
+                    break;
+            }
+
+            if (_humanoidRoot != null && _loadedAvatarName == avatarName)
+            {
+                if (_visualRoot != null) _visualRoot.gameObject.SetActive(false);
+                _humanoidRoot.SetActive(true);
+                return;
+            }
+
+            if (_humanoidRoot != null)
+            {
+                RoomPalette.SafeDestroy(_humanoidRoot);
+                _humanoidRoot = null;
+                _humanoidAnimator = null;
+                _loadedAvatarName = null;
+            }
+
+            GameObject prefab = Resources.Load<GameObject>("Visuals/Characters/" + avatarName);
+            if (prefab == null)
+            {
+                if (_visualRoot != null) _visualRoot.gameObject.SetActive(true);
+                return;
+            }
+
+            _humanoidRoot = Instantiate(prefab, transform, false);
+            _humanoidRoot.name = "HumanoidModel";
+            _humanoidRoot.transform.localPosition = new Vector3(0f, 0.056f, 0f);
+            _humanoidRoot.transform.localRotation = Quaternion.identity;
+            _humanoidAnimator = _humanoidRoot.GetComponentInChildren<Animator>();
+            _loadedAvatarName = avatarName;
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.gameObject.SetActive(false);
             }
         }
 

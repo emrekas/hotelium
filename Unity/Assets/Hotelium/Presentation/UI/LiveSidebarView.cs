@@ -275,8 +275,9 @@ namespace Hotelium.Presentation.UI
             UiFactory.ClearChildren(_tasksContainer);
             if (count == 0)
             {
-                Text empty = UiFactory.CreateLabel("Empty", _tasksContainer, "All caught up.", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleCenter);
-                UiFactory.SetLayout(empty.gameObject, prefHeight: 24f);
+                RectTransform emptyCard = UiFactory.CreateCard("EmptyTasksCard", _tasksContainer, UiTheme.BgCardAlt, UiTheme.BorderSubtle, new RectOffset(8, 8, 10, 10), 2f);
+                Text empty = UiFactory.CreateLabel("Empty", emptyCard, "All caught up — hotel running smoothly.", UiTheme.FontCaption, UiTheme.TextSecondary, TextAnchor.MiddleCenter, FontStyle.Normal, wrap: true);
+                UiFactory.SetLayout(empty.gameObject, minHeight: 28f, prefHeight: 28f);
                 return;
             }
 

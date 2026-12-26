@@ -161,11 +161,9 @@ namespace Hotelium.Presentation.UI
                 {
                     bool active = mode == _lensModes[i];
                     Color col = _lensColors[i];
-                    Color bg = active
-                        ? Color.Lerp(UiTheme.BgCard, col, 0.34f)
-                        : UiTheme.BtnNeutral;
-                    Color iconCol = active ? UiTheme.TextPrimary : col;
-                    Color border = active ? UiTheme.BorderAccent : UiTheme.BorderSubtle;
+                    Color bg = active ? UiTheme.AccentSoft : Color.clear;
+                    Color iconCol = active ? col : UiTheme.TextSecondary;
+                    Color border = active ? UiTheme.AccentPrimary : Color.clear;
                     UiFactory.SetButtonStyle(_lensButtons[i], bg, iconCol, border);
                 }
             }
@@ -175,18 +173,18 @@ namespace Hotelium.Presentation.UI
                 bool wallsOn = !wallsHidden;
                 UiFactory.SetButtonStyle(
                     _btnWalls,
-                    wallsOn ? UiTheme.AccentSoft : UiTheme.BtnNeutral,
+                    wallsOn ? UiTheme.AccentSoft : Color.clear,
                     wallsOn ? UiTheme.TextPrimary : UiTheme.TextMuted,
-                    wallsOn ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
+                    wallsOn ? UiTheme.AccentPrimary : Color.clear);
             }
 
             if (_btnLabels != null)
             {
                 UiFactory.SetButtonStyle(
                     _btnLabels,
-                    labelsVisible ? UiTheme.AccentSoft : UiTheme.BtnNeutral,
+                    labelsVisible ? UiTheme.AccentSoft : Color.clear,
                     labelsVisible ? UiTheme.TextPrimary : UiTheme.TextMuted,
-                    labelsVisible ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
+                    labelsVisible ? UiTheme.AccentPrimary : Color.clear);
             }
         }
 

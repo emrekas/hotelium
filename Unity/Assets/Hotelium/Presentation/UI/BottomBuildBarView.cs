@@ -90,7 +90,7 @@ namespace Hotelium.Presentation.UI
 
         private void BuildFloatingDock(RectTransform parent)
         {
-            RectTransform dock = UiFactory.CreatePanel("BottomFloatingDock", parent, UiTheme.BgPanelDark, UiTheme.BorderAccent, 1.5f, true, 16, true);
+            RectTransform dock = UiFactory.CreatePanel("BottomFloatingDock", parent, UiTheme.BgPanelDark, UiTheme.BorderStrong, 1f, true, 14, true);
             dock.anchorMin = new Vector2(0.5f, 0f);
             dock.anchorMax = new Vector2(0.5f, 0f);
             dock.pivot = new Vector2(0.5f, 0f);
@@ -102,7 +102,7 @@ namespace Hotelium.Presentation.UI
             dockCsf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             var outerVlg = dock.gameObject.AddComponent<HorizontalLayoutGroup>();
-            outerVlg.padding = new RectOffset(2, 2, 2, 2);
+            outerVlg.padding = new RectOffset(1, 1, 1, 1);
             outerVlg.childControlWidth = true;
             outerVlg.childControlHeight = true;
             outerVlg.childForceExpandWidth = false;
@@ -110,26 +110,15 @@ namespace Hotelium.Presentation.UI
 
             RectTransform fill = UiFactory.GetPanelFill(dock);
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(8, 8, 5, 5);
-            hlg.spacing = 6f;
+            hlg.padding = new RectOffset(7, 7, 5, 5);
+            hlg.spacing = 5f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // Subtle gold top trim bar along top edge of dock fill
-            RectTransform topTrim = UiFactory.CreateRect("GoldTopTrim", fill);
-            var trimLe = topTrim.gameObject.AddComponent<LayoutElement>();
-            trimLe.ignoreLayout = true;
-            topTrim.anchorMin = new Vector2(0f, 1f);
-            topTrim.anchorMax = new Vector2(1f, 1f);
-            topTrim.pivot = new Vector2(0.5f, 1f);
-            topTrim.offsetMin = new Vector2(14f, -2f);
-            topTrim.offsetMax = new Vector2(-14f, 0f);
-            UiFactory.AddImage(topTrim.gameObject, new Color(UiTheme.AccentGold.r, UiTheme.AccentGold.g, UiTheme.AccentGold.b, 0.55f), false);
-
-            // Build Drawer Toggle (chunky vertical tile)
+            // Build Drawer Toggle (clean Smartphone/BizMan dock tile)
             _btnBuildToggle = CreateDockButton(
                 fill,
                 "Dock_Build",
@@ -144,7 +133,7 @@ namespace Hotelium.Presentation.UI
                 out _buildIndicator,
                 out _buildActiveDot);
 
-            UiFactory.CreateDivider(fill, UiTheme.BorderStrong, 1f, false);
+            UiFactory.CreateDivider(fill, UiTheme.BorderSubtle, 1f, false);
 
             var labels = new[] { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals" };
             var keys = new[] { "F1", "F2", "F3", "F4", "F5", "F6" };
@@ -227,12 +216,12 @@ namespace Hotelium.Presentation.UI
             out Image alertDot)
         {
             RectTransform outer = UiFactory.CreateRect(name, parent);
-            Image borderImg = UiFactory.AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(10, 2), new Color(categoryColor.r, categoryColor.g, categoryColor.b, 0.45f), true);
+            Image borderImg = UiFactory.AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(9, 1), UiTheme.BorderSubtle, true);
             UiFactory.SetLayout(outer.gameObject, minWidth: width, prefWidth: width, minHeight: 58f, prefHeight: 58f);
 
             RectTransform fill = UiFactory.CreateRect("Fill", outer);
-            UiFactory.Stretch(fill, 1.5f, 1.5f, 1.5f, 1.5f);
-            Image fillImg = UiFactory.AddSlicedImage(fill.gameObject, UiSprites.RoundedButton(9), categoryBg, true);
+            UiFactory.Stretch(fill, 1f, 1f, 1f, 1f);
+            Image fillImg = UiFactory.AddSlicedImage(fill.gameObject, UiSprites.RoundedButton(8), UiTheme.BgCard, true);
 
             Button btn = outer.gameObject.AddComponent<Button>();
             btn.targetGraphic = fillImg;
@@ -240,31 +229,31 @@ namespace Hotelium.Presentation.UI
             btn.colors = new ColorBlock
             {
                 normalColor = Color.white,
-                highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f),
-                pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f),
+                highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f),
+                pressedColor = new Color(0.90f, 0.90f, 0.90f, 1f),
                 selectedColor = Color.white,
                 disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.7f),
                 colorMultiplier = 1f,
-                fadeDuration = 0.08f
+                fadeDuration = 0.06f
             };
             btn.onClick.AddListener(onClick);
             outer.gameObject.AddComponent<UiButtonJuice>();
 
-            // Centered top icon medallion (28x28px rounded squircle)
+            // Centered top icon well (neutral glass well, brightens with accent when active)
             RectTransform medallion = UiFactory.CreateRect("Medallion", fill);
             medallion.anchorMin = new Vector2(0.5f, 1f);
             medallion.anchorMax = new Vector2(0.5f, 1f);
             medallion.pivot = new Vector2(0.5f, 1f);
             medallion.sizeDelta = new Vector2(28f, 28f);
             medallion.anchoredPosition = new Vector2(0f, -6f);
-            UiFactory.AddSlicedImage(medallion.gameObject, UiSprites.RoundedCard(7), new Color(categoryColor.r, categoryColor.g, categoryColor.b, 0.22f), false);
+            UiFactory.AddSlicedImage(medallion.gameObject, UiSprites.RoundedCard(7), new Color(1f, 1f, 1f, 0.06f), false);
 
             RectTransform iconRt = UiFactory.CreateRect("Icon", medallion);
             UiFactory.Stretch(iconRt, 5f, 5f, 5f, 5f);
-            UiFactory.AddIconImage(iconRt.gameObject, icon, categoryColor, false);
+            UiFactory.AddIconImage(iconRt.gameObject, icon, UiTheme.TextSecondary, false);
 
-            // Short crisp label anchored below medallion
-            Text lbl = UiFactory.CreateLabel("Label", fill, label, 10, UiTheme.TextPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // Short crisp label anchored below icon well
+            Text lbl = UiFactory.CreateLabel("Label", fill, label, 10, UiTheme.TextSecondary, TextAnchor.MiddleCenter, FontStyle.Bold);
             lbl.verticalOverflow = VerticalWrapMode.Overflow;
             RectTransform lblRt = lbl.rectTransform;
             lblRt.anchorMin = new Vector2(0f, 0f);
@@ -273,29 +262,27 @@ namespace Hotelium.Presentation.UI
             lblRt.sizeDelta = new Vector2(-4f, 16f);
             lblRt.anchoredPosition = new Vector2(0f, 6f);
 
-            // Mini keycap pill top-left
+            // Understated flat muted hotkey hint top-left
             if (!string.IsNullOrEmpty(keyHint))
             {
-                RectTransform keyCap = UiFactory.CreatePanel("KeyCap", fill, UiTheme.BgPanelSolid, UiTheme.BorderSubtle, 1f, false, 4, false);
-                keyCap.anchorMin = new Vector2(0f, 1f);
-                keyCap.anchorMax = new Vector2(0f, 1f);
-                keyCap.pivot = new Vector2(0f, 1f);
-                keyCap.sizeDelta = new Vector2(keyHint.Length > 1 ? 20f : 14f, 13f);
-                keyCap.anchoredPosition = new Vector2(3f, -3f);
-
-                Text keyLbl = UiFactory.CreateLabel("KeyHint", UiFactory.GetPanelFill(keyCap), keyHint, 8, UiTheme.TextSecondary, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Text keyLbl = UiFactory.CreateLabel("KeyHint", fill, keyHint, 8, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
                 keyLbl.verticalOverflow = VerticalWrapMode.Overflow;
-                UiFactory.Stretch(keyLbl.rectTransform);
+                RectTransform keyRt = keyLbl.rectTransform;
+                keyRt.anchorMin = new Vector2(0f, 1f);
+                keyRt.anchorMax = new Vector2(0f, 1f);
+                keyRt.pivot = new Vector2(0f, 1f);
+                keyRt.sizeDelta = new Vector2(22f, 12f);
+                keyRt.anchoredPosition = new Vector2(5f, -4f);
             }
 
-            // Active gold indicator bar on bottom edge
+            // Clean Focus Blue active indicator bar on bottom edge
             RectTransform pill = UiFactory.CreateRect("ActivePill", fill);
             pill.anchorMin = new Vector2(0.5f, 0f);
             pill.anchorMax = new Vector2(0.5f, 0f);
             pill.pivot = new Vector2(0.5f, 0f);
-            pill.sizeDelta = new Vector2(42f, 3f);
+            pill.sizeDelta = new Vector2(36f, 2.5f);
             pill.anchoredPosition = new Vector2(0f, 2f);
-            bottomPill = UiFactory.AddSlicedImage(pill.gameObject, UiSprites.Pill(2), UiTheme.AccentGold, false);
+            bottomPill = UiFactory.AddSlicedImage(pill.gameObject, UiSprites.Pill(2), UiTheme.AccentPrimary, false);
             pill.gameObject.SetActive(false);
 
             // Alert dot top-right
@@ -303,8 +290,8 @@ namespace Hotelium.Presentation.UI
             dot.anchorMin = new Vector2(1f, 1f);
             dot.anchorMax = new Vector2(1f, 1f);
             dot.pivot = new Vector2(1f, 1f);
-            dot.sizeDelta = new Vector2(9f, 9f);
-            dot.anchoredPosition = new Vector2(-4f, -4f);
+            dot.sizeDelta = new Vector2(8f, 8f);
+            dot.anchoredPosition = new Vector2(-5f, -5f);
             alertDot = UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, UiTheme.Danger, false);
             dot.gameObject.SetActive(false);
 
@@ -319,7 +306,7 @@ namespace Hotelium.Presentation.UI
             Image borderImg = btn.GetComponent<Image>();
             if (borderImg != null)
             {
-                borderImg.color = active ? UiTheme.BorderAccent : new Color(accent.r, accent.g, accent.b, 0.45f);
+                borderImg.color = active ? UiTheme.AccentPrimary : UiTheme.BorderSubtle;
             }
 
             Transform fill = btn.transform.Find("Fill");
@@ -328,7 +315,7 @@ namespace Hotelium.Presentation.UI
                 Image fillImg = fill.GetComponent<Image>();
                 if (fillImg != null)
                 {
-                    fillImg.color = active ? Color.Lerp(idleBg, accent, 0.42f) : idleBg;
+                    fillImg.color = active ? UiTheme.AccentSoft : UiTheme.BgCard;
                 }
 
                 Transform medallion = fill.Find("Medallion");
@@ -338,8 +325,8 @@ namespace Hotelium.Presentation.UI
                     if (medBg != null)
                     {
                         medBg.color = active
-                            ? new Color(accent.r, accent.g, accent.b, 0.50f)
-                            : new Color(accent.r, accent.g, accent.b, 0.22f);
+                            ? new Color(accent.r, accent.g, accent.b, 0.22f)
+                            : new Color(1f, 1f, 1f, 0.06f);
                     }
 
                     Transform iconT = medallion.Find("Icon");
@@ -348,7 +335,7 @@ namespace Hotelium.Presentation.UI
                         Image iconImg = iconT.GetComponent<Image>();
                         if (iconImg != null)
                         {
-                            iconImg.color = active ? UiTheme.TextPrimary : accent;
+                            iconImg.color = active ? accent : UiTheme.TextSecondary;
                         }
                     }
                 }
@@ -359,7 +346,7 @@ namespace Hotelium.Presentation.UI
                     Text lbl = lblT.GetComponent<Text>();
                     if (lbl != null)
                     {
-                        lbl.color = active ? UiTheme.TextPrimary : new Color(0.92f, 0.92f, 0.90f, 0.95f);
+                        lbl.color = active ? UiTheme.TextPrimary : UiTheme.TextSecondary;
                     }
                 }
             }
@@ -813,7 +800,7 @@ namespace Hotelium.Presentation.UI
             }
             else if (active)
             {
-                UiFactory.SetButtonStyle(btn, UiTheme.AccentActive, UiTheme.TextPrimary, UiTheme.BorderAccent);
+                UiFactory.SetButtonStyle(btn, UiTheme.AccentSoft, UiTheme.TextPrimary, UiTheme.AccentPrimary);
             }
             else
             {
