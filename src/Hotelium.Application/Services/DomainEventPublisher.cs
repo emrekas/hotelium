@@ -147,6 +147,8 @@ namespace Hotelium.Application.Services
                     ? $"{e.InspectionType} violation auto-cleared."
                     : $"{e.InspectionType} violation remediated ({e.RemediationCost:0.##}).";
                 case RoomRenovatedEvent e: return $"Renovated room ({e.Cost.ToDisplayString()}, quality boost until Day {e.BoostUntilDayNumber}).";
+                case MentorMissionCompletedEvent e: return $"MENTOR GOAL READY: {e.Title} (claim \u20AC{e.CashReward:0} + {e.PrestigeReward} Prestige).";
+                case MentorMissionClaimedEvent e: return $"Claimed mentor goal '{e.Title}' (+\u20AC{e.CashReward:0}, +{e.PrestigeReward} Prestige).";
                 default: return evt.GetType().Name;
             }
         }

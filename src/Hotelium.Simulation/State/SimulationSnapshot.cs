@@ -116,6 +116,7 @@ namespace Hotelium.Simulation.State
         public List<RivalHotelState> Rivals { get; set; }
         public MacroEconomyState MacroEconomy { get; set; }
         public ComplianceState Compliance { get; set; }
+        public MentorMissionState MentorMissions { get; set; }
 
         public SimulationWorldSnapshot(
             Hotel hotel,
@@ -140,7 +141,8 @@ namespace Hotelium.Simulation.State
             List<RoomBlueprint>? roomTemplates = null,
             List<RivalHotelState>? rivals = null,
             MacroEconomyState? macroEconomy = null,
-            ComplianceState? compliance = null)
+            ComplianceState? compliance = null,
+            MentorMissionState? mentorMissions = null)
         {
             Hotel = hotel;
             FloorGrid = floorGrid;
@@ -165,6 +167,7 @@ namespace Hotelium.Simulation.State
             Rivals = rivals ?? new List<RivalHotelState>();
             MacroEconomy = macroEconomy ?? new MacroEconomyState();
             Compliance = compliance ?? new ComplianceState();
+            MentorMissions = mentorMissions ?? new MentorMissionState();
         }
     }
 

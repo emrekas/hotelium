@@ -28,11 +28,14 @@ namespace Hotelium.Presentation.UI
 
         private HoteliumUiRoot _root;
         private GameObject _backdropGo;
+        private Text _titleLabel;
 
         private SourceTab _activeTab = SourceTab.LocalDemo;
-        private PropertyStartMode _startMode = PropertyStartMode.AutoPlaceImportedRooms;
+        private PropertyStartMode _startMode = PropertyStartMode.EmptyGridWithStarterStub;
         private DifficultyPreset _selectedDifficulty = DifficultyPreset.Normal;
         private bool _isBusy;
+        private bool _fromMainMenu;
+        private Action _onClosedWithoutStart;
 
         private Button _btnStartEmpty;
         private Button _btnStartAuto;
@@ -84,8 +87,9 @@ namespace Hotelium.Presentation.UI
 
             // Header
             RectTransform header = UiFactory.CreateRow("Header", col, 8f);
-            Text title = UiFactory.CreateLabel("Title", header, "PROPERTY BROWSER", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
+            _titleLabel = UiFactory.CreateLabel("Title", header, "PROPERTY BROWSER", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _titleLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 34f);
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 90f, 28f);
 
             // Start mode selector
@@ -93,8 +97,8 @@ namespace Hotelium.Presentation.UI
             Text modeLbl = UiFactory.CreateLabel("ModeLbl", modeCard, "Floor Start Mode:", UiTheme.FontSmall, UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(modeLbl.gameObject, minWidth: 130f, prefWidth: 136f, prefHeight: 26f);
 
-            _btnStartEmpty = UiFactory.CreateButton("ModeEmpty", modeCard, "Empty Grid + Starter Stub", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetStartMode(PropertyStartMode.EmptyGridWithStarterStub), 11, 210f, 26f);
-            _btnStartAuto = UiFactory.CreateButton("ModeAuto", modeCard, "Auto-Place + Starter Team", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetStartMode(PropertyStartMode.AutoPlaceImportedRooms), 11, 226f, 26f, UiTheme.BorderAccent);
+            _btnStartEmpty = UiFactory.CreateButton("ModeEmpty", modeCard, "Start From Scratch (Recommended)", UiTheme.AccentActive, UiTheme.TextPrimary, () => SetStartMode(PropertyStartMode.EmptyGridWithStarterStub), 11, 240f, 26f, UiTheme.BorderAccent);
+            _btnStartAuto = UiFactory.CreateButton("ModeAuto", modeCard, "Pre-Built Hotel (Sandbox)", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetStartMode(PropertyStartMode.AutoPlaceImportedRooms), 11, 206f, 26f);
 
             // Difficulty Preset Selector (4 chips + one-line knob summary)
             RectTransform diffCard = UiFactory.CreateCard("DifficultyCard", col, UiTheme.BgCard, UiTheme.BorderCard, new RectOffset(10, 10, 8, 8), 5f);
@@ -246,22 +250,51 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(scroll.gameObject, flexHeight: 1f);
         }
 
-        public void Open()
+        public void Open(bool fromMainMenu = false, Action onClosedWithoutStart = null)
         {
             if (_backdropGo == null) return;
+            _fromMainMenu = fromMainMenu;
+            _onClosedWithoutStart = onClosedWithoutStart;
+            if (_titleLabel != null)
+            {
+                _titleLabel.text = fromMainMenu ? "NEW GAME  \u00B7  SELECT PROPERTY" : "PROPERTY BROWSER & IMPORT";
+            }
+
             _backdropGo.SetActive(true);
+            _backdropGo.transform.SetAsLastSibling();
             if (_activeTab == SourceTab.Cached)
             {
                 RefreshCachedList();
             }
+
+            if (_root != null) _root.SyncInputBlocking();
         }
 
         public void Close()
         {
-            if (_backdropGo != null && _backdropGo.activeSelf)
+            CloseInternal(startedGame: false);
+        }
+
+        private void CloseInternal(bool startedGame)
+        {
+            bool wasOpen = _backdropGo != null && _backdropGo.activeSelf;
+            if (wasOpen)
             {
                 _backdropGo.SetActive(false);
-                if (_root != null) _root.RefreshAll();
+            }
+
+            Action cb = _onClosedWithoutStart;
+            _onClosedWithoutStart = null;
+
+            if (wasOpen && !startedGame && cb != null)
+            {
+                cb();
+            }
+
+            if (_root != null)
+            {
+                _root.SyncInputBlocking();
+                _root.RefreshAll();
             }
         }
 
@@ -353,8 +386,9 @@ namespace Hotelium.Presentation.UI
                 return;
             }
 
+            CloseInternal(startedGame: true);
+            _root.EnterGameplayFromMenu(keepCurrentSpeed: true);
             _root.ShowToast("Loaded demo property " + propertyId + ".", ToastSeverity.Success);
-            Close();
             _root.NotifyStateChanged();
         }
 
@@ -530,8 +564,9 @@ namespace Hotelium.Presentation.UI
                     return;
                 }
 
+                CloseInternal(startedGame: true);
+                _root.EnterGameplayFromMenu(keepCurrentSpeed: true);
                 _root.ShowToast("Imported & started " + imp.Value.Name + ".", ToastSeverity.Success);
-                Close();
                 _root.NotifyStateChanged();
             }
             catch (Exception ex)
@@ -609,8 +644,9 @@ namespace Hotelium.Presentation.UI
                     return;
                 }
 
+                CloseInternal(startedGame: true);
+                _root.EnterGameplayFromMenu(keepCurrentSpeed: true);
                 _root.ShowToast("Started offline from cache: " + loadRes.Value.Name, ToastSeverity.Success);
-                Close();
                 _root.NotifyStateChanged();
             }
             catch (Exception ex)

@@ -32,7 +32,7 @@ namespace Hotelium.Presentation.UI
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
-            modal.sizeDelta = new Vector2(560f, 410f);
+            modal.sizeDelta = new Vector2(620f, 410f);
 
             RectTransform fill = UiFactory.GetPanelFill(modal);
             RectTransform col = UiFactory.CreateColumn("Layout", fill, 14f, new RectOffset(26, 26, 22, 22));
@@ -57,12 +57,14 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(sp.gameObject, flexHeight: 1f);
 
             RectTransform btnRow = UiFactory.CreateRow("Actions", col, 8f, TextAnchor.MiddleCenter);
-            Button btnRestart = UiFactory.CreateButton("Restart", btnRow, "Restart Property", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnRestartClicked, 12, 160f, 36f, UiTheme.Success);
+            Button btnRestart = UiFactory.CreateButton("Restart", btnRow, "Restart Property", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnRestartClicked, 12, 145f, 36f, UiTheme.Success);
             UiFactory.SetLayout(btnRestart.gameObject, flexWidth: 1f);
-            Button btnLoad = UiFactory.CreateButton("LoadSave", btnRow, "Load Save", UiTheme.AccentActive, UiTheme.TextPrimary, OnLoadSaveClicked, 12, 130f, 36f, UiTheme.BorderAccent);
+            Button btnLoad = UiFactory.CreateButton("LoadSave", btnRow, "Load Save", UiTheme.AccentActive, UiTheme.TextPrimary, OnLoadSaveClicked, 12, 115f, 36f, UiTheme.BorderAccent);
             UiFactory.SetLayout(btnLoad.gameObject, flexWidth: 1f);
-            Button btnSwitch = UiFactory.CreateButton("SwitchProp", btnRow, "Switch Property", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSwitchPropertyClicked, 12, 148f, 36f);
+            Button btnSwitch = UiFactory.CreateButton("SwitchProp", btnRow, "Switch Property", UiTheme.BtnNeutral, UiTheme.TextPrimary, OnSwitchPropertyClicked, 12, 135f, 36f);
             UiFactory.SetLayout(btnSwitch.gameObject, flexWidth: 1f);
+            Button btnMainMenu = UiFactory.CreateButton("MainMenu", btnRow, "Main Menu", UiTheme.WarningBtn, UiTheme.TextPrimary, OnMainMenuClicked, 12, 115f, 36f, UiTheme.Warning);
+            UiFactory.SetLayout(btnMainMenu.gameObject, flexWidth: 1f);
 
             _backdropGo.SetActive(false);
         }
@@ -83,6 +85,7 @@ namespace Hotelium.Presentation.UI
             }
 
             _backdropGo.SetActive(true);
+            _backdropGo.transform.SetAsLastSibling();
             KpiSummaryDto kpi = game.GetKpiSummary();
             DifficultyPreset diff = kpi != null ? kpi.Difficulty : DifficultyPreset.Normal;
             if (_difficultyBadge != null)
@@ -144,6 +147,12 @@ namespace Hotelium.Presentation.UI
         {
             _backdropGo.SetActive(false);
             _root.OpenPropertyBrowser();
+        }
+
+        private void OnMainMenuClicked()
+        {
+            _backdropGo.SetActive(false);
+            _root.ReturnToMainMenu();
         }
     }
 }

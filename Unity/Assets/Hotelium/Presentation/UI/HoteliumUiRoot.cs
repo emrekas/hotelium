@@ -11,6 +11,7 @@ using Hotelium.Presentation.Bootstrap;
 using Hotelium.Presentation.Build;
 using Hotelium.Presentation.Camera;
 using Hotelium.Presentation.World;
+using Hotelium.Simulation.Clock;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -51,12 +52,16 @@ namespace Hotelium.Presentation.UI
 
         private Canvas _canvas;
         private RectTransform _canvasRoot;
+        private RectTransform _gameplayHudRoot;
 
         private TopKpiBarView _topBar;
         private BottomBuildBarView _bottomBar;
         private EventTickerView _eventTicker;
         private EventBannerView _eventBanner;
         private LiveSidebarView _liveSidebar;
+        private WorldLensBarView _worldLensBar;
+        private UiTooltipView _tooltipView;
+        private MentorMissionCardView _mentorMissionCard;
 
         private RoomInspectorPanel _roomInspector;
         private EmployeeInspectorPanel _employeeInspector;
@@ -79,12 +84,17 @@ namespace Hotelium.Presentation.UI
         private GameOverModal _gameOverModal;
         private NightReportModal _nightReportModal;
         private CreditsModal _creditsModal;
+        private MainMenuView _mainMenuView;
+        private PauseSettingsModal _pauseSettingsModal;
 
         private NotificationQueueView _notificationQueue;
         private readonly List<IDisposable> _eventSubscriptions = new List<IDisposable>();
         private IGameApplicationService _boundGame;
         private SaveRecoveryInfoDto _autoOpenedRecoveryRef;
         private bool _uiBuilt;
+        private bool _inMainMenu;
+        private bool _hasPrePauseSpeed;
+        private SimulationSpeed _prePauseSpeed = SimulationSpeed.Normal1x;
 
         private PlacedRoomId? _overrideRoomId;
         private EmployeeId? _selectedEmployeeId;
@@ -96,6 +106,8 @@ namespace Hotelium.Presentation.UI
         public OverlayController OverlayController { get { return _overlayController; } }
         public IsometricCameraController CameraController { get { return _cameraController; } }
         public IGameApplicationService Game { get { return _bootstrap != null ? _bootstrap.Game : null; } }
+        public bool IsInMainMenu { get { return _inMainMenu; } }
+        public bool IsPauseMenuOpen { get { return _pauseSettingsModal != null && _pauseSettingsModal.IsOpen; } }
 
         private void Awake()
         {
@@ -162,7 +174,18 @@ namespace Hotelium.Presentation.UI
         private void Start()
         {
             TryBindGameEvents();
-            RefreshAll();
+            if (_bootstrap != null && _bootstrap.StartInMainMenu)
+            {
+                ShowMainMenu(resetDemoWorld: false);
+            }
+            else
+            {
+                _inMainMenu = false;
+                if (_gameplayHudRoot != null) _gameplayHudRoot.gameObject.SetActive(true);
+                if (_mainMenuView != null) _mainMenuView.Hide();
+                SyncInputBlocking();
+                RefreshAll();
+            }
         }
 
         private void Update()
@@ -172,7 +195,9 @@ namespace Hotelium.Presentation.UI
                 TryBindGameEvents();
             }
 
-            if (!SimulationHost.IsTextInputFocused())
+            SyncInputBlocking();
+
+            if (!_inMainMenu && !IsAnyModalOpen() && !SimulationHost.IsTextInputFocused())
             {
                 if (Input.GetKeyDown(KeyCode.F1)) ToggleManagementTab(ManagementTab.Finance);
                 else if (Input.GetKeyDown(KeyCode.F2)) ToggleManagementTab(ManagementTab.Market);
@@ -213,12 +238,15 @@ namespace Hotelium.Presentation.UI
             canvasGo.AddComponent<GraphicRaycaster>();
             _canvasRoot = canvasGo.GetComponent<RectTransform>();
 
-            // Persistent HUD layers
+            _gameplayHudRoot = UiFactory.CreateRect("GameplayHudRoot", _canvasRoot);
+            UiFactory.Stretch(_gameplayHudRoot);
+
+            // Persistent HUD layers (all grouped under _gameplayHudRoot so Main Menu hides cleanly)
             _topBar = gameObject.AddComponent<TopKpiBarView>();
-            _topBar.Initialize(this, _canvasRoot);
+            _topBar.Initialize(this, _gameplayHudRoot);
 
             _bottomBar = gameObject.AddComponent<BottomBuildBarView>();
-            _bottomBar.Initialize(this, _canvasRoot);
+            _bottomBar.Initialize(this, _gameplayHudRoot);
             _bottomBar.OnBuildTrayChanged += open =>
             {
                 if (open && _activeTab != ManagementTab.None)
@@ -229,36 +257,47 @@ namespace Hotelium.Presentation.UI
 
             // Live Ticker (bottom-left above build dock)
             _eventTicker = gameObject.AddComponent<EventTickerView>();
-            _eventTicker.Initialize(this, _canvasRoot);
+            _eventTicker.Initialize(this, _gameplayHudRoot);
             _eventTicker.OnHeightChanged += _ => UpdateOverlayPositions();
 
             // Live right-side sidebar rail
             _liveSidebar = gameObject.AddComponent<LiveSidebarView>();
-            _liveSidebar.Initialize(this, _canvasRoot);
+            _liveSidebar.Initialize(this, _gameplayHudRoot);
             _liveSidebar.OnLayoutChanged += UpdateOverlayPositions;
+
+            // Bottom-right persistent MGT2 world lens & view toggle pod
+            _worldLensBar = gameObject.AddComponent<WorldLensBarView>();
+            _worldLensBar.Initialize(this, _gameplayHudRoot);
 
             // Contextual bottom-left inspectors (positioned directly above EventTicker)
             _roomInspector = gameObject.AddComponent<RoomInspectorPanel>();
-            _roomInspector.Initialize(this, _canvasRoot);
+            _roomInspector.Initialize(this, _gameplayHudRoot);
 
             _employeeInspector = gameObject.AddComponent<EmployeeInspectorPanel>();
-            _employeeInspector.Initialize(this, _canvasRoot);
+            _employeeInspector.Initialize(this, _gameplayHudRoot);
 
             _guestInspector = gameObject.AddComponent<GuestInspectorPanel>();
-            _guestInspector.Initialize(this, _canvasRoot);
+            _guestInspector.Initialize(this, _gameplayHudRoot);
 
             // Management slide-in drawer (right side, hides LiveSidebar while open)
-            BuildManagementDrawer(_canvasRoot);
+            BuildManagementDrawer(_gameplayHudRoot);
 
             // Top-center Event / Milestone Banner
             _eventBanner = gameObject.AddComponent<EventBannerView>();
-            _eventBanner.Initialize(_canvasRoot);
+            _eventBanner.Initialize(_gameplayHudRoot);
+
+            // Top-left collapsible Mentor Mission card (Big Ambitions pacing hook)
+            _mentorMissionCard = gameObject.AddComponent<MentorMissionCardView>();
+            _mentorMissionCard.Initialize(this, _gameplayHudRoot);
 
             // Actionable Notification Queue anchored top-right below top bar (max 4 visible)
             _notificationQueue = gameObject.AddComponent<NotificationQueueView>();
-            _notificationQueue.Initialize(this, _canvasRoot);
+            _notificationQueue.Initialize(this, _gameplayHudRoot);
 
-            // Modal overlays (drawn above HUD & drawer)
+            // Main Menu & Modal overlays (drawn directly under _canvasRoot, above HUD & drawer)
+            _mainMenuView = gameObject.AddComponent<MainMenuView>();
+            _mainMenuView.Initialize(this, _canvasRoot);
+
             _propertyBrowserModal = gameObject.AddComponent<PropertyBrowserModal>();
             _propertyBrowserModal.Initialize(this, _canvasRoot);
 
@@ -271,8 +310,15 @@ namespace Hotelium.Presentation.UI
             _creditsModal = gameObject.AddComponent<CreditsModal>();
             _creditsModal.Initialize(_canvasRoot);
 
+            _pauseSettingsModal = gameObject.AddComponent<PauseSettingsModal>();
+            _pauseSettingsModal.Initialize(this, _canvasRoot);
+
             _gameOverModal = gameObject.AddComponent<GameOverModal>();
             _gameOverModal.Initialize(this, _canvasRoot);
+
+            // Global floating hover tooltip (always drawn above HUD & modals)
+            _tooltipView = gameObject.AddComponent<UiTooltipView>();
+            _tooltipView.Initialize(_canvasRoot);
 
             UpdateOverlayPositions();
         }
@@ -546,26 +592,32 @@ namespace Hotelium.Presentation.UI
 
         public void OpenPropertyBrowser()
         {
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
             if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
             if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
             if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
             _propertyBrowserModal.Open();
+            SyncInputBlocking();
         }
 
         public void OpenSaveLoadModal()
         {
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
             if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
             if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
             _saveLoadModal.Open();
+            SyncInputBlocking();
         }
 
         public void OpenNightReportModal(int? dayNumber = null)
         {
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
             if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
             if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
             if (_nightReportModal != null) _nightReportModal.Open(dayNumber);
+            SyncInputBlocking();
         }
 
         public void OpenCreditsModal()
@@ -574,6 +626,211 @@ namespace Hotelium.Presentation.UI
             if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
             if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
             if (_creditsModal != null) _creditsModal.Open();
+            SyncInputBlocking();
+        }
+
+        public void ShowMainMenu(bool resetDemoWorld = false)
+        {
+            _inMainMenu = true;
+            _hasPrePauseSpeed = false;
+
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
+            if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
+            if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
+            if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            if (_topBar != null && _topBar.IsToolsOpen) _topBar.CloseToolsPopover();
+            if (_bottomBar != null)
+            {
+                _bottomBar.CloseBlueprintsPopup();
+                _bottomBar.CloseBuildTray();
+            }
+
+            CloseDrawer();
+            CloseContextualInspectors();
+            if (_buildTool != null) _buildTool.CancelBuildTool();
+            if (_notificationQueue != null) _notificationQueue.ClearAll();
+
+            if (resetDemoWorld && _bootstrap != null)
+            {
+                _bootstrap.SwitchProvider(false);
+                _bootstrap.StartLocalDemoGame(
+                    _bootstrap.DefaultDemoPropertyId,
+                    42UL,
+                    PropertyStartMode.AutoPlaceImportedRooms,
+                    SimulationSpeed.Paused,
+                    _bootstrap.DefaultDifficulty);
+            }
+            else if (Game != null && Game.HasActiveGame)
+            {
+                Game.SetSpeed(SimulationSpeed.Paused);
+            }
+
+            if (_gameplayHudRoot != null) _gameplayHudRoot.gameObject.SetActive(false);
+            if (_gameOverModal != null) _gameOverModal.Refresh(null);
+            if (_mainMenuView != null) _mainMenuView.Show();
+
+            SyncInputBlocking();
+        }
+
+        public void EnterGameplayFromMenu(bool keepCurrentSpeed = true)
+        {
+            bool wasInMainMenu = _inMainMenu;
+            _inMainMenu = false;
+            _hasPrePauseSpeed = false;
+
+            if (_mainMenuView != null) _mainMenuView.Hide();
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
+            if (_gameplayHudRoot != null) _gameplayHudRoot.gameObject.SetActive(true);
+
+            if (wasInMainMenu && !keepCurrentSpeed && Game != null && Game.HasActiveGame)
+            {
+                Game.SetSpeed(SimulationSpeed.Normal1x);
+            }
+
+            SyncInputBlocking();
+            RefreshAll();
+        }
+
+        public void OpenPauseMenu()
+        {
+            if (_inMainMenu || _pauseSettingsModal == null) return;
+            if (_gameOverModal != null && _gameOverModal.IsOpen) return;
+
+            if (_topBar != null && _topBar.IsToolsOpen) _topBar.CloseToolsPopover();
+            if (_bottomBar != null && _bottomBar.IsBlueprintsOpen) _bottomBar.CloseBlueprintsPopup();
+
+            if (!_pauseSettingsModal.IsOpen)
+            {
+                if (Game != null && Game.HasActiveGame)
+                {
+                    KpiSummaryDto kpi = Game.GetKpiSummary();
+                    _prePauseSpeed = kpi != null ? kpi.SimulationSpeed : SimulationSpeed.Normal1x;
+                    _hasPrePauseSpeed = true;
+                    Game.SetSpeed(SimulationSpeed.Paused);
+                }
+                else
+                {
+                    _hasPrePauseSpeed = false;
+                }
+            }
+
+            _pauseSettingsModal.OpenAsPauseMenu();
+            SyncInputBlocking();
+        }
+
+        private void ReopenPauseMenu()
+        {
+            if (_inMainMenu || _pauseSettingsModal == null) return;
+            _pauseSettingsModal.OpenAsPauseMenu();
+            SyncInputBlocking();
+        }
+
+        public void ResumeFromPauseMenu()
+        {
+            if (_pauseSettingsModal != null)
+            {
+                _pauseSettingsModal.Close(false);
+            }
+
+            if (_hasPrePauseSpeed && Game != null && Game.HasActiveGame)
+            {
+                Game.SetSpeed(_prePauseSpeed);
+            }
+
+            _hasPrePauseSpeed = false;
+            SyncInputBlocking();
+            RefreshAll();
+        }
+
+        public void OpenSettingsFromMainMenu()
+        {
+            if (_pauseSettingsModal == null) return;
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            _pauseSettingsModal.OpenAsSettingsOnly(() => SyncInputBlocking());
+            SyncInputBlocking();
+        }
+
+        public void OpenNewGameFromMainMenu()
+        {
+            if (_propertyBrowserModal == null) return;
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            _propertyBrowserModal.Open(fromMainMenu: true, onClosedWithoutStart: () =>
+            {
+                if (_inMainMenu && _mainMenuView != null) _mainMenuView.Show();
+                SyncInputBlocking();
+            });
+            SyncInputBlocking();
+        }
+
+        public void OpenLoadGameFromMainMenu()
+        {
+            if (_saveLoadModal == null) return;
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            _saveLoadModal.Open(allowSave: false, onClosedWithoutLoad: () =>
+            {
+                if (_inMainMenu && _mainMenuView != null) _mainMenuView.Show();
+                SyncInputBlocking();
+            });
+            SyncInputBlocking();
+        }
+
+        public void OpenSaveLoadFromPause()
+        {
+            if (_saveLoadModal == null) return;
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
+            _saveLoadModal.Open(allowSave: true, onClosedWithoutLoad: () =>
+            {
+                if (!_inMainMenu) ReopenPauseMenu();
+            });
+            SyncInputBlocking();
+        }
+
+        public void OpenPropertyBrowserFromPause()
+        {
+            if (_propertyBrowserModal == null) return;
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
+            _propertyBrowserModal.Open(fromMainMenu: false, onClosedWithoutStart: () =>
+            {
+                if (!_inMainMenu) ReopenPauseMenu();
+            });
+            SyncInputBlocking();
+        }
+
+        public void ReturnToMainMenu()
+        {
+            ShowMainMenu(resetDemoWorld: true);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            UnityEngine.Application.Quit();
+#endif
+        }
+
+        private bool IsAnyModalOpen()
+        {
+            return (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
+                   (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
+                   (_nightReportModal != null && _nightReportModal.IsOpen) ||
+                   (_creditsModal != null && _creditsModal.IsOpen) ||
+                   (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) ||
+                   (_gameOverModal != null && _gameOverModal.IsOpen);
+        }
+
+        public void SyncInputBlocking()
+        {
+            bool blocked = _inMainMenu || IsAnyModalOpen();
+            if (_simulationHost != null) _simulationHost.SetGameplayBlocked(blocked);
+            if (_cameraController != null)
+            {
+                _cameraController.SetInputBlocked(blocked);
+                _cameraController.SetMenuOrbitMode(_inMainMenu);
+            }
+            if (_buildTool != null) _buildTool.SetInputBlocked(blocked);
         }
 
         public void CycleOverlayMode()
@@ -591,6 +848,10 @@ namespace Hotelium.Presentation.UI
             if (_overlayController != null)
             {
                 _overlayController.ToggleWalls();
+                if (_worldLensBar != null)
+                {
+                    _worldLensBar.Refresh(_overlayController.CurrentMode, _overlayController.WallsHidden, _overlayController.LabelsVisible);
+                }
             }
         }
 
@@ -599,6 +860,10 @@ namespace Hotelium.Presentation.UI
             if (_overlayController != null)
             {
                 _overlayController.ToggleLabels();
+                if (_worldLensBar != null)
+                {
+                    _worldLensBar.Refresh(_overlayController.CurrentMode, _overlayController.WallsHidden, _overlayController.LabelsVisible);
+                }
             }
         }
 
@@ -615,6 +880,13 @@ namespace Hotelium.Presentation.UI
         public void RefreshAll()
         {
             if (!_uiBuilt) return;
+            if (_inMainMenu)
+            {
+                if (_gameOverModal != null) _gameOverModal.Refresh(null);
+                if (_mainMenuView != null) _mainMenuView.RefreshContinueSlot();
+                return;
+            }
+
             IGameApplicationService game = Game;
 
             _topBar.Refresh(game, _activeTab, CurrentOverlayMode());
@@ -622,6 +894,11 @@ namespace Hotelium.Presentation.UI
             _eventTicker.Refresh(game);
             _eventBanner.PollState(game);
             _liveSidebar.Refresh(game);
+            if (_worldLensBar != null && _overlayController != null)
+            {
+                _worldLensBar.Refresh(_overlayController.CurrentMode, _overlayController.WallsHidden, _overlayController.LabelsVisible);
+            }
+            if (_mentorMissionCard != null) _mentorMissionCard.Refresh(game);
 
             // Refresh only whichever contextual inspector is active (mutually exclusive)
             if (_selectedEmployeeId.HasValue)
@@ -669,7 +946,8 @@ namespace Hotelium.Presentation.UI
             bool otherModalOpen = (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
                                   (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
                                   (_nightReportModal != null && _nightReportModal.IsOpen) ||
-                                  (_creditsModal != null && _creditsModal.IsOpen);
+                                  (_creditsModal != null && _creditsModal.IsOpen) ||
+                                  (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen);
             if (!otherModalOpen)
             {
                 _gameOverModal.Refresh(game);
@@ -694,6 +972,7 @@ namespace Hotelium.Presentation.UI
 
         public void ShowToast(string message, ToastSeverity severity = ToastSeverity.Info, float durationSeconds = 4.2f)
         {
+            if (_inMainMenu) return;
             if (_notificationQueue != null)
             {
                 _notificationQueue.PushGeneralToast(message, severity, durationSeconds);
@@ -702,6 +981,7 @@ namespace Hotelium.Presentation.UI
 
         private void HandleAutoPauseTriggered(TickResultDto result)
         {
+            if (_inMainMenu) return;
             if (_notificationQueue != null)
             {
                 if (result != null && result.CriticalAlerts != null && result.CriticalAlerts.Count > 0)
@@ -730,6 +1010,7 @@ namespace Hotelium.Presentation.UI
             bool overdraftVisible = _topBar != null && _topBar.IsOverdraftBannerVisible;
             if (_eventBanner != null) _eventBanner.SetOverdraftVisible(overdraftVisible);
             if (_liveSidebar != null) _liveSidebar.SetOverdraftVisible(overdraftVisible);
+            if (_mentorMissionCard != null) _mentorMissionCard.SetOverdraftVisible(overdraftVisible);
 
             // Position bottom-left contextual inspectors directly above EventTickerView
             float tickerH = _eventTicker != null ? _eventTicker.CurrentHeight : UiTheme.EventTickerExpandedHeight;
@@ -749,39 +1030,68 @@ namespace Hotelium.Presentation.UI
 
         private void HandleEscapePressed()
         {
-            if (_topBar != null && _topBar.IsToolsOpen)
-            {
-                _topBar.CloseToolsPopover();
-                return;
-            }
-
+            // 1. Top-most modals first
             if (_creditsModal != null && _creditsModal.IsOpen)
             {
                 _creditsModal.Close();
+                SyncInputBlocking();
                 return;
             }
 
             if (_nightReportModal != null && _nightReportModal.IsOpen)
             {
                 _nightReportModal.Close();
+                SyncInputBlocking();
                 return;
             }
 
             if (_saveLoadModal != null && _saveLoadModal.IsOpen)
             {
                 _saveLoadModal.Close();
+                SyncInputBlocking();
                 return;
             }
 
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen)
             {
                 _propertyBrowserModal.Close();
+                SyncInputBlocking();
+                return;
+            }
+
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen)
+            {
+                if (_pauseSettingsModal.IsPauseMode)
+                {
+                    ResumeFromPauseMenu();
+                }
+                else
+                {
+                    _pauseSettingsModal.Close();
+                    SyncInputBlocking();
+                }
+
+                return;
+            }
+
+            if (_inMainMenu) return;
+            if (_gameOverModal != null && _gameOverModal.IsOpen) return;
+
+            // 2. Popovers and active tools
+            if (_topBar != null && _topBar.IsToolsOpen)
+            {
+                _topBar.CloseToolsPopover();
                 return;
             }
 
             if (_bottomBar != null && _bottomBar.IsBlueprintsOpen)
             {
                 _bottomBar.CloseBlueprintsPopup();
+                return;
+            }
+
+            if (_buildTool != null && _buildTool.TryHandleEscape())
+            {
                 return;
             }
 
@@ -797,6 +1107,7 @@ namespace Hotelium.Presentation.UI
                 return;
             }
 
+            // 3. Contextual inspectors
             if (_selectedEmployeeId.HasValue)
             {
                 ClearEmployeeSelection();
@@ -819,7 +1130,11 @@ namespace Hotelium.Presentation.UI
             if (_roomInspector != null && _roomInspector.IsOpen && _buildTool != null)
             {
                 _buildTool.ClearSelection();
+                return;
             }
+
+            // 4. Clean gameplay -> open Pause + Settings menu
+            OpenPauseMenu();
         }
 
         private void HandleGameInitialized(IGameApplicationService game)
@@ -827,7 +1142,15 @@ namespace Hotelium.Presentation.UI
             CloseContextualInspectors();
             if (_notificationQueue != null) _notificationQueue.ClearAll();
             TryBindGameEvents();
-            RefreshAll();
+            if (_inMainMenu)
+            {
+                if (_mainMenuView != null) _mainMenuView.RefreshContinueSlot();
+                SyncInputBlocking();
+            }
+            else
+            {
+                RefreshAll();
+            }
         }
 
         private void HandleRoomSelected(PlacedRoomId? id)
@@ -902,6 +1225,10 @@ namespace Hotelium.Presentation.UI
         private void HandleOverlayChanged(OverlayMode mode)
         {
             _topBar.Refresh(Game, _activeTab, mode);
+            if (_worldLensBar != null && _overlayController != null)
+            {
+                _worldLensBar.Refresh(mode, _overlayController.WallsHidden, _overlayController.LabelsVisible);
+            }
         }
 
         private OverlayMode CurrentOverlayMode()
@@ -1108,6 +1435,51 @@ namespace Hotelium.Presentation.UI
 
             _eventSubscriptions.Add(bus.Subscribe<GameLoadedEvent>(e =>
                 ShowToast("Loaded '" + e.SlotId + "' (Day " + e.DayNumber + ").", ToastSeverity.Success, 3.5f)));
+
+            _eventSubscriptions.Add(bus.Subscribe<MentorMissionCompletedEvent>(e =>
+            {
+                if (Hotelium.Presentation.Audio.HoteliumAudioManager.Instance != null)
+                {
+                    Hotelium.Presentation.Audio.HoteliumAudioManager.Instance.PlayCue("checkin_bell", 0.03f);
+                }
+                ShowToast("Goal ready to claim: " + e.Title, ToastSeverity.Success, 4.0f);
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<MentorMissionClaimedEvent>(e =>
+            {
+                ShowToast("Claimed '" + e.Title + "' (+\u20AC" + e.CashReward.ToString("0") + ", +" + e.PrestigeReward + "P)", ToastSeverity.Success, 4.0f);
+                if (_notificationQueue != null)
+                {
+                    _notificationQueue.Push(new NotificationItem
+                    {
+                        Key = "mentor_claimed_" + e.MissionId,
+                        Kind = NotificationKind.TierUnlocked,
+                        Severity = ToastSeverity.Success,
+                        Title = "GOAL CLAIMED",
+                        Body = e.Title + " (+\u20AC" + e.CashReward.ToString("0") + ", +" + e.PrestigeReward + "P)",
+                        ExpireTime = Time.unscaledTime + 12f
+                    });
+                }
+            }));
+        }
+
+        public void TriggerMentorActionHint(string actionHint)
+        {
+            switch (actionHint)
+            {
+                case "Build":
+                    if (_bottomBar != null) _bottomBar.SetBuildTrayOpen(true);
+                    break;
+                case "Staff":
+                    ToggleManagementTab(ManagementTab.Staff);
+                    break;
+                case "Reviews":
+                    ToggleManagementTab(ManagementTab.Reviews);
+                    break;
+                case "InspectRoom":
+                    ShowToast("Click any room on the floor grid to buy equipment or decor.", ToastSeverity.Info, 3.2f);
+                    break;
+            }
         }
 
         private void UnbindGameEvents()

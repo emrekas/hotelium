@@ -831,4 +831,24 @@ namespace Hotelium.Application.Queries
         public IReadOnlyList<ComplianceViolationDto> Violations { get; set; } = Array.Empty<ComplianceViolationDto>();
         public IReadOnlyList<InspectionRecordDto> History { get; set; } = Array.Empty<InspectionRecordDto>();
     }
+
+    public sealed class MentorMissionReadModel
+    {
+        public bool HasActiveMission { get; set; }
+        public bool IsAllComplete { get; set; }
+        public int CompletedCount { get; set; }
+        public int ClaimedCount { get; set; }
+        public int TotalCount { get; set; }
+        public string ActiveMissionId { get; set; } = string.Empty;
+        public MentorMissionTier Tier { get; set; } = MentorMissionTier.Bronze;
+        public string Title { get; set; } = string.Empty;
+        public string MentorTip { get; set; } = string.Empty;
+        public string ActionHint { get; set; } = "None";
+        public int CurrentValue { get; set; }
+        public int TargetValue { get; set; }
+        public bool IsReadyToClaim { get; set; }
+        public decimal CashReward { get; set; }
+        public int PrestigeReward { get; set; }
+        public string CurrencyCode { get; set; } = "EUR";
+    }
 }

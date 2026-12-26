@@ -266,7 +266,7 @@ namespace Hotelium.Presentation.World
                 _visualState != GuestVisualState.InRoomResting &&
                 _visualState != GuestVisualState.Departed)
             {
-                text = "MAD";
+                text = "MAD!";
                 color = RoomPalette.Hex("#FF5252");
             }
             else
@@ -275,7 +275,7 @@ namespace Hotelium.Presentation.World
                 {
                     case GuestVisualState.QueuingAtReception:
                         text = "WAIT";
-                        color = RoomPalette.Hex("#FFD166");
+                        color = _moodScore < 55f ? RoomPalette.Hex("#FF8A65") : RoomPalette.Hex("#FFD166");
                         break;
                     case GuestVisualState.CheckingIn:
                         text = "KEY";
@@ -291,7 +291,7 @@ namespace Hotelium.Presentation.World
                         break;
                     case GuestVisualState.WalkingToCheckOut:
                     case GuestVisualState.CheckingOut:
-                        text = "PAY";
+                        text = _moodScore >= 70f ? "PAY+" : "PAY";
                         color = RoomPalette.Hex("#F9C74F");
                         break;
                     case GuestVisualState.WalkingToRoom:
@@ -299,7 +299,7 @@ namespace Hotelium.Presentation.World
                         color = RoomPalette.Hex("#90E0EF");
                         break;
                     case GuestVisualState.LeavingToTaxi:
-                        text = _moodScore >= 65f ? "OK" : "MAD";
+                        text = _moodScore >= 65f ? "OK" : "MAD!";
                         color = _moodScore >= 65f ? RoomPalette.Hex("#7AE582") : RoomPalette.Hex("#FF7675");
                         break;
                     case GuestVisualState.TaxiArriving:

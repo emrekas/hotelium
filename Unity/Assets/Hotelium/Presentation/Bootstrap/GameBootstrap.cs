@@ -26,11 +26,12 @@ namespace Hotelium.Presentation.Bootstrap
     public sealed class GameBootstrap : MonoBehaviour
     {
         [Header("Startup Configuration")]
+        [SerializeField] private bool _startInMainMenu = true;
         [SerializeField] private bool _autoStartDemoOnLaunch = true;
         [SerializeField] private bool _useApaleoOnLaunch = false;
         [SerializeField] private string _defaultDemoPropertyId = LocalDemoHotelDataProvider.DemoMunichId;
         [SerializeField] private ulong _defaultSeed = 42UL;
-        [SerializeField] private PropertyStartMode _defaultStartMode = PropertyStartMode.AutoPlaceImportedRooms;
+        [SerializeField] private PropertyStartMode _defaultStartMode = PropertyStartMode.EmptyGridWithStarterStub;
         [SerializeField] private DifficultyPreset _defaultDifficulty = DifficultyPreset.Normal;
         [SerializeField] private SimulationSpeed _initialSpeed = SimulationSpeed.Normal1x;
         [SerializeField] private bool _enableAutosave = true;
@@ -53,6 +54,7 @@ namespace Hotelium.Presentation.Bootstrap
         public IStoragePaths StoragePaths { get; private set; }
         public ICredentialProvider Credentials { get { return _credentialProvider; } }
         public bool UseApaleoProvider { get; private set; }
+        public bool StartInMainMenu { get { return _startInMainMenu; } }
         public bool AutoStartDemoOnLaunch { get { return _autoStartDemoOnLaunch; } }
         public string DefaultDemoPropertyId { get { return _defaultDemoPropertyId; } }
         public PropertyStartMode DefaultStartMode { get { return _defaultStartMode; } }
@@ -142,7 +144,20 @@ namespace Hotelium.Presentation.Bootstrap
 
         private void Start()
         {
-            if (_autoStartDemoOnLaunch && Game != null && !Game.HasActiveGame)
+            GameSettingsService.ApplyStartupSettings(
+                FindAnyObjectByType<IsometricCameraController>(),
+                FindAnyObjectByType<OverlayController>());
+
+            if (_startInMainMenu && Game != null && !Game.HasActiveGame)
+            {
+                StartLocalDemoGame(
+                    _defaultDemoPropertyId,
+                    _defaultSeed,
+                    PropertyStartMode.AutoPlaceImportedRooms,
+                    SimulationSpeed.Paused,
+                    _defaultDifficulty);
+            }
+            else if (_autoStartDemoOnLaunch && Game != null && !Game.HasActiveGame)
             {
                 StartLocalDemoGame(_defaultDemoPropertyId, _defaultSeed, _defaultStartMode, _initialSpeed, _defaultDifficulty);
             }

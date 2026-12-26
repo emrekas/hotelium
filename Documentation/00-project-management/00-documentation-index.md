@@ -145,6 +145,9 @@ Per [Documentation Governance Rule 6](../../Hotel%20Tycoon%20-%20Documentation%2
 | [09-building-grid-expansion-and-furniture.md](../07-research/09-building-grid-expansion-and-furniture.md) | Complete | Building grid, expansion & furniture UX. |
 | [10-free-cc0-assets-and-tools-catalog.md](../07-research/10-free-cc0-assets-and-tools-catalog.md) | Complete | Free CC0 asset & tool catalog. |
 | [11-apaleo-real-world-data-opportunities.md](../07-research/11-apaleo-real-world-data-opportunities.md) | Complete | Apaleo & real-world data opportunities. |
+| [15-big-ambitions-mechanics-and-ux.md](../07-research/15-big-ambitions-mechanics-and-ux.md) | Complete | Big Ambitions onboarding, `BizMan`, HQ automation & furnishing UX. |
+| [16-apaleo-events-and-group-blocks-design.md](../07-research/16-apaleo-events-and-group-blocks-design.md) | Proposed | Apaleo `MeetingRoom`/`EventSpace`, `DayUse`, Groups/Blocks active loop design. |
+| [17-game-feel-transformation-roadmap.md](../07-research/17-game-feel-transformation-roadmap.md) | Proposed | Master roadmap for Waves J–M game-feel transformation. |
 | [CREDITS.md](../../CREDITS.md) | Confirmed | Root-level third-party tools, libraries, and services credits. |
 
 ---

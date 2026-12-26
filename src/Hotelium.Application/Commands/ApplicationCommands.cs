@@ -316,4 +316,14 @@ namespace Hotelium.Application.Commands
             UseBackup = useBackup;
         }
     }
+
+    public sealed class ClaimMentorMissionCommand
+    {
+        public string MissionId { get; }
+
+        public ClaimMentorMissionCommand(string missionId)
+        {
+            MissionId = missionId ?? string.Empty;
+        }
+    }
 }

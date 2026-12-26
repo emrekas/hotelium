@@ -22,12 +22,16 @@ namespace Hotelium.Presentation.UI
         private Button _btnRecoverBackup;
         private Button _btnRecoverAutosave;
 
+        private Text _titleLabel;
+        private GameObject _saveCardRoot;
         private InputField _slotIdInput;
         private InputField _displayNameInput;
         private Button _btnSave;
         private RectTransform _slotsContent;
 
         private bool _isBusy;
+        private bool _allowSave = true;
+        private Action _onClosedWithoutLoad;
         private string _recoverySlotId = string.Empty;
         private string _recoveryAutosaveSlotId = string.Empty;
 
@@ -52,8 +56,9 @@ namespace Hotelium.Presentation.UI
 
             // Header
             RectTransform header = UiFactory.CreateRow("Header", col, 8f);
-            Text title = UiFactory.CreateLabel("Title", header, "SAVE / LOAD GAMES", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 34f);
+            _titleLabel = UiFactory.CreateLabel("Title", header, "SAVE / LOAD GAMES", UiTheme.FontTitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _titleLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 34f);
             UiFactory.CreateButton("Refresh", header, "Refresh", UiTheme.BtnNeutral, UiTheme.TextSecondary, RefreshView, 11, 74f, 28f);
             UiFactory.CreateButton("Close", header, "Close [Esc]", UiTheme.BtnNeutral, UiTheme.TextSecondary, Close, 11, 90f, 28f);
 
@@ -74,6 +79,7 @@ namespace Hotelium.Presentation.UI
 
             // Save New / Overwrite Slot section
             RectTransform saveCard = UiFactory.CreateCard("SaveCard", col, UiTheme.BgCard, UiTheme.BorderSubtle, new RectOffset(10, 10, 8, 8), 6f);
+            _saveCardRoot = UiFactory.GetCardRoot(saveCard).gameObject;
             Text saveHdr = UiFactory.CreateLabel("SaveHdr", saveCard, "SAVE CURRENT HOTEL", UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(saveHdr.gameObject, prefHeight: 16f);
 
@@ -94,19 +100,45 @@ namespace Hotelium.Presentation.UI
             _backdropGo.SetActive(false);
         }
 
-        public void Open()
+        public void Open(bool allowSave = true, Action onClosedWithoutLoad = null)
         {
             if (_backdropGo == null) return;
+            _allowSave = allowSave;
+            _onClosedWithoutLoad = onClosedWithoutLoad;
+            if (_saveCardRoot != null) _saveCardRoot.SetActive(allowSave);
+            if (_titleLabel != null) _titleLabel.text = allowSave ? "SAVE / LOAD GAMES" : "LOAD GAME";
+
             _backdropGo.SetActive(true);
+            _backdropGo.transform.SetAsLastSibling();
             RefreshView();
+            if (_root != null) _root.SyncInputBlocking();
         }
 
         public void Close()
         {
-            if (_backdropGo != null && _backdropGo.activeSelf)
+            CloseInternal(loadedSuccessfully: false);
+        }
+
+        private void CloseInternal(bool loadedSuccessfully)
+        {
+            bool wasOpen = _backdropGo != null && _backdropGo.activeSelf;
+            if (wasOpen)
             {
                 _backdropGo.SetActive(false);
-                if (_root != null) _root.RefreshAll();
+            }
+
+            Action cb = _onClosedWithoutLoad;
+            _onClosedWithoutLoad = null;
+
+            if (wasOpen && !loadedSuccessfully && cb != null)
+            {
+                cb();
+            }
+
+            if (_root != null)
+            {
+                _root.SyncInputBlocking();
+                _root.RefreshAll();
             }
         }
 
@@ -115,7 +147,7 @@ namespace Hotelium.Presentation.UI
             IGameApplicationService game = _root.Game;
             if (game == null) return;
 
-            _btnSave.interactable = game.HasActiveGame && !_isBusy;
+            _btnSave.interactable = _allowSave && game.HasActiveGame && !_isBusy;
             RefreshRecoveryBanner(game.LastLoadFailure);
             RebuildSlots(game.ListSaveSlots());
         }
@@ -274,8 +306,9 @@ namespace Hotelium.Presentation.UI
                     return;
                 }
 
+                CloseInternal(loadedSuccessfully: true);
+                _root.EnterGameplayFromMenu(keepCurrentSpeed: true);
                 _root.ShowToast("Loaded '" + slotId + (useBackup ? "' (backup)." : "'."), ToastSeverity.Success);
-                Close();
                 _root.NotifyStateChanged();
             }
             catch (Exception ex)

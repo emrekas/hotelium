@@ -208,6 +208,7 @@ namespace Hotelium.Simulation.Systems
                 unit.Condition);
             world.AddStay(stay);
             world.CheckInsToday++;
+            world.MentorMissions.RecordCheckIn();
 
             // Record grounded stay events at check-in for decoupled review generation.
             if (waitMinutes <= 5)

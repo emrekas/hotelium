@@ -84,7 +84,8 @@ namespace Hotelium.Application.Services
                 RoomTemplates = MapRoomTemplates(snapshot.RoomTemplates),
                 Rivals = MapRivals(snapshot.Rivals),
                 MacroEconomy = MapMacroEconomy(snapshot.MacroEconomy),
-                Compliance = MapCompliance(snapshot.Compliance)
+                Compliance = MapCompliance(snapshot.Compliance),
+                MentorMissions = MapMentorMissions(snapshot.MentorMissions)
             };
 
             return payload;
@@ -152,6 +153,7 @@ namespace Hotelium.Application.Services
             List<RivalHotelState> rivals = RehydrateRivals(payload.Rivals);
             MacroEconomyState macroEconomy = RehydrateMacroEconomy(payload.MacroEconomy);
             ComplianceState compliance = RehydrateCompliance(payload.Compliance);
+            MentorMissionState mentorMissions = RehydrateMentorMissions(payload.MentorMissions);
 
             return new SimulationWorldSnapshot(
                 hotel,
@@ -176,7 +178,8 @@ namespace Hotelium.Application.Services
                 roomTemplates,
                 rivals,
                 macroEconomy,
-                compliance);
+                compliance,
+                mentorMissions);
         }
 
         private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
@@ -1579,6 +1582,35 @@ namespace Hotelium.Application.Services
 
             c.ReplaceState(violations, history);
             return c;
+        }
+
+        private static MentorMissionSaveData MapMentorMissions(MentorMissionState? state)
+        {
+            MentorMissionState s = state ?? new MentorMissionState();
+            return new MentorMissionSaveData
+            {
+                TotalCheckIns = s.TotalCheckIns,
+                TotalCheckOuts = s.TotalCheckOuts,
+                TotalIncidentsResolved = s.TotalIncidentsResolved,
+                CompletedMissionIds = new List<string>(s.CompletedMissionIds),
+                ClaimedMissionIds = new List<string>(s.ClaimedMissionIds)
+            };
+        }
+
+        private static MentorMissionState RehydrateMentorMissions(MentorMissionSaveData? dto)
+        {
+            var state = new MentorMissionState();
+            if (dto != null)
+            {
+                state.Restore(
+                    dto.TotalCheckIns,
+                    dto.TotalCheckOuts,
+                    dto.TotalIncidentsResolved,
+                    dto.CompletedMissionIds,
+                    dto.ClaimedMissionIds);
+            }
+
+            return state;
         }
 
         private static int ClampMinuteOfDay(int minute)

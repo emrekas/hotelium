@@ -58,6 +58,8 @@ namespace Hotelium.Presentation.World
         private bool _hasPosition;
         private bool _hasBuiltRoleProps;
         private bool _lowMoraleWarning;
+        private OperationalTaskType? _currentTaskType;
+        private float _fatigue;
         private UnityEngine.Camera _cachedCam;
 
         private static Material _lineMaterial;
@@ -73,6 +75,8 @@ namespace Hotelium.Presentation.World
             CurrentData = dto;
             _state = dto.State;
             _lowMoraleWarning = dto.LowMoraleWarning;
+            _currentTaskType = dto.CurrentTaskType;
+            _fatigue = dto.Fatigue;
             _taskProgress01 = Mathf.Clamp01(dto.CurrentTaskProgress01);
 
             if (_pickerTarget != null)
@@ -300,8 +304,14 @@ namespace Hotelium.Presentation.World
             if (_lowMoraleWarning)
             {
                 _statusBadge.gameObject.SetActive(true);
-                _statusBadge.text = "!";
+                _statusBadge.text = "! MORALE";
                 _statusBadge.color = RoomPalette.Hex("#FF4D4D");
+            }
+            else if (_fatigue >= 80f && _state != EmployeeState.Resting && _state != EmployeeState.OffShift)
+            {
+                _statusBadge.gameObject.SetActive(true);
+                _statusBadge.text = "TIRED";
+                _statusBadge.color = RoomPalette.Hex("#FFA726");
             }
             else if (_state == EmployeeState.Resting)
             {
@@ -314,6 +324,70 @@ namespace Hotelium.Presentation.World
                 _statusBadge.gameObject.SetActive(true);
                 _statusBadge.text = "OFF";
                 _statusBadge.color = new Color(0.82f, 0.84f, 0.86f, 0.9f);
+            }
+            else if (_state == EmployeeState.Working && _currentTaskType.HasValue)
+            {
+                _statusBadge.gameObject.SetActive(true);
+                switch (_currentTaskType.Value)
+                {
+                    case OperationalTaskType.CheckIn:
+                    case OperationalTaskType.CheckOut:
+                        _statusBadge.text = "DESK";
+                        _statusBadge.color = RoomPalette.Hex("#4ECDC4");
+                        break;
+                    case OperationalTaskType.Cleaning:
+                        _statusBadge.text = "CLEAN";
+                        _statusBadge.color = RoomPalette.Hex("#7AE582");
+                        break;
+                    case OperationalTaskType.MinorRepair:
+                    case OperationalTaskType.OutOfOrderRepair:
+                        _statusBadge.text = "FIX";
+                        _statusBadge.color = RoomPalette.Hex("#FFD166");
+                        break;
+                    case OperationalTaskType.Inspection:
+                        _statusBadge.text = "INSP";
+                        _statusBadge.color = RoomPalette.Hex("#90E0EF");
+                        break;
+                    case OperationalTaskType.IncidentResponse:
+                        _statusBadge.text = "HELP";
+                        _statusBadge.color = RoomPalette.Hex("#FF8A65");
+                        break;
+                    case OperationalTaskType.Rest:
+                        _statusBadge.text = "Zzz";
+                        _statusBadge.color = RoomPalette.Hex("#B0D8FF");
+                        break;
+                    default:
+                        _statusBadge.gameObject.SetActive(false);
+                        break;
+                }
+            }
+            else if (_state == EmployeeState.Walking && _currentTaskType.HasValue)
+            {
+                _statusBadge.gameObject.SetActive(true);
+                _statusBadge.color = RoomPalette.Hex("#BEE9E8");
+                switch (_currentTaskType.Value)
+                {
+                    case OperationalTaskType.CheckIn:
+                    case OperationalTaskType.CheckOut:
+                        _statusBadge.text = "->DESK";
+                        break;
+                    case OperationalTaskType.Cleaning:
+                        _statusBadge.text = "->CLN";
+                        break;
+                    case OperationalTaskType.MinorRepair:
+                    case OperationalTaskType.OutOfOrderRepair:
+                        _statusBadge.text = "->FIX";
+                        break;
+                    case OperationalTaskType.Inspection:
+                        _statusBadge.text = "->INSP";
+                        break;
+                    case OperationalTaskType.IncidentResponse:
+                        _statusBadge.text = "->HELP";
+                        break;
+                    default:
+                        _statusBadge.gameObject.SetActive(false);
+                        break;
+                }
             }
             else
             {

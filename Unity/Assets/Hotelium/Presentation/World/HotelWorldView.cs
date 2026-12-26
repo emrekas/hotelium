@@ -432,8 +432,11 @@ namespace Hotelium.Presentation.World
                 Color? overlayColor = _overlayController != null
                     ? _overlayController.EvaluateRoomOverlayColor(dto, mode)
                     : null;
+                string overlayLabel = _overlayController != null
+                    ? _overlayController.EvaluateRoomOverlayLabel(dto, mode)
+                    : null;
 
-                view.Bind(dto, _tileSize, selected, overlayColor, HasRoomAtTile);
+                view.Bind(dto, _tileSize, selected, overlayColor, HasRoomAtTile, overlayLabel);
                 _incidentByRoom.TryGetValue(dto.Id, out HotelIncidentDto roomIncident);
                 view.BindIncident(roomIncident);
 
@@ -489,7 +492,8 @@ namespace Hotelium.Presentation.World
             foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
             {
                 Color? color = _overlayController.EvaluateRoomOverlayColor(kvp.Value.CurrentData, mode);
-                kvp.Value.ApplyOverlay(color);
+                string label = _overlayController.EvaluateRoomOverlayLabel(kvp.Value.CurrentData, mode);
+                kvp.Value.ApplyOverlay(color, label);
             }
         }
 

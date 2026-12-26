@@ -70,6 +70,7 @@ namespace Hotelium.Presentation.World
         private bool _labelsVisible = true;
         private GameObject _overlayPlate;
         private Renderer _overlayRenderer;
+        private TextMesh _overlayReadoutMesh;
         private GameObject _selectionRoot;
         private GameObject _warningBeacon;
         private GameObject _incidentBeaconRoot;
@@ -132,6 +133,7 @@ namespace Hotelium.Presentation.World
             CurrentData = null;
 
             if (_overlayPlate != null) _overlayPlate.SetActive(false);
+            if (_overlayReadoutMesh != null) _overlayReadoutMesh.gameObject.SetActive(false);
             if (_selectionRoot != null) _selectionRoot.SetActive(false);
             if (_warningBeacon != null) _warningBeacon.SetActive(false);
             if (_incidentBeaconRoot != null) _incidentBeaconRoot.SetActive(false);
@@ -160,7 +162,8 @@ namespace Hotelium.Presentation.World
             float tileSize,
             bool isSelected,
             Color? overlayColor,
-            Func<int, int, bool> hasRoomAt)
+            Func<int, int, bool> hasRoomAt,
+            string overlayLabel = null)
         {
             PlacedRoomId = room.Id;
             CurrentData = room;
@@ -209,7 +212,7 @@ namespace Hotelium.Presentation.World
             }
 
             SetSelected(isSelected);
-            ApplyOverlay(overlayColor);
+            ApplyOverlay(overlayColor, overlayLabel);
 
             if (_warningBeacon != null)
             {
@@ -230,21 +233,29 @@ namespace Hotelium.Presentation.World
             }
         }
 
-        public void ApplyOverlay(Color? overlayColor)
+        public void ApplyOverlay(Color? overlayColor, string overlayLabel = null)
         {
-            if (_overlayPlate == null)
+            if (_overlayPlate != null)
             {
-                return;
+                if (overlayColor.HasValue)
+                {
+                    _overlayPlate.SetActive(true);
+                    _overlayRenderer.sharedMaterial = RoomPalette.GetTransparent(overlayColor.Value);
+                }
+                else
+                {
+                    _overlayPlate.SetActive(false);
+                }
             }
 
-            if (overlayColor.HasValue)
+            if (_overlayReadoutMesh != null)
             {
-                _overlayPlate.SetActive(true);
-                _overlayRenderer.sharedMaterial = RoomPalette.GetTransparent(overlayColor.Value);
-            }
-            else
-            {
-                _overlayPlate.SetActive(false);
+                bool showLabel = !string.IsNullOrEmpty(overlayLabel);
+                _overlayReadoutMesh.gameObject.SetActive(showLabel);
+                if (showLabel)
+                {
+                    _overlayReadoutMesh.text = overlayLabel;
+                }
             }
         }
 
@@ -796,6 +807,21 @@ namespace Hotelium.Presentation.World
             _overlayRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             RoomPalette.SafeDestroy(_overlayPlate.GetComponent<Collider>());
             _overlayPlate.SetActive(false);
+
+            var readoutGo = new GameObject("OverlayReadout");
+            readoutGo.transform.SetParent(_structureRoot.transform, false);
+            readoutGo.transform.localPosition = new Vector3(worldW * 0.5f, OverlayPlateY + 0.04f, worldH * 0.5f);
+            readoutGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            _overlayReadoutMesh = readoutGo.AddComponent<TextMesh>();
+            _overlayReadoutMesh.text = string.Empty;
+            _overlayReadoutMesh.font = RoomPalette.GetBuiltinFont();
+            _overlayReadoutMesh.fontSize = 42;
+            _overlayReadoutMesh.characterSize = 0.052f;
+            _overlayReadoutMesh.fontStyle = FontStyle.Bold;
+            _overlayReadoutMesh.anchor = TextAnchor.MiddleCenter;
+            _overlayReadoutMesh.alignment = TextAlignment.Center;
+            _overlayReadoutMesh.color = Color.white;
+            readoutGo.SetActive(false);
 
             _selectionRoot = BuildSelectionFrame(worldW, worldH);
             _selectionRoot.SetActive(false);

@@ -270,13 +270,21 @@ namespace Hotelium.Tests.Simulation
                     v.Id, v.Type, v.Severity, v.DailyFineRate, v.IssuedOnDay, v.DaysOpen, v.Reason, v.IsResolved, v.ResolvedOnDay)),
                 src.Compliance.History.Select(hr => new InspectionRecord(hr.Id, hr.DayIndex, hr.Type, hr.Score, hr.Passed, hr.Summary)));
 
+            var mentorMissionsClone = new MentorMissionState();
+            mentorMissionsClone.Restore(
+                src.MentorMissions.TotalCheckIns,
+                src.MentorMissions.TotalCheckOuts,
+                src.MentorMissions.TotalIncidentsResolved,
+                src.MentorMissions.CompletedMissionIds,
+                src.MentorMissions.ClaimedMissionIds);
+
             return new SimulationWorldSnapshot(
                 hotelClone, gridClone, rtClone, unitsClone, guestsClone, resClone, staysClone,
                 empClone, candClone, tasksClone, ledgerClone, loansClone,
                 new MarketingState(src.Marketing.ActiveTier), repClone,
                 new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone,
                 incidentsClone, nightReportsClone, templatesClone,
-                rivalsClone, macroClone, complianceClone);
+                rivalsClone, macroClone, complianceClone, mentorMissionsClone);
         }
     }
 }

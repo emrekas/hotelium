@@ -30,7 +30,7 @@ namespace Hotelium.Presentation.UI
             }
 
             int border = r + 2;
-            int size = border * 2 + 8;
+            int size = border * 2 + 12;
             var pixels = new Color32[size * size];
             float half = size * 0.5f;
             float innerHalf = half - 1f - r;
@@ -38,12 +38,23 @@ namespace Hotelium.Presentation.UI
             for (int y = 0; y < size; y++)
             {
                 float py = (y + 0.5f) - half;
+                // Gentle enamel top-to-bottom sheen so panels feel like physical game plaques.
+                float v = (y + 0.5f) / size;
+                float shade = Mathf.Lerp(0.91f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+
                 for (int x = 0; x < size; x++)
                 {
                     float px = (x + 0.5f) - half;
                     float d = SdRoundedBox(px, py, innerHalf, innerHalf, r);
                     float a = Mathf.Clamp01(0.5f - d);
-                    pixels[y * size + x] = new Color32(255, 255, 255, ToByte(a));
+
+                    byte localRgb = ToByte(shade);
+                    if (v > 0.80f && d < -0.5f && d > -2.0f)
+                    {
+                        localRgb = ToByte(Mathf.Clamp01(shade + 0.08f));
+                    }
+
+                    pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
                 }
             }
 
@@ -107,15 +118,13 @@ namespace Hotelium.Presentation.UI
                 float py = (y + 0.5f) - half;
                 // Unity Texture2D y=0 is bottom, y=size-1 is top.
                 float v = (y + 0.5f) / size;
-                // Tactile sheen: gentle vertical lift + crisp top highlight bevel.
-                float shade = Mathf.Lerp(0.83f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
-                if (v > 0.52f)
+                // Chunky 3D-beveled game button sheen: glossy upper half, tactile lower body.
+                float shade = Mathf.Lerp(0.80f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+                if (v > 0.50f)
                 {
-                    float sheen = Mathf.SmoothStep(0.52f, 0.90f, v) * 0.06f;
+                    float sheen = Mathf.SmoothStep(0.50f, 0.90f, v) * 0.09f;
                     shade = Mathf.Clamp01(shade + sheen);
                 }
-
-                byte rgb = ToByte(shade);
 
                 for (int x = 0; x < size; x++)
                 {
@@ -123,13 +132,19 @@ namespace Hotelium.Presentation.UI
                     float d = SdRoundedBox(px, py, innerHalf, innerHalf, r);
                     float a = Mathf.Clamp01(0.5f - d);
 
-                    // Faint crisp rim highlight along the top 1.5px inside the button edge.
-                    byte localRgb = rgb;
-                    if (v > 0.78f && d < -0.6f && d > -2.4f)
+                    float localShade = shade;
+                    // Physical 3D underside lip along the bottom edge.
+                    if (v < 0.16f && d < -0.5f && d > -4.2f)
                     {
-                        localRgb = ToByte(Mathf.Clamp01(shade + 0.14f));
+                        localShade *= 0.60f;
+                    }
+                    // Bright crisp top specular bevel rim.
+                    else if (v > 0.78f && d < -0.5f && d > -2.8f)
+                    {
+                        localShade = Mathf.Clamp01(shade + 0.20f);
                     }
 
+                    byte localRgb = ToByte(localShade);
                     pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
                 }
             }

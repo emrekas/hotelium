@@ -1126,6 +1126,79 @@ namespace Hotelium.Application.Services
             };
         }
 
+        public MentorMissionReadModel GetMentorMissionView()
+        {
+            if (_engine == null)
+            {
+                return new MentorMissionReadModel();
+            }
+
+            SimulationWorld w = _engine.World;
+            int total = Hotelium.Domain.Operations.MentorMissionCatalog.DefaultMissions.Count;
+            int claimedCount = w.MentorMissions.ClaimedMissionIds.Count;
+            int completedCount = w.MentorMissions.CompletedMissionIds.Count;
+            var active = w.MentorMissions.GetActiveMission();
+
+            if (active == null)
+            {
+                return new MentorMissionReadModel
+                {
+                    HasActiveMission = false,
+                    IsAllComplete = true,
+                    CompletedCount = completedCount,
+                    ClaimedCount = claimedCount,
+                    TotalCount = total,
+                    CurrencyCode = w.Hotel.CurrencyCode
+                };
+            }
+
+            int current = Hotelium.Simulation.Systems.MentorMissionSystem.EvaluateMetricValue(w, active.Metric);
+            bool ready = w.MentorMissions.IsCompleted(active.Id) || current >= active.TargetValue;
+
+            return new MentorMissionReadModel
+            {
+                HasActiveMission = true,
+                IsAllComplete = false,
+                CompletedCount = completedCount,
+                ClaimedCount = claimedCount,
+                TotalCount = total,
+                ActiveMissionId = active.Id,
+                Tier = active.Tier,
+                Title = active.Title,
+                MentorTip = active.MentorTip,
+                ActionHint = active.ActionHint,
+                CurrentValue = current,
+                TargetValue = active.TargetValue,
+                IsReadyToClaim = ready,
+                CashReward = active.CashReward,
+                PrestigeReward = active.PrestigeReward,
+                CurrencyCode = w.Hotel.CurrencyCode
+            };
+        }
+
+        public CommandResult ClaimMentorMissionReward(ClaimMentorMissionCommand command)
+        {
+            if (command == null || string.IsNullOrWhiteSpace(command.MissionId))
+            {
+                return CommandResult.Fail("INVALID_MISSION", "Mission id is required.");
+            }
+
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult<Hotelium.Domain.Operations.MentorMissionDefinition> res =
+                engine!.ClaimMentorMissionReward(command.MissionId);
+            DrainAndPublishEvents(engine);
+            if (!res.IsSuccess)
+            {
+                return CommandResult.Fail(res.ErrorCode ?? "MISSION_CLAIM_FAILED", res.ErrorMessage ?? "Failed to claim mission reward.");
+            }
+
+            return CommandResult.Ok();
+        }
+
         public CommandResult RefreshCandidates(bool chargeFee = true)
         {
             if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))

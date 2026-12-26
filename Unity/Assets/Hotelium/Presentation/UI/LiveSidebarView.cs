@@ -49,7 +49,7 @@ namespace Hotelium.Presentation.UI
             _panelRt.anchorMin = new Vector2(1f, 0f);
             _panelRt.anchorMax = new Vector2(1f, 1f);
             _panelRt.pivot = new Vector2(1f, 0.5f);
-            _panelRt.offsetMin = new Vector2(-(UiTheme.LiveSidebarWidth + 12f), 14f);
+            _panelRt.offsetMin = new Vector2(-(UiTheme.LiveSidebarWidth + 12f), UiTheme.BottomMargin + UiTheme.WorldLensBarHeight + 8f);
             _panelRt.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);

@@ -246,6 +246,7 @@ namespace Hotelium.Simulation.Systems
 
             inc.Resolve(response, now);
             world.IncidentsResolvedToday++;
+            world.MentorMissions.RecordIncidentResolved();
             context.Emit(new IncidentResolvedEvent(now, inc.Id, inc.Type, response, costPaid, satDelta, repDelta));
             return DomainResult.Ok();
         }

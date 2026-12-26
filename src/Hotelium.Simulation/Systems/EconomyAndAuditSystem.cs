@@ -289,6 +289,10 @@ namespace Hotelium.Simulation.Systems
                     case TransactionCategory.OverdraftInterest:
                         debtService -= tx.SignedAmount;
                         break;
+
+                    case TransactionCategory.MissionReward:
+                        // Non-operating mentor grant: counted in netCashFlow only so ADR/RevPAR/GOPPAR stay accurate.
+                        break;
                 }
             }
 

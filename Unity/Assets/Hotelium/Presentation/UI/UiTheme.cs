@@ -22,30 +22,46 @@ namespace Hotelium.Presentation.UI
         private static Sprite _whiteSprite;
 
         // Obsidian-glass surfaces (#0F1623 base, #172233 cards)
-        public static readonly Color BgPanelDark = new Color(0.059f, 0.086f, 0.137f, 0.93f);
-        public static readonly Color BgPanelSolid = new Color(0.059f, 0.086f, 0.137f, 0.96f);
-        public static readonly Color BgPanelHeader = new Color(0.075f, 0.110f, 0.169f, 0.98f);
-        public static readonly Color BgCard = new Color(0.090f, 0.133f, 0.200f, 0.96f);
-        public static readonly Color BgCardAlt = new Color(0.075f, 0.114f, 0.176f, 0.96f);
+        public static readonly Color BgPanelDark = new Color(0.086f, 0.098f, 0.137f, 0.95f);
+        public static readonly Color BgPanelSolid = new Color(0.094f, 0.106f, 0.149f, 0.98f);
+        public static readonly Color BgPanelHeader = new Color(0.118f, 0.133f, 0.184f, 0.98f);
+        public static readonly Color BgCard = new Color(0.129f, 0.149f, 0.208f, 0.96f);
+        public static readonly Color BgCardAlt = new Color(0.110f, 0.129f, 0.180f, 0.96f);
         public static readonly Color BgInput = new Color(0.043f, 0.067f, 0.110f, 1.0f);
         public static readonly Color BgTrack = new Color(0.118f, 0.173f, 0.259f, 1.0f);
         public static readonly Color BgModalBackdrop = new Color(0.024f, 0.039f, 0.071f, 0.76f);
         public static readonly Color BgOverlayStrip = new Color(0.059f, 0.086f, 0.137f, 0.90f);
 
         // Crisp borders (#27364B panel, #26374E card, #FFFFFF @ 7% top inner highlight)
-        public static readonly Color BorderSubtle = new Color(0.153f, 0.212f, 0.294f, 1.0f);
-        public static readonly Color BorderCard = new Color(0.149f, 0.216f, 0.306f, 1.0f);
-        public static readonly Color BorderStrong = new Color(0.200f, 0.278f, 0.388f, 1.0f);
-        public static readonly Color BorderAccent = new Color(0.231f, 0.510f, 0.965f, 1.0f);
+        public static readonly Color BorderSubtle = new Color(0.220f, 0.255f, 0.345f, 1.0f);
+        public static readonly Color BorderCard = new Color(0.243f, 0.278f, 0.376f, 1.0f);
+        public static readonly Color BorderStrong = new Color(0.329f, 0.373f, 0.486f, 1.0f);
+        public static readonly Color BorderAccent = new Color(0.918f, 0.698f, 0.259f, 1.0f);
         public static readonly Color InnerHighlight = new Color(1.0f, 1.0f, 1.0f, 0.07f);
 
-        // Accents & interactive states (Indigo/Blue #3B82F6 + Warm Gold #F5B73B)
+        // Accents & interactive states (Champagne Brass + Indigo/Blue)
         public static readonly Color AccentPrimary = new Color(0.231f, 0.510f, 0.965f, 1.0f);
         public static readonly Color AccentActive = new Color(0.145f, 0.388f, 0.922f, 1.0f);
         public static readonly Color AccentSoft = new Color(0.102f, 0.196f, 0.337f, 1.0f);
         public static readonly Color AccentGold = new Color(0.961f, 0.718f, 0.231f, 1.0f);
-        public static readonly Color BtnNeutral = new Color(0.106f, 0.157f, 0.235f, 1.0f);
-        public static readonly Color BtnHover = new Color(0.141f, 0.204f, 0.302f, 1.0f);
+        public static readonly Color BtnNeutral = new Color(0.157f, 0.184f, 0.255f, 1.0f);
+        public static readonly Color BtnHover = new Color(0.208f, 0.243f, 0.329f, 1.0f);
+
+        // MGT2 category accents & tinted idle fills for color-coded dock tiles
+        public static readonly Color CatBuild = new Color(0.961f, 0.620f, 0.043f, 1.0f);     // #F59E0B
+        public static readonly Color CatBuildBg = new Color(0.227f, 0.153f, 0.063f, 1.0f);   // #3A2710
+        public static readonly Color CatFinance = new Color(0.133f, 0.773f, 0.369f, 1.0f);   // #22C55E
+        public static readonly Color CatFinanceBg = new Color(0.067f, 0.184f, 0.125f, 1.0f); // #112F20
+        public static readonly Color CatMarket = new Color(0.984f, 0.443f, 0.522f, 1.0f);    // #FB7185
+        public static readonly Color CatMarketBg = new Color(0.212f, 0.090f, 0.133f, 1.0f);  // #361722
+        public static readonly Color CatLoans = new Color(0.918f, 0.702f, 0.031f, 1.0f);     // #EAB308
+        public static readonly Color CatLoansBg = new Color(0.200f, 0.161f, 0.063f, 1.0f);   // #332910
+        public static readonly Color CatStaff = new Color(0.220f, 0.741f, 0.973f, 1.0f);     // #38BDF8
+        public static readonly Color CatStaffBg = new Color(0.067f, 0.165f, 0.227f, 1.0f);   // #112A3A
+        public static readonly Color CatReviews = new Color(0.655f, 0.545f, 0.980f, 1.0f);   // #A78BFA
+        public static readonly Color CatReviewsBg = new Color(0.141f, 0.102f, 0.231f, 1.0f); // #241A3B
+        public static readonly Color CatGoals = new Color(0.957f, 0.447f, 0.714f, 1.0f);     // #F472B6
+        public static readonly Color CatGoalsBg = new Color(0.208f, 0.094f, 0.169f, 1.0f);   // #35182B
         public static readonly Color BtnDisabled = new Color(0.078f, 0.114f, 0.169f, 0.85f);
 
         // Status colors (Emerald #22C55E, Warm Gold #F5B73B, Coral #F43F5E, Blue #60A5FA)
@@ -71,8 +87,8 @@ namespace Hotelium.Presentation.UI
         public static readonly Color StaffedGreen = new Color(0.133f, 0.773f, 0.369f, 0.95f);
 
         // Crisp Slate typography (#F8FAFC / #94A3B8 / #64748B)
-        public static readonly Color TextPrimary = new Color(0.973f, 0.980f, 0.988f, 1.0f);
-        public static readonly Color TextSecondary = new Color(0.580f, 0.639f, 0.722f, 1.0f);
+        public static readonly Color TextPrimary = new Color(0.984f, 0.976f, 0.953f, 1.0f);
+        public static readonly Color TextSecondary = new Color(0.710f, 0.745f, 0.816f, 1.0f);
         public static readonly Color TextMuted = new Color(0.392f, 0.455f, 0.545f, 1.0f);
         public static readonly Color TextDisabled = new Color(0.278f, 0.333f, 0.412f, 1.0f);
 
@@ -92,9 +108,10 @@ namespace Hotelium.Presentation.UI
         public const float TopBarTotalHeight = 68f;
         public const float OverdraftBannerHeight = 28f;
         public const float BottomMargin = 12f;
-        public const float BottomDockHeight = 58f;
+        public const float BottomDockHeight = 70f;
         public const float BottomHintHeight = 0f;
-        public const float BottomBarHeight = 74f;
+        public const float BottomBarHeight = 86f;
+        public const float WorldLensBarHeight = 54f;
         public const float BottomTotalHeight = BottomBarHeight;
         public const float BuildTrayHeight = 104f;
         public const float DrawerWidth = 600f;

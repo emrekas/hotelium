@@ -10,6 +10,8 @@
 - Also copy `config/calendar.json` -> `Unity/Assets/StreamingAssets/Config/calendar.json` if changed.
 
 ## Unity Batchmode (`Start-Process -Wait -PassThru` required — `Unity.exe` is GUI subsystem)
+- Unity Editor path: `"C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"`
+- Always run Unity batchmode with `BypassSandbox: true` (Licensing IPC named pipe `LicenseClient-emre` is refused in sandbox, causing 3m47s timeout). Standalone `Hotelium.exe` smoke tests run fine inside sandbox.
 - Stop running exe first: `Stop-Process -Name Hotelium -Force -ErrorAction SilentlyContinue`
 - URP templates + `GraphicsSettings.asset`: `-batchmode -nographics -quit -projectPath "<repo>\Unity" -executeMethod Hotelium.Editor.UrpSetupUtility.ConfigureUrpAndPostProcessing -logFile "<log>"`
 - Rebuild `Main.unity` & compile check: `-batchmode -nographics -quit -projectPath "<repo>\Unity" -executeMethod Hotelium.Editor.SceneSetupUtility.CreateMainScene -logFile "<log>"`

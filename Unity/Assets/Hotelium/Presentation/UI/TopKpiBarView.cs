@@ -48,7 +48,10 @@ namespace Hotelium.Presentation.UI
         private Image _profitArrowImg;
         private Text _profitDeltaText;
         private RectTransform _overdraftChip;
+        private Image _cashBorderImg;
+        private Image _cashFillImg;
         private Text _occValue;
+        private RectTransform _occBar;
         private Text _adrRevParValue;
         private Text _prestigeValue;
         private Text _guestsStaffValue;
@@ -56,6 +59,7 @@ namespace Hotelium.Presentation.UI
         // Right cluster
         private Text _dayLabel;
         private Text _clockValue;
+        private RectTransform _dayCycleBar;
         private Button _btnPause;
         private Button _btn1x;
         private Button _btn2x;
@@ -64,9 +68,14 @@ namespace Hotelium.Presentation.UI
         private Button _btnNightReport;
         private Button _btnTools;
         private Image _toolsAlertDot;
+        private Button _btnMenu;
 
         // Quick Tools Dropdown Popover
         private RectTransform _toolsPopoverRt;
+        private RectTransform _overlayLegendRt;
+        private Text _overlayLegendTitle;
+        private Image[] _overlayLegendSwatches;
+        private Text[] _overlayLegendLabels;
         private Button _btnAutoPlace;
         private Button _btnExpandGrid;
         private Button _btnWalls;
@@ -112,13 +121,13 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            // Floating 56px obsidian-glass pill bar (10px top margin, 12px side margins)
+            // Floating 56px champagne-brass trimmed tycoon bar (10px top margin, 12px side margins)
             RectTransform barPanel = UiFactory.CreatePanel(
                 "TopKpiBar",
                 parent,
                 UiTheme.BgPanelDark,
-                UiTheme.BorderSubtle,
-                1f,
+                UiTheme.BorderStrong,
+                1.5f,
                 true,
                 12,
                 true);
@@ -129,6 +138,17 @@ namespace Hotelium.Presentation.UI
             barPanel.offsetMax = new Vector2(-12f, -UiTheme.TopBarMargin);
 
             RectTransform fill = UiFactory.GetPanelFill(barPanel);
+
+            // Subtle warm champagne-brass bottom accent stripe along bar edge
+            RectTransform brassStripe = UiFactory.CreateRect("BrassBottomStripe", fill);
+            var bsLe = brassStripe.gameObject.AddComponent<LayoutElement>();
+            bsLe.ignoreLayout = true;
+            brassStripe.anchorMin = new Vector2(0f, 0f);
+            brassStripe.anchorMax = new Vector2(1f, 0f);
+            brassStripe.pivot = new Vector2(0.5f, 0f);
+            brassStripe.offsetMin = new Vector2(16f, 0f);
+            brassStripe.offsetMax = new Vector2(-16f, 2f);
+            UiFactory.AddImage(brassStripe.gameObject, new Color(UiTheme.AccentGold.r, UiTheme.AccentGold.g, UiTheme.AccentGold.b, 0.38f), false);
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(14, 10, 6, 6);
             hlg.spacing = 8f;
@@ -168,8 +188,14 @@ namespace Hotelium.Presentation.UI
             // --- CENTER CLUSTER: <= 5 crisp KPI pill cards ---
             RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 6f, TextAnchor.MiddleCenter);
 
-            // 1. Cash (large bold Inter-Bold + projected daily net cash flow /d + OD/INSOLV chip)
-            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 228f, UiIcons.Cash, UiTheme.AccentGold, out RectTransform cashStack);
+            // 1. Cash hero medallion (emerald positive / coral overdraft + projected daily net cash flow)
+            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 224f, UiIcons.Cash, UiTheme.Success, out RectTransform cashStack);
+            _cashBorderImg = _cashContainer.GetComponent<Image>();
+            Transform cashFillT = _cashContainer.Find("Fill");
+            if (cashFillT != null) _cashFillImg = cashFillT.GetComponent<Image>();
+            if (_cashBorderImg != null) _cashBorderImg.color = new Color(UiTheme.Success.r, UiTheme.Success.g, UiTheme.Success.b, 0.65f);
+            if (_cashFillImg != null) _cashFillImg.color = UiTheme.SuccessBg;
+            UiTooltipTrigger.Attach(_cashContainer.gameObject, "Cash Balance", "Available funds & projected daily net cash flow", "F1");
             RectTransform cashTop = UiFactory.CreateRow("Top", cashStack, 6f, TextAnchor.MiddleLeft);
             UiFactory.SetLayout(cashTop.gameObject, minHeight: 13f, prefHeight: 13f);
             Text cashMicro = UiFactory.CreateLabel("Lbl", cashTop, "CASH", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -199,30 +225,42 @@ namespace Hotelium.Presentation.UI
             _overdraftChip.anchoredPosition = new Vector2(-4f, -3f);
             _overdraftChip.gameObject.SetActive(false);
 
-            // 2. Occupancy %
-            _occValue = CreateStandardKpiPill(kpiGroup, "OccPill", "OCCUPANCY", "0.0%", 114f, UiIcons.Bed, UiTheme.Info);
+            // 2. Occupancy % with mini fill bar
+            RectTransform occPill = CreateKpiPill(kpiGroup, "OccPill", 118f, UiIcons.Bed, UiTheme.Info, out RectTransform occStack);
+            Text occLbl = UiFactory.CreateLabel("Lbl", occStack, "OCCUPANCY", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            occLbl.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(occLbl.gameObject, minHeight: 11f, prefHeight: 11f);
+            _occValue = UiFactory.CreateLabel("Value", occStack, "0.0%", 14, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _occValue.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_occValue.gameObject, minHeight: 17f, prefHeight: 17f);
+            _occBar = UiFactory.CreateProgressBar("OccBar", occStack, 0f, UiTheme.Info, 4f);
+            UiTooltipTrigger.Attach(occPill.gameObject, "Occupancy", "Share of bookable guest rooms occupied right now");
 
             // 3. ADR / RevPAR
-            _adrRevParValue = CreateStandardKpiPill(kpiGroup, "AdrRevParPill", "ADR / REVPAR", "\u20AC0 / \u20AC0", 156f, UiIcons.Chart, UiTheme.Success);
+            _adrRevParValue = CreateStandardKpiPill(kpiGroup, "AdrRevParPill", "ADR / REVPAR", "\u20AC0 / \u20AC0", 152f, UiIcons.Chart, UiTheme.Success);
+            UiTooltipTrigger.Attach(_adrRevParValue.transform.parent.parent.parent.gameObject, "ADR / RevPAR", "Average daily rate vs revenue per available room", "F1");
 
             // 4. Prestige (PP)
-            _prestigeValue = CreateStandardKpiPill(kpiGroup, "PrestigePill", "PRESTIGE", "0 PP", 104f, UiIcons.Star, UiTheme.AccentGold);
+            _prestigeValue = CreateStandardKpiPill(kpiGroup, "PrestigePill", "PRESTIGE", "0 PP", 102f, UiIcons.Star, UiTheme.AccentGold);
+            UiTooltipTrigger.Attach(_prestigeValue.transform.parent.parent.parent.gameObject, "Prestige Points", "Earned from milestones, reviews & hotel upgrades", "F6");
 
             // 5. Guests / Staff compact pill
-            _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 122f, UiIcons.Guest, UiTheme.Purple);
+            _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 118f, UiIcons.Guest, UiTheme.Purple);
+            UiTooltipTrigger.Attach(_guestsStaffValue.transform.parent.parent.parent.gameObject, "Guests / Staff", "Current in-house guests vs active employees", "F4");
 
             RectTransform rightSpacer = UiFactory.CreateRect("RightSpacer", fill);
             UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 8f);
 
-            // --- RIGHT CLUSTER: Day/Clock + Speed pills + Incident chip + Report + Quick Tools ---
-            RectTransform clockStack = UiFactory.CreateColumn("ClockCluster", fill, 0f);
-            UiFactory.SetLayout(clockStack.gameObject, minWidth: 74f, prefWidth: 80f);
+            // --- RIGHT CLUSTER: Day/Clock + Live Day-Cycle Bar + Speed pills + Actions ---
+            RectTransform clockStack = UiFactory.CreateColumn("ClockCluster", fill, 1f);
+            UiFactory.SetLayout(clockStack.gameObject, minWidth: 78f, prefWidth: 84f);
             _dayLabel = UiFactory.CreateLabel("Day", clockStack, "DAY 1", 9, UiTheme.TextMuted, TextAnchor.MiddleRight, FontStyle.Bold);
             _dayLabel.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(_dayLabel.gameObject, minHeight: 13f, prefHeight: 13f);
-            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 15, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_dayLabel.gameObject, minHeight: 11f, prefHeight: 11f);
+            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 14, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
             _clockValue.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(_clockValue.gameObject, minHeight: 22f, prefHeight: 22f);
+            UiFactory.SetLayout(_clockValue.gameObject, minHeight: 17f, prefHeight: 17f);
+            _dayCycleBar = UiFactory.CreateProgressBar("DayCycleBar", clockStack, 0.3f, UiTheme.AccentGold, 4f);
 
             // Compact segmented speed control capsule (explicit width so outer reserves space in parent HLG!)
             RectTransform speedCapsule = UiFactory.CreatePanel("SpeedCapsule", fill, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 8, false);
@@ -241,9 +279,14 @@ namespace Hotelium.Presentation.UI
             _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
             _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
             _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
+            UiTooltipTrigger.Attach(_btnPause.gameObject, "Pause", "Freeze simulation time while building", "Space");
+            UiTooltipTrigger.Attach(_btn1x.gameObject, "Normal Speed", "Run simulation at 1x pace", "1");
+            UiTooltipTrigger.Attach(_btn2x.gameObject, "Fast Speed", "Run simulation at 2x pace", "2");
+            UiTooltipTrigger.Attach(_btn4x.gameObject, "Turbo Speed", "Run simulation at 4x pace", "3");
 
             // Incident chip (calm when 0, glows coral when > 0)
             _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 11, 54f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
+            UiTooltipTrigger.Attach(_btnIncidents.gameObject, "Active Incidents", "Jump to urgent guest or room incidents");
 
             // Night Report icon button
             _btnNightReport = UiFactory.CreateButton("NightReportBtn", fill, string.Empty, UiIcons.Report, UiTheme.BtnNeutral, UiTheme.Info, () =>
@@ -251,10 +294,20 @@ namespace Hotelium.Presentation.UI
                 CloseToolsPopover();
                 _root.OpenNightReportModal();
             }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
+            UiTooltipTrigger.Attach(_btnNightReport.gameObject, "Night Report", "Open daily P&L, occupancy & audit summary");
 
             // Quick Tools dropdown button
             _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.AccentSoft, UiTheme.TextPrimary, ToggleToolsPopover, 11, 82f, 38f, UiTheme.BorderAccent, FontStyle.Bold, 13f);
             _toolsAlertDot = CreateAlertDot(_btnTools.transform, UiTheme.Danger);
+            UiTooltipTrigger.Attach(_btnTools.gameObject, "Quick Tools", "Grid expansion, auto-place, overlays, camera & audio");
+
+            // Pause / Settings Menu icon button
+            _btnMenu = UiFactory.CreateButton("PauseMenuBtn", fill, string.Empty, UiIcons.Settings, UiTheme.BtnNeutral, UiTheme.TextPrimary, () =>
+            {
+                CloseToolsPopover();
+                _root.OpenPauseMenu();
+            }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
+            UiTooltipTrigger.Attach(_btnMenu.gameObject, "Menu & Settings", "Pause, save/load, display, audio & controls", "Esc");
 
             // Slim Overdraft Warning Banner just below floating top bar
             RectTransform bannerPanel = UiFactory.CreatePanel("OverdraftBanner", parent, UiTheme.DangerBg, UiTheme.Danger, 1f, true, 8, true);
@@ -393,6 +446,45 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_sfxValueLabel.gameObject, minWidth: 34f, prefWidth: 36f, prefHeight: 18f);
 
             _toolsPopoverRt.gameObject.SetActive(false);
+
+            BuildOverlayLegendPill(canvasParent);
+        }
+
+        private void BuildOverlayLegendPill(RectTransform canvasParent)
+        {
+            _overlayLegendRt = UiFactory.CreatePanel("OverlayLegendPill", canvasParent, UiTheme.BgPanelSolid, UiTheme.BorderAccent, 1f, true, 10, false);
+            _overlayLegendRt.anchorMin = new Vector2(1f, 1f);
+            _overlayLegendRt.anchorMax = new Vector2(1f, 1f);
+            _overlayLegendRt.pivot = new Vector2(1f, 1f);
+            _overlayLegendRt.sizeDelta = new Vector2(316f, 30f);
+            _overlayLegendRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
+
+            RectTransform fill = UiFactory.GetPanelFill(_overlayLegendRt);
+            RectTransform row = UiFactory.CreateRow("LegendRow", fill, 6f, TextAnchor.MiddleLeft, new RectOffset(10, 6, 4, 4));
+            UiFactory.Stretch(row);
+
+            _overlayLegendTitle = UiFactory.CreateLabel("Title", row, "OVERLAY", 9, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _overlayLegendTitle.verticalOverflow = VerticalWrapMode.Overflow;
+            UiFactory.SetLayout(_overlayLegendTitle.gameObject, minWidth: 62f, prefWidth: 68f, prefHeight: 20f);
+
+            _overlayLegendSwatches = new Image[3];
+            _overlayLegendLabels = new Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                RectTransform swRt = UiFactory.CreateRect("Swatch" + i, row);
+                Image swImg = swRt.gameObject.AddComponent<Image>();
+                swImg.color = Color.white;
+                UiFactory.SetLayout(swRt.gameObject, minWidth: 10f, minHeight: 10f, prefWidth: 10f, prefHeight: 10f);
+                _overlayLegendSwatches[i] = swImg;
+
+                Text swLbl = UiFactory.CreateLabel("Label" + i, row, string.Empty, 9, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Normal);
+                swLbl.verticalOverflow = VerticalWrapMode.Overflow;
+                UiFactory.SetLayout(swLbl.gameObject, flexWidth: 1f, prefHeight: 20f);
+                _overlayLegendLabels[i] = swLbl;
+            }
+
+            UiFactory.CreateButton("ClearOverlay", row, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetOverlayMode(OverlayMode.None), 9, 20f, 20f);
+            _overlayLegendRt.gameObject.SetActive(false);
         }
 
         private static void AddPopoverSectionLabel(Transform parent, string text)
@@ -480,9 +572,17 @@ namespace Hotelium.Presentation.UI
 
         private void UpdateToolsPopoverPosition()
         {
-            if (_toolsPopoverRt == null) return;
             float extraTop = IsOverdraftBannerVisible ? (UiTheme.OverdraftBannerHeight + 6f) : 0f;
-            _toolsPopoverRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + extraTop + 6f));
+            if (_overlayLegendRt != null)
+            {
+                _overlayLegendRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + extraTop + 6f));
+            }
+
+            if (_toolsPopoverRt != null)
+            {
+                float legendOffset = (_overlayLegendRt != null && _overlayLegendRt.gameObject.activeSelf) ? 36f : 0f;
+                _toolsPopoverRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + extraTop + legendOffset + 6f));
+            }
         }
 
         private void OnEnable()
@@ -677,6 +777,16 @@ namespace Hotelium.Presentation.UI
             bool insolvActive = kpi.InsolvencyWarningActive || kpi.IsOverdraft || kpi.CashBalance < 0m;
             _cashNegative = insolvActive;
             _cashValue.color = _cashNegative ? UiTheme.Danger : UiTheme.TextPrimary;
+            if (_cashBorderImg != null)
+            {
+                _cashBorderImg.color = _cashNegative
+                    ? UiTheme.Danger
+                    : new Color(UiTheme.Success.r, UiTheme.Success.g, UiTheme.Success.b, 0.65f);
+            }
+            if (_cashFillImg != null)
+            {
+                _cashFillImg.color = _cashNegative ? UiTheme.DangerBg : UiTheme.SuccessBg;
+            }
             _overdraftChip.gameObject.SetActive(insolvActive && !kpi.IsBankrupt);
             if (insolvActive && !kpi.IsBankrupt)
             {
@@ -701,7 +811,12 @@ namespace Hotelium.Presentation.UI
 
             // Remaining 4 KPI pills
             _occValue.text = kpi.OccupancyPercent.ToString("0.0") + "%";
-            _occValue.color = kpi.OccupancyPercent >= 70f ? UiTheme.Success : (kpi.OccupancyPercent >= 35f ? UiTheme.TextPrimary : UiTheme.Warning);
+            Color occColor = kpi.OccupancyPercent >= 70f ? UiTheme.Success : (kpi.OccupancyPercent >= 35f ? UiTheme.Info : UiTheme.Warning);
+            _occValue.color = occColor;
+            if (_occBar != null)
+            {
+                UiFactory.SetProgressBarValue(_occBar, Mathf.Clamp01(kpi.OccupancyPercent / 100f), occColor);
+            }
 
             _adrRevParValue.text = UiTheme.FormatMoney(kpi.Adr, sym) + " / " + UiTheme.FormatMoney(kpi.RevPar, sym);
             _prestigeValue.text = kpi.PrestigePoints + " PP";
@@ -723,6 +838,30 @@ namespace Hotelium.Presentation.UI
             // Day / Clock
             _dayLabel.text = "DAY " + kpi.DayNumber;
             _clockValue.text = kpi.FormattedTime;
+            if (_dayCycleBar != null)
+            {
+                float dayT = Mathf.Clamp01(kpi.MinuteOfDay / 1440f);
+                int hour = Mathf.Clamp(kpi.MinuteOfDay / 60, 0, 23);
+                Color phaseColor;
+                if (hour >= 5 && hour < 8)
+                {
+                    phaseColor = new Color(0.98f, 0.72f, 0.30f, 1f); // Dawn amber
+                }
+                else if (hour >= 8 && hour < 17)
+                {
+                    phaseColor = UiTheme.AccentGold; // Bright day gold
+                }
+                else if (hour >= 17 && hour < 20)
+                {
+                    phaseColor = new Color(0.98f, 0.50f, 0.36f, 1f); // Dusk coral
+                }
+                else
+                {
+                    phaseColor = new Color(0.45f, 0.52f, 0.96f, 1f); // Night indigo
+                }
+
+                UiFactory.SetProgressBarValue(_dayCycleBar, dayT, phaseColor);
+            }
 
             UpdateSpeedButtons(kpi.SimulationSpeed);
 
@@ -844,10 +983,10 @@ namespace Hotelium.Presentation.UI
 
         private void UpdateSpeedButtons(SimulationSpeed active)
         {
-            HighlightSpeed(_btnPause, active == SimulationSpeed.Paused, UiTheme.WarningBtn, UiTheme.Warning);
-            HighlightSpeed(_btn1x, active == SimulationSpeed.Normal1x, UiTheme.AccentActive, UiTheme.BorderAccent);
-            HighlightSpeed(_btn2x, active == SimulationSpeed.Fast2x, UiTheme.AccentActive, UiTheme.BorderAccent);
-            HighlightSpeed(_btn4x, active == SimulationSpeed.VeryFast4x, UiTheme.AccentActive, UiTheme.BorderAccent);
+            HighlightSpeed(_btnPause, active == SimulationSpeed.Paused, UiTheme.DangerBtn, UiTheme.Danger);
+            HighlightSpeed(_btn1x, active == SimulationSpeed.Normal1x, UiTheme.SuccessBtn, UiTheme.Success);
+            HighlightSpeed(_btn2x, active == SimulationSpeed.Fast2x, UiTheme.WarningBtn, UiTheme.Warning);
+            HighlightSpeed(_btn4x, active == SimulationSpeed.VeryFast4x, UiTheme.AccentActive, UiTheme.AccentGold);
         }
 
         private static void HighlightSpeed(Button btn, bool active, Color activeBg, Color activeBorder)
@@ -883,6 +1022,33 @@ namespace Hotelium.Presentation.UI
                     hasOverlay ? UiTheme.AccentActive : UiTheme.AccentSoft,
                     UiTheme.TextPrimary,
                     UiTheme.BorderAccent);
+            }
+
+            if (_overlayLegendRt != null)
+            {
+                OverlayLegendInfo legend = _root != null && _root.OverlayController != null
+                    ? _root.OverlayController.GetLegend(mode)
+                    : null;
+                bool showLegend = legend != null;
+                _overlayLegendRt.gameObject.SetActive(showLegend);
+                if (showLegend)
+                {
+                    if (_overlayLegendTitle != null) _overlayLegendTitle.text = legend.Title;
+                    if (_overlayLegendSwatches != null && _overlayLegendSwatches.Length >= 3)
+                    {
+                        _overlayLegendSwatches[0].color = legend.LowColor;
+                        _overlayLegendSwatches[1].color = legend.MidColor;
+                        _overlayLegendSwatches[2].color = legend.HighColor;
+                    }
+                    if (_overlayLegendLabels != null && _overlayLegendLabels.Length >= 3)
+                    {
+                        _overlayLegendLabels[0].text = legend.LowLabel;
+                        _overlayLegendLabels[1].text = legend.MidLabel;
+                        _overlayLegendLabels[2].text = legend.HighLabel;
+                    }
+                }
+
+                UpdateToolsPopoverPosition();
             }
         }
 

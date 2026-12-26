@@ -269,7 +269,29 @@ namespace Hotelium.Domain.Common
         InspectionFine = 22,
         RenovationCapEx = 23,
         RetentionBonus = 24,
-        MarketingPromo = 25
+        MarketingPromo = 25,
+        MissionReward = 26
+    }
+
+    public enum MentorMissionTier
+    {
+        Bronze = 1,
+        Silver = 2,
+        Gold = 3
+    }
+
+    public enum MentorMissionMetric
+    {
+        ConnectedGuestRooms = 0,
+        InstalledFurnitureCount = 1,
+        HiredEmployees = 2,
+        CompletedCheckIns = 3,
+        CompletedCheckOuts = 4,
+        HousekeepingRoomsBuilt = 5,
+        StaffRoomsBuilt = 6,
+        ReputationReached = 7,
+        CashReached = 8,
+        IncidentsResolved = 9
     }
 
     public enum GuestVisualState

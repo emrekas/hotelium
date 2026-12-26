@@ -46,6 +46,13 @@ namespace Hotelium.Presentation.Bootstrap
             set { _allowHotkeys = value; }
         }
 
+        public bool IsGameplayBlocked { get; private set; }
+
+        public void SetGameplayBlocked(bool blocked)
+        {
+            IsGameplayBlocked = blocked;
+        }
+
         /// <summary>
         /// Coalesced once-per-frame notification raised in LateUpdate when simulation state changed.
         /// UI panels and world views should subscribe here to avoid redundant rebuilds.
@@ -109,7 +116,24 @@ namespace Hotelium.Presentation.Bootstrap
 
             if (_allowHotkeys && !IsTextInputFocused())
             {
-                HandleHotkeys(game);
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    Action escapeHandler = OnEscapePressed;
+                    if (escapeHandler != null)
+                    {
+                        escapeHandler();
+                    }
+                }
+
+                if (!IsGameplayBlocked)
+                {
+                    HandleHotkeys(game);
+                }
+            }
+
+            if (IsGameplayBlocked)
+            {
+                return;
             }
 
             if (game.HasActiveGame)
@@ -176,15 +200,6 @@ namespace Hotelium.Presentation.Bootstrap
 
         private void HandleHotkeys(IGameApplicationService game)
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                Action escapeHandler = OnEscapePressed;
-                if (escapeHandler != null)
-                {
-                    escapeHandler();
-                }
-            }
-
             if (!game.HasActiveGame)
             {
                 return;

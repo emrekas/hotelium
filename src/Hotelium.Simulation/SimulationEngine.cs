@@ -63,6 +63,7 @@ namespace Hotelium.Simulation
                 new MacroAndComplianceSystem(),
                 new EconomyAndAuditSystem(),
                 _reputationSystem,
+                new MentorMissionSystem(),
                 new RivalCompetitionSystem(),
                 new DomainEventDispatchSystem()
             };
@@ -271,6 +272,7 @@ namespace Hotelium.Simulation
             {
                 NextInspectionDayIndex = Math.Max(1, clock.DayIndex + config.Challenge.FirstInspectionDay)
             });
+            world.SetMentorMissions(CloneMentorMissions(snapshot.MentorMissions));
             world.SetStaffPolicy(sim.StaffPolicy ?? new StaffPolicySettings());
             world.SetOtaSharePercent(sim.OtaSharePercent);
             world.SetPrestigePoints(sim.PrestigePoints);
@@ -430,7 +432,23 @@ namespace Hotelium.Simulation
                     World.MacroEconomy.LaggedDemandIndex,
                     World.MacroEconomy.WeeksInPhase,
                     World.MacroEconomy.LastUpdatedWeekIndex),
-                CloneCompliance(World.Compliance));
+                CloneCompliance(World.Compliance),
+                CloneMentorMissions(World.MentorMissions));
+        }
+
+        private static MentorMissionState CloneMentorMissions(MentorMissionState? src)
+        {
+            var copy = new MentorMissionState();
+            if (src != null)
+            {
+                copy.Restore(
+                    src.TotalCheckIns,
+                    src.TotalCheckOuts,
+                    src.TotalIncidentsResolved,
+                    src.CompletedMissionIds,
+                    src.ClaimedMissionIds);
+            }
+            return copy;
         }
 
         private static ComplianceState CloneCompliance(ComplianceState src)
@@ -658,6 +676,7 @@ namespace Hotelium.Simulation
             Navigation.EnsureCacheValid(World.FloorGrid);
             _context.Emit(new RoomPlacedEvent(TotalGameMinutes, room.Id, room.Category, room.LinkedUnitId));
             RoomMaintenanceSystem.SyncUnitConnectivity(_context);
+            MentorMissionSystem.EvaluateActiveMission(_context);
             return placed;
         }
 
@@ -791,6 +810,7 @@ namespace Hotelium.Simulation
 
             World.AddEmployee(emp);
             _context.Emit(new EmployeeHiredEvent(TotalGameMinutes, emp.Id, emp.Role, emp.DisplayName));
+            MentorMissionSystem.EvaluateActiveMission(_context);
             return DomainResult<Employee>.Ok(emp);
         }
 
@@ -1038,6 +1058,7 @@ namespace Hotelium.Simulation
             }
 
             _context.Emit(new FurniturePlacedEvent(TotalGameMinutes, room.Id, item.Key, item.DisplayName, cost));
+            MentorMissionSystem.EvaluateActiveMission(_context);
             return DomainResult.Ok();
         }
 
@@ -1438,7 +1459,72 @@ namespace Hotelium.Simulation
         }
 
         public DomainResult ResolveIncident(Guid incidentId, IncidentResponse response)
-            => IncidentSystem.ResolveIncident(_context, incidentId, response);
+        {
+            DomainResult res = IncidentSystem.ResolveIncident(_context, incidentId, response);
+            if (res.IsSuccess)
+            {
+                MentorMissionSystem.EvaluateActiveMission(_context);
+            }
+            return res;
+        }
+
+        public void EvaluateMentorMissions()
+        {
+            MentorMissionSystem.EvaluateActiveMission(_context);
+        }
+
+        public DomainResult<MentorMissionDefinition> ClaimMentorMissionReward(string missionId)
+        {
+            MentorMissionDefinition? def = MentorMissionCatalog.FindById(missionId);
+            if (def == null)
+            {
+                return DomainResult<MentorMissionDefinition>.Fail("MISSION_NOT_FOUND", $"Mentor mission '{missionId}' not found.");
+            }
+
+            MentorMissionSystem.EvaluateActiveMission(_context);
+
+            if (World.MentorMissions.IsClaimed(def.Id))
+            {
+                return DomainResult<MentorMissionDefinition>.Fail("MISSION_ALREADY_CLAIMED", $"Mentor mission '{def.Id}' reward was already claimed.");
+            }
+
+            MentorMissionDefinition? active = World.MentorMissions.GetActiveMission();
+            if (active == null || !string.Equals(active.Id, def.Id, StringComparison.Ordinal))
+            {
+                return DomainResult<MentorMissionDefinition>.Fail("MISSION_NOT_ACTIVE", $"Mentor mission '{def.Id}' is not the active mission.");
+            }
+
+            if (!World.MentorMissions.IsCompleted(def.Id))
+            {
+                return DomainResult<MentorMissionDefinition>.Fail("MISSION_NOT_COMPLETED", $"Mentor mission '{def.Title}' is not completed yet.");
+            }
+
+            World.MentorMissions.MarkClaimed(def.Id);
+
+            if (def.CashReward > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.MissionReward,
+                    Money.Of(def.CashReward, World.Hotel.CurrencyCode),
+                    $"Mentor grant: {def.Title}");
+            }
+
+            if (def.PrestigeReward > 0)
+            {
+                World.AddPrestigePoints(def.PrestigeReward);
+            }
+
+            _context.Emit(new MentorMissionClaimedEvent(
+                TotalGameMinutes,
+                def.Id,
+                def.Title,
+                def.CashReward,
+                def.PrestigeReward));
+
+            MentorMissionSystem.EvaluateActiveMission(_context);
+            return DomainResult<MentorMissionDefinition>.Ok(def);
+        }
 
         public HotelIncident? SpawnIncidentForTest(ReservationId reservationId, IncidentType? type = null, int? severity = null)
         {

@@ -41,6 +41,7 @@ namespace Hotelium.Simulation.State
         public List<RivalHotelState> Rivals { get; } = new List<RivalHotelState>();
         public MacroEconomyState MacroEconomy { get; private set; } = new MacroEconomyState();
         public ComplianceState Compliance { get; private set; } = new ComplianceState();
+        public MentorMissionState MentorMissions { get; private set; } = new MentorMissionState();
 
         // Wave G+H policy, dual-currency, channel mix, scheduler state
         public StaffPolicySettings StaffPolicy { get; private set; } = new StaffPolicySettings();
@@ -213,6 +214,11 @@ namespace Hotelium.Simulation.State
         public void SetCompliance(ComplianceState compliance)
         {
             Compliance = compliance ?? new ComplianceState();
+        }
+
+        public void SetMentorMissions(MentorMissionState state)
+        {
+            MentorMissions = state ?? new MentorMissionState();
         }
 
         public int CountLoansOriginatedSince(int minDayIndex)

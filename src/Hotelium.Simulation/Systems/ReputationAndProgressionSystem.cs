@@ -137,6 +137,7 @@ namespace Hotelium.Simulation.Systems
 
                 world.AddPrestigePoints(prestigeAwarded);
                 world.CheckOutsToday++;
+                world.MentorMissions.RecordCheckOut();
                 world.SatisfactionSumToday += stayScore;
                 world.SatisfactionCountToday++;
 

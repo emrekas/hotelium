@@ -804,4 +804,48 @@ namespace Hotelium.Domain.Events
             BoostUntilDayNumber = boostUntilDayNumber;
         }
     }
+
+    public sealed class MentorMissionCompletedEvent : DomainEventBase
+    {
+        public string MissionId { get; }
+        public string Title { get; }
+        public decimal CashReward { get; }
+        public int PrestigeReward { get; }
+
+        public MentorMissionCompletedEvent(
+            long atMinute,
+            string missionId,
+            string title,
+            decimal cashReward,
+            int prestigeReward)
+            : base(atMinute)
+        {
+            MissionId = missionId ?? string.Empty;
+            Title = title ?? string.Empty;
+            CashReward = cashReward;
+            PrestigeReward = prestigeReward;
+        }
+    }
+
+    public sealed class MentorMissionClaimedEvent : DomainEventBase
+    {
+        public string MissionId { get; }
+        public string Title { get; }
+        public decimal CashReward { get; }
+        public int PrestigeReward { get; }
+
+        public MentorMissionClaimedEvent(
+            long atMinute,
+            string missionId,
+            string title,
+            decimal cashReward,
+            int prestigeReward)
+            : base(atMinute)
+        {
+            MissionId = missionId ?? string.Empty;
+            Title = title ?? string.Empty;
+            CashReward = cashReward;
+            PrestigeReward = prestigeReward;
+        }
+    }
 }

@@ -196,6 +196,7 @@ namespace Hotelium.Application.Services
                 AutoPlacer.PlaceStarterStub(engine, chargeCost: false);
             }
 
+            engine.EvaluateMentorMissions();
             return engine;
         }
 

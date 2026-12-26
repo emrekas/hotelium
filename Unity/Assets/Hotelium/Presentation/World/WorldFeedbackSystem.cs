@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hotelium.Application.Common;
+using Hotelium.Application.Queries;
 using Hotelium.Domain.Common;
 using Hotelium.Domain.Events;
 using Hotelium.Presentation.Bootstrap;
@@ -428,11 +429,60 @@ namespace Hotelium.Presentation.World
 
         private void OnFurniturePlaced(FurniturePlacedEvent evt)
         {
-            if (_worldView != null && _worldView.TryGetRoomCenter(evt.PlacedRoomId, out Vector3 pos))
+            if (_worldView == null || !_worldView.TryGetRoomCenter(evt.PlacedRoomId, out Vector3 pos))
             {
-                SpawnFloatingText(pos + Vector3.up * 1.35f, "Upgraded!", RoomPalette.Hex("#F1C40F"), 1.8f, 0.072f, 1.15f);
-                SpawnSparkleBurst(pos + Vector3.up * 0.55f);
+                return;
             }
+
+            string bonusLabel = evt.DisplayName;
+            Color bonusColor = RoomPalette.Hex("#F1C40F");
+
+            if (_boundGame != null && _boundGame.HasActiveGame)
+            {
+                IReadOnlyList<FurnitureItemDto> catalog = _boundGame.GetFurnitureCatalog();
+                if (catalog != null)
+                {
+                    for (int i = 0; i < catalog.Count; i++)
+                    {
+                        FurnitureItemDto item = catalog[i];
+                        if (string.Equals(item.Key, evt.ItemKey, StringComparison.Ordinal))
+                        {
+                            bonusLabel = FormatFurnitureBonus(item);
+                            bonusColor = item.ComfortBonus > 0f || item.PrestigeBonus > 0f || item.RateBonusPct > 0f
+                                ? RoomPalette.Hex("#2ECC71")
+                                : RoomPalette.Hex("#F1C40F");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            SpawnFloatingText(pos + Vector3.up * 1.45f, bonusLabel, bonusColor, 1.85f, 0.070f, 1.15f);
+            if (evt.Cost.Amount > 0m)
+            {
+                string sym = GetCurrencySymbol();
+                SpawnFloatingText(pos + Vector3.up * 1.05f, "-" + sym + evt.Cost.Amount.ToString("N0"), RoomPalette.Hex("#FF7675"), 1.6f, 0.060f, 0.95f);
+            }
+
+            SpawnSparkleBurst(pos + Vector3.up * 0.55f);
+        }
+
+        private static string FormatFurnitureBonus(FurnitureItemDto item)
+        {
+            if (item == null) return "Upgraded!";
+            if (item.ComfortBonus > 0f) return "+" + item.ComfortBonus.ToString("0") + " Comfort";
+            if (item.CleanSpeedBonusPct > 0f) return "+" + item.CleanSpeedBonusPct.ToString("0") + "% Clean";
+            if (item.CheckInSpeedBonusPct > 0f) return "+" + item.CheckInSpeedBonusPct.ToString("0") + "% Check-In";
+            if (item.RepairSpeedBonusPct > 0f) return "+" + item.RepairSpeedBonusPct.ToString("0") + "% Repair";
+            if (item.PrestigeBonus > 0f) return "+" + item.PrestigeBonus.ToString("0") + " Prestige";
+            if (item.RateBonusPct > 0f) return "+" + item.RateBonusPct.ToString("0") + "% Rate";
+            if (item.FatigueRecoveryBonusPct > 0f || item.MoraleRecoveryBonusPct > 0f)
+            {
+                float best = Mathf.Max(item.FatigueRecoveryBonusPct, item.MoraleRecoveryBonusPct);
+                return "+" + best.ToString("0") + "% Rest";
+            }
+
+            return string.IsNullOrEmpty(item.DisplayName) ? "Upgraded!" : item.DisplayName;
         }
 
         private void OnFurnitureRemoved(FurnitureRemovedEvent evt)
@@ -464,6 +514,15 @@ namespace Hotelium.Presentation.World
             if (_worldView != null && _worldView.TryGetRoomCenter(evt.PlacedRoomId, out Vector3 pos))
             {
                 SpawnDustBurst(pos + Vector3.up * 0.25f);
+                if (_boundGame != null && _boundGame.HasActiveGame)
+                {
+                    RoomDetailDto detail = _boundGame.GetRoomDetails(evt.PlacedRoomId);
+                    if (detail != null && detail.Room != null && detail.Room.BuildCostPaid > 0m)
+                    {
+                        string sym = GetCurrencySymbol();
+                        SpawnFloatingText(pos + Vector3.up * 1.15f, "-" + sym + detail.Room.BuildCostPaid.ToString("N0"), RoomPalette.Hex("#FF8A7A"), 1.65f, 0.062f, 1.0f);
+                    }
+                }
             }
         }
 

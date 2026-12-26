@@ -17,7 +17,8 @@ namespace Hotelium.Presentation.Build
         Select = 0,
         PlaceRoom = 1,
         Demolish = 2,
-        PlaceBlueprint = 3
+        PlaceBlueprint = 3,
+        CloneRoom = 4
     }
 
     /// <summary>
@@ -36,7 +37,19 @@ namespace Hotelium.Presentation.Build
         private BuildToolMode _mode = BuildToolMode.Select;
         private RoomCategory _activeCategory = RoomCategory.GuestRoom;
         private RoomTypeId? _activeRoomTypeId;
+        private sealed class CloneRoomSpec
+        {
+            public RoomCategory Category;
+            public RoomTypeId? RoomTypeId;
+            public int Width;
+            public int Height;
+            public string Label;
+            public List<string> FurnitureKeys;
+            public decimal EstimatedCost;
+        }
+
         private Guid? _activeBlueprintId;
+        private CloneRoomSpec _activeCloneSpec;
         private bool _rotated;
         private int _doorCycleIndex;
         private bool _isDragging;
@@ -55,6 +68,7 @@ namespace Hotelium.Presentation.Build
         private GameObject _ghostDoorMarker;
         private Renderer _ghostDoorRenderer;
         private TextMesh _ghostLabel;
+        private bool _inputBlocked;
 
         public BuildToolMode CurrentMode { get { return _mode; } }
         public RoomCategory ActiveCategory { get { return _activeCategory; } }
@@ -88,24 +102,31 @@ namespace Hotelium.Presentation.Build
             SetGhostVisible(false);
         }
 
+        public void SetInputBlocked(bool blocked)
+        {
+            _inputBlocked = blocked;
+            if (blocked)
+            {
+                _isDragging = false;
+                SetGhostVisible(false);
+            }
+        }
+
         private void OnEnable()
         {
-            if (_simulationHost != null)
-            {
-                _simulationHost.OnEscapePressed += HandleEscape;
-            }
         }
 
         private void OnDisable()
         {
-            if (_simulationHost != null)
-            {
-                _simulationHost.OnEscapePressed -= HandleEscape;
-            }
         }
 
         private void Update()
         {
+            if (_inputBlocked)
+            {
+                return;
+            }
+
             if (_raycastCamera == null)
             {
                 _raycastCamera = UnityEngine.Camera.main;
@@ -116,7 +137,7 @@ namespace Hotelium.Presentation.Build
             }
 
             bool textFocused = SimulationHost.IsTextInputFocused();
-            if (!textFocused && (_mode == BuildToolMode.PlaceRoom || _mode == BuildToolMode.PlaceBlueprint))
+            if (!textFocused && (_mode == BuildToolMode.PlaceRoom || _mode == BuildToolMode.PlaceBlueprint || _mode == BuildToolMode.CloneRoom))
             {
                 if (Input.GetKeyDown(KeyCode.R))
                 {
@@ -126,6 +147,22 @@ namespace Hotelium.Presentation.Build
                 if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.T))
                 {
                     CycleDoorSide();
+                }
+            }
+
+            if (!textFocused && _mode == BuildToolMode.Select &&
+                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
+                Input.GetKeyDown(KeyCode.D) &&
+                SelectedRoomId.HasValue)
+            {
+                IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+                if (game != null && game.HasActiveGame)
+                {
+                    RoomDetailDto detail = game.GetRoomDetails(SelectedRoomId.Value);
+                    if (detail != null && detail.Room != null && detail.Room.Category != RoomCategory.Corridor)
+                    {
+                        SetCloneRoomMode(detail.Room);
+                    }
                 }
             }
 
@@ -150,6 +187,9 @@ namespace Hotelium.Presentation.Build
                 case BuildToolMode.PlaceBlueprint:
                     UpdatePlaceBlueprintMode(pointerOverUi);
                     break;
+                case BuildToolMode.CloneRoom:
+                    UpdateCloneRoomMode(pointerOverUi);
+                    break;
                 case BuildToolMode.Demolish:
                     UpdateDemolishMode(pointerOverUi);
                     break;
@@ -167,6 +207,7 @@ namespace Hotelium.Presentation.Build
         public void SetSelectMode()
         {
             _isDragging = false;
+            _activeCloneSpec = null;
             SetModeInternal(BuildToolMode.Select);
             SetGhostVisible(false);
         }
@@ -175,6 +216,7 @@ namespace Hotelium.Presentation.Build
         {
             _isDragging = false;
             _activeBlueprintId = null;
+            _activeCloneSpec = null;
             _activeCategory = category;
             _activeRoomTypeId = roomTypeId;
             _doorCycleIndex = 0;
@@ -190,9 +232,69 @@ namespace Hotelium.Presentation.Build
         public void SetPlaceBlueprintMode(Guid templateId)
         {
             _isDragging = false;
+            _activeCloneSpec = null;
             _activeBlueprintId = templateId == Guid.Empty ? (Guid?)null : templateId;
             _doorCycleIndex = 0;
             SetModeInternal(BuildToolMode.PlaceBlueprint);
+        }
+
+        public void SetCloneRoomMode(PlacedRoomDto source)
+        {
+            if (source == null || source.Category == RoomCategory.Corridor)
+            {
+                return;
+            }
+
+            _isDragging = false;
+            _activeBlueprintId = null;
+            _activeCategory = source.Category;
+            _activeRoomTypeId = source.RoomTypeId;
+            _rotated = false;
+            _doorCycleIndex = 0;
+
+            GetMinSizeAndCost(out _, out _, out decimal costPerTile, out decimal fixtureKitCost);
+            decimal estimatedCost = fixtureKitCost + (costPerTile * source.Width * source.Height);
+
+            var furnitureKeys = new List<string>();
+            if (source.InstalledFurnitureKeys != null && source.InstalledFurnitureKeys.Count > 0)
+            {
+                IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+                IReadOnlyList<FurnitureItemDto> catalog = (game != null && game.HasActiveGame)
+                    ? game.GetFurnitureCatalog(source.Category)
+                    : null;
+
+                for (int i = 0; i < source.InstalledFurnitureKeys.Count; i++)
+                {
+                    string key = source.InstalledFurnitureKeys[i];
+                    if (string.IsNullOrEmpty(key)) continue;
+                    furnitureKeys.Add(key);
+
+                    if (catalog != null)
+                    {
+                        for (int c = 0; c < catalog.Count; c++)
+                        {
+                            if (string.Equals(catalog[c].Key, key, StringComparison.Ordinal))
+                            {
+                                estimatedCost += catalog[c].CostEur;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            _activeCloneSpec = new CloneRoomSpec
+            {
+                Category = source.Category,
+                RoomTypeId = source.RoomTypeId,
+                Width = source.Width,
+                Height = source.Height,
+                Label = string.IsNullOrEmpty(source.Label) ? source.Category.ToString() : source.Label,
+                FurnitureKeys = furnitureKeys,
+                EstimatedCost = estimatedCost
+            };
+
+            SetModeInternal(BuildToolMode.CloneRoom);
         }
 
         public void UndoBuild()
@@ -265,6 +367,7 @@ namespace Hotelium.Presentation.Build
         {
             _isDragging = false;
             _activeBlueprintId = null;
+            _activeCloneSpec = null;
             SetModeInternal(BuildToolMode.Demolish);
         }
 
@@ -272,6 +375,7 @@ namespace Hotelium.Presentation.Build
         {
             _isDragging = false;
             _activeBlueprintId = null;
+            _activeCloneSpec = null;
             SetModeInternal(BuildToolMode.Select);
             SetGhostVisible(false);
         }
@@ -314,16 +418,21 @@ namespace Hotelium.Presentation.Build
             }
         }
 
-        private void HandleEscape()
+        public bool TryHandleEscape()
         {
             if (_mode != BuildToolMode.Select || _isDragging)
             {
                 CancelBuildTool();
+                return true;
             }
-            else if (SelectedRoomId.HasValue || SelectedEmployeeId.HasValue || SelectedGuestId.HasValue || SelectedIncidentId.HasValue)
+
+            if (SelectedRoomId.HasValue || SelectedEmployeeId.HasValue || SelectedGuestId.HasValue || SelectedIncidentId.HasValue)
             {
                 ClearSelection();
+                return true;
             }
+
+            return false;
         }
 
         private void SetModeInternal(BuildToolMode nextMode)
@@ -658,6 +767,121 @@ namespace Hotelium.Presentation.Build
                 else if (_simulationHost != null)
                 {
                     _simulationHost.MarkDirty();
+                }
+
+                Action<CommandResult> feedbackHandler = OnCommandFeedback;
+                if (feedbackHandler != null)
+                {
+                    feedbackHandler(result);
+                }
+            }
+        }
+
+        private void UpdateCloneRoomMode(bool pointerOverUi)
+        {
+            IGameApplicationService game = _simulationHost != null ? _simulationHost.Game : null;
+            FloorGridReadModel grid = _worldView != null ? _worldView.CurrentGrid : null;
+            if (game == null || !game.HasActiveGame || grid == null || _activeCloneSpec == null)
+            {
+                SetGhostVisible(false);
+                CancelBuildTool();
+                return;
+            }
+
+            if (!_hasHoverTile)
+            {
+                SetGhostVisible(false);
+                return;
+            }
+
+            int w = _rotated ? _activeCloneSpec.Height : _activeCloneSpec.Width;
+            int h = _rotated ? _activeCloneSpec.Width : _activeCloneSpec.Height;
+            GridCoord clampedHover = ClampToGrid(_hoverTile, grid);
+            int x = Mathf.Clamp(clampedHover.X, 0, Mathf.Max(0, grid.Width - w));
+            int y = Mathf.Clamp(clampedHover.Y, 0, Mathf.Max(0, grid.Height - h));
+            var rect = new RoomRect(x, y, Mathf.Min(w, grid.Width), Mathf.Min(h, grid.Height));
+
+            _activeCategory = _activeCloneSpec.Category;
+            _activeRoomTypeId = _activeCloneSpec.RoomTypeId;
+            _previewRect = rect;
+            _estimatedCost = _activeCloneSpec.EstimatedCost;
+
+            List<DoorPlacement> validCandidates = FindValidDoorCandidates(grid, rect, _activeCloneSpec.Category);
+            if (validCandidates.Count > 0)
+            {
+                int idx = Mathf.Abs(_doorCycleIndex) % validCandidates.Count;
+                _previewDoors = new[] { validCandidates[idx] };
+            }
+            else
+            {
+                _previewDoors = Array.Empty<DoorPlacement>();
+            }
+
+            bool overlap = false;
+            for (int ty = rect.Y; ty < rect.Top && !overlap; ty++)
+            {
+                for (int tx = rect.X; tx < rect.Right; tx++)
+                {
+                    if (_worldView.GetRoomDtoAt(new GridCoord(tx, ty)) != null)
+                    {
+                        overlap = true;
+                        break;
+                    }
+                }
+            }
+
+            KpiSummaryDto kpi = game.GetKpiSummary();
+            if (!rect.IsWithinBounds(grid.Width, grid.Height))
+            {
+                SetPreviewInvalid("Out of bounds");
+            }
+            else if (overlap)
+            {
+                SetPreviewInvalid("Overlaps existing room");
+            }
+            else if (_previewDoors.Length == 0)
+            {
+                SetPreviewInvalid(_activeCloneSpec.Category == RoomCategory.Reception
+                    ? "Needs door to Corridor/Entrance"
+                    : "Needs door to Corridor");
+            }
+            else if (kpi.CashBalance < _estimatedCost)
+            {
+                SetPreviewInvalid("Insufficient cash");
+            }
+            else
+            {
+                _ghostIsValid = true;
+                _ghostStatusMessage = "CLONE: " + _activeCloneSpec.Label + " " + rect.Width + "x" + rect.Height + " — " + kpi.CurrencySymbol + _estimatedCost.ToString("N0");
+                NotifyGhostUpdated(rect, _estimatedCost, true, _ghostStatusMessage);
+            }
+
+            RenderPlaceGhost(grid, rect, kpi.CurrencySymbol);
+
+            if (!pointerOverUi && Input.GetMouseButtonDown(0) && _ghostIsValid)
+            {
+                var cmd = new PlaceRoomCommand(_activeCloneSpec.Category, rect, _previewDoors, _activeCloneSpec.RoomTypeId);
+                CommandResult<PlacedRoomId> result = game.PlaceRoom(cmd);
+                if (!result.IsSuccess)
+                {
+                    Debug.LogWarning("[Hotelium] CloneRoom PlaceRoom rejected: " + result.ErrorMessage);
+                }
+                else
+                {
+                    for (int i = 0; i < _activeCloneSpec.FurnitureKeys.Count; i++)
+                    {
+                        CommandResult furnRes = game.PlaceFurniture(result.Value, _activeCloneSpec.FurnitureKeys[i]);
+                        if (!furnRes.IsSuccess)
+                        {
+                            Debug.LogWarning("[Hotelium] CloneRoom PlaceFurniture stopped at '" + _activeCloneSpec.FurnitureKeys[i] + "': " + furnRes.ErrorMessage);
+                            break;
+                        }
+                    }
+
+                    if (_simulationHost != null)
+                    {
+                        _simulationHost.MarkDirty();
+                    }
                 }
 
                 Action<CommandResult> feedbackHandler = OnCommandFeedback;

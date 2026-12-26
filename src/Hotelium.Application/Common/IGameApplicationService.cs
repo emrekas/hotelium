@@ -112,6 +112,10 @@ namespace Hotelium.Application.Common
         IReadOnlyList<RivalHotelDto> GetRivalsView();
         ComplianceReadModel GetComplianceView();
 
+        // Wave J: Mentor Mission Chain
+        MentorMissionReadModel GetMentorMissionView();
+        CommandResult ClaimMentorMissionReward(ClaimMentorMissionCommand command);
+
         // Simulation loop
         CommandResult SetSpeed(SimulationSpeed speed);
         CommandResult TogglePause();

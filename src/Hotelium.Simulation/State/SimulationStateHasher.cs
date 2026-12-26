@@ -432,6 +432,34 @@ namespace Hotelium.Simulation.State
                   .Append(ga.WanderCooldownMinutes).Append('\n');
             }
 
+            // Mentor Missions
+            var mm = world.MentorMissions;
+            sb.Append("MM|").Append(mm.TotalCheckIns).Append('|')
+              .Append(mm.TotalCheckOuts).Append('|')
+              .Append(mm.TotalIncidentsResolved).Append('|');
+            if (mm.CompletedMissionIds.Count > 0)
+            {
+                var comp = new List<string>(mm.CompletedMissionIds);
+                comp.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < comp.Count; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append(comp[i]);
+                }
+            }
+            sb.Append('|');
+            if (mm.ClaimedMissionIds.Count > 0)
+            {
+                var clm = new List<string>(mm.ClaimedMissionIds);
+                clm.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < clm.Count; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append(clm[i]);
+                }
+            }
+            sb.Append('\n');
+
             // Scheduled events (strict dequeue order)
             var events = scheduler.ToOrderedList();
             for (int i = 0; i < events.Count; i++)

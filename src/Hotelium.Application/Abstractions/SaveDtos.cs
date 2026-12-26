@@ -33,6 +33,7 @@ namespace Hotelium.Application.Abstractions
         public List<RivalHotelSaveData> Rivals { get; set; } = new List<RivalHotelSaveData>();
         public MacroEconomySaveData? MacroEconomy { get; set; }
         public ComplianceSaveData? Compliance { get; set; }
+        public MentorMissionSaveData? MentorMissions { get; set; }
     }
 
     public sealed class ExternalRefSaveData
@@ -586,5 +587,14 @@ namespace Hotelium.Application.Abstractions
         public int? LastInspectionDayIndex { get; set; }
         public List<ComplianceViolationSaveData> Violations { get; set; } = new List<ComplianceViolationSaveData>();
         public List<InspectionRecordSaveData> History { get; set; } = new List<InspectionRecordSaveData>();
+    }
+
+    public sealed class MentorMissionSaveData
+    {
+        public int TotalCheckIns { get; set; }
+        public int TotalCheckOuts { get; set; }
+        public int TotalIncidentsResolved { get; set; }
+        public List<string> CompletedMissionIds { get; set; } = new List<string>();
+        public List<string> ClaimedMissionIds { get; set; } = new List<string>();
     }
 }

@@ -36,10 +36,40 @@ namespace Hotelium.Presentation.Camera
         private bool _hasFramedInitialGrid;
         private bool _isFocusingTile;
         private Vector3 _focusTargetWorld;
+        private bool _inputBlocked;
+        private bool _menuOrbitMode;
+        private float _panSpeedMultiplier = 1f;
+        private float _zoomSpeedMultiplier = 1f;
 
         public Vector3 FocusPoint { get { return _focusPoint; } }
         public float YawDegrees { get { return _yawDegrees; } }
         public float Distance { get { return _distance; } }
+        public bool IsOrthographic { get { return _useOrthographic; } }
+
+        public void SetInputBlocked(bool blocked)
+        {
+            _inputBlocked = blocked;
+            if (blocked)
+            {
+                _isDragging = false;
+            }
+        }
+
+        public void SetMenuOrbitMode(bool orbiting)
+        {
+            _menuOrbitMode = orbiting;
+            if (orbiting)
+            {
+                _isDragging = false;
+                _isFocusingTile = false;
+            }
+        }
+
+        public void SetSpeedMultipliers(float panMult, float zoomMult)
+        {
+            _panSpeedMultiplier = Mathf.Clamp(panMult, 0.5f, 2.0f);
+            _zoomSpeedMultiplier = Mathf.Clamp(zoomMult, 0.5f, 2.0f);
+        }
 
         private void Awake()
         {
@@ -55,6 +85,22 @@ namespace Hotelium.Presentation.Camera
 
         private void Update()
         {
+            if (_menuOrbitMode)
+            {
+                _isDragging = false;
+                _yawDegrees = Mathf.Repeat(_yawDegrees + 5.5f * Time.unscaledDeltaTime, 360f);
+                ClampFocus();
+                ApplyCameraTransform();
+                return;
+            }
+
+            if (_inputBlocked)
+            {
+                _isDragging = false;
+                ApplyCameraTransform();
+                return;
+            }
+
             bool textFocused = SimulationHost.IsTextInputFocused();
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
@@ -174,7 +220,7 @@ namespace Hotelium.Presentation.Camera
             Vector3 right = Quaternion.Euler(0f, _yawDegrees, 0f) * Vector3.right;
             Vector3 move = (right * h + forward * v).normalized;
             float speedScale = Mathf.Lerp(0.65f, 1.65f, Mathf.InverseLerp(_minDistance, _maxDistance, _distance));
-            _focusPoint += move * (_keyboardPanSpeed * speedScale * Time.unscaledDeltaTime);
+            _focusPoint += move * (_keyboardPanSpeed * _panSpeedMultiplier * speedScale * Time.unscaledDeltaTime);
             _isFocusingTile = false;
         }
 
@@ -229,7 +275,7 @@ namespace Hotelium.Presentation.Camera
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.001f)
             {
-                _distance = Mathf.Clamp(_distance - scroll * _zoomSpeed, _minDistance, _maxDistance);
+                _distance = Mathf.Clamp(_distance - scroll * _zoomSpeed * _zoomSpeedMultiplier, _minDistance, _maxDistance);
             }
         }
 

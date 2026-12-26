@@ -24,6 +24,10 @@
 | 09 | [Building Grid, Expansion & Furniture](09-building-grid-expansion-and-furniture.md) | Room templates (TPH), blueprint-as-first-class-entity with Ctrl+C/X/V (Factorio) and post-placement editability (Sims 3), room-wide select-all/duplicate (Software Inc.), and the auto-furnish backlash lesson. |
 | 10 | [Free Commercial-Safe Asset Catalog](10-free-cc0-assets-and-tools-catalog.md) | Verified CC0/OFL/ISC asset stacks (Kenney, Quaternius, KayKit, Lucide/Tabler, Sonniss) for 3D, characters, UI, fonts, and audio, with commercial-safety rules and attribution practice. |
 | 11 | [Apaleo & Real-World Data Opportunities](11-apaleo-real-world-data-opportunities.md) | PMS vocabulary (unit groups, OverNight/DayUse time slices, rate plans, services-as-extras), Open-Meteo ERA5 climate + Nager.Date holiday demand signals — offline-first, zero PII, baked snapshots, with trademark caution. |
+| 15 | [Big Ambitions — Mechanics & UX](15-big-ambitions-mechanics-and-ux.md) | Empty-shell start, Uncle Fred Bronze/Silver/Gold mission chain, `BizMan` shift grid & demands, HQ manager automation, Interior Designer bottleneck UX, and Steam review anti-goals. |
+| 16 | [Apaleo Events & Group Blocks — Game Design](16-apaleo-events-and-group-blocks-design.md) | Verified `MeetingRoom`/`EventSpace`, `DayUse` slices, `Groups`/`Blocks` state machine, and `Services` turned into an active MGT2-style RFP -> Prepare -> Event Day -> 4-Score Reveal loop. |
+| 17 | [Game-Feel Transformation Roadmap (Waves J–M)](17-game-feel-transformation-roadmap.md) | Master phased plan across Wave J (Empty Start + Mentor Missions), Wave K (Apaleo Events), Wave L (Tile Furniture + World Juice), and Wave M (Supplies, Shift Grid & HQ Automation). |
+| 18 | [Mad Games Tycoon 2 — Binary Architecture Teardown (REA)](18-mad-games-tycoon-2-binary-architecture-teardown.md) | Static REA teardown of MGT2's `Assembly-CSharp.dll` and `Extern/Text/DATA` covering `mainScript`, `mapScript` heatmaps, `copyRoomScript`, `autoInventarScript`, `objectScript` ghost fallbacks, `characterScript` dual-timer pops, and Hotelium UX mappings. |
 
 ---
 
@@ -84,6 +88,10 @@ Goal: depth and authenticity that competitors lack, without scope creep.
 - Prestige/decor synergy overlays and economy balance pass (03, 09).
 - Free asset upgrade pass (§5) applied room-by-room as templates stabilize.
 - **Dependencies:** Waves F + G complete; rate-plan economy needs Wave G guest archetypes to be meaningful.
+
+### 3.1 Next Transformation Waves (J–M)
+
+See [17-game-feel-transformation-roadmap.md](17-game-feel-transformation-roadmap.md) for the active-game transformation following Waves A–I: **Wave J** (Empty-Shell Start + Mentor Mission Chain), **Wave K** (Apaleo Events & Group Blocks), **Wave L** (Tactile Tile Furniture Placement & World Juice), and **Wave M** (Supplies, Weekly Shift Grid & Earned HQ Automation).
 
 ---
 

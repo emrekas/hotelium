@@ -56,6 +56,8 @@ namespace Hotelium.Presentation.UI
         private static Sprite _arrowDown;
         private static Sprite _walls;
         private static Sprite _labels;
+        private static Sprite _settings;
+        private static Sprite _menu;
 
         public static Sprite Cash { get { return _cash != null ? _cash : (_cash = BuildCash()); } }
         public static Sprite Coin { get { return Cash; } }
@@ -103,6 +105,8 @@ namespace Hotelium.Presentation.UI
         public static Sprite ArrowDown { get { return _arrowDown != null ? _arrowDown : (_arrowDown = BuildArrowDown()); } }
         public static Sprite Walls { get { return _walls != null ? _walls : (_walls = BuildWalls()); } }
         public static Sprite Labels { get { return _labels != null ? _labels : (_labels = BuildLabels()); } }
+        public static Sprite Settings { get { return _settings != null ? _settings : (_settings = BuildSettings()); } }
+        public static Sprite Menu { get { return _menu != null ? _menu : (_menu = BuildMenu()); } }
 
         private static Sprite BuildCash()
         {
@@ -642,6 +646,30 @@ namespace Hotelium.Presentation.UI
             c.FillRoundedTriangle(42f, 44f, 42f, 20f, 57f, 32f, 2.2f);
             c.CutCircle(44f, 32f, 3.6f);
             return c.ToSprite("Labels");
+        }
+
+        private static Sprite BuildSettings()
+        {
+            var c = new IconCanvas();
+            c.FillCircle(32f, 32f, 18.5f);
+            for (int i = 0; i < 8; i++)
+            {
+                float angleRad = i * Mathf.PI * 0.25f;
+                float tx = 32f + Mathf.Cos(angleRad) * 21.5f;
+                float ty = 32f + Mathf.Sin(angleRad) * 21.5f;
+                c.FillRotBox(tx, ty, 5.2f, 4.4f, angleRad, 1.4f);
+            }
+            c.CutCircle(32f, 32f, 8.2f);
+            return c.ToSprite("Settings");
+        }
+
+        private static Sprite BuildMenu()
+        {
+            var c = new IconCanvas();
+            c.FillRoundedRect(11f, 43f, 53f, 50f, 3.5f);
+            c.FillRoundedRect(11f, 28.5f, 53f, 35.5f, 3.5f);
+            c.FillRoundedRect(11f, 14f, 53f, 21f, 3.5f);
+            return c.ToSprite("Menu");
         }
 
         private sealed class IconCanvas

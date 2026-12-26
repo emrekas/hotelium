@@ -52,6 +52,7 @@ namespace Hotelium.Presentation.UI
 
         private InputField _templateNameInput;
         private Button _btnSaveTemplate;
+        private Button _btnCloneRoom;
 
         private Button _btnRenovate;
         private Button _btnEmergencyRepair;
@@ -166,7 +167,8 @@ namespace Hotelium.Presentation.UI
             RectTransform tmplRow = UiFactory.CreateRow("SaveTemplateRow", fill, 5f);
             _templateNameInput = UiFactory.CreateInputField("TmplName", tmplRow, "Template name...", string.Empty, InputField.ContentType.Standard, 26f, 11);
             UiFactory.SetLayout(_templateNameInput.gameObject, flexWidth: 1f);
-            _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save Template", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 114f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 12f);
+            _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save BP", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 78f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 11f);
+            _btnCloneRoom = UiFactory.CreateButton("CloneRoom", tmplRow, "Clone", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnCloneRoomClicked, 10, 62f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 11f);
 
             // Bottom Action buttons
             RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 5f);
@@ -361,6 +363,13 @@ namespace Hotelium.Presentation.UI
 
             _btnEmergencyRepair.gameObject.SetActive(isGuest && needsRepair);
             _btnEmergencyRepair.interactable = needsRepair;
+
+            if (_btnCloneRoom != null)
+            {
+                bool canClone = r.Category != RoomCategory.Corridor;
+                _btnCloneRoom.gameObject.SetActive(canClone);
+                _btnCloneRoom.interactable = canClone;
+            }
 
             _btnDemolish.interactable = !r.IsOccupied;
             UiFactory.SetButtonText(_btnDemolish, r.IsOccupied
@@ -573,6 +582,19 @@ namespace Hotelium.Presentation.UI
                 _root.ShowToast("Saved blueprint '" + res.Value.Name + "'!", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
+        }
+
+        private void OnCloneRoomClicked()
+        {
+            if (!_currentRoomId.HasValue || _root == null || _root.Game == null || _root.BuildTool == null) return;
+            RoomDetailDto detail = _root.Game.GetRoomDetails(_currentRoomId.Value);
+            if (detail == null || detail.Room == null || detail.Room.Category == RoomCategory.Corridor)
+            {
+                return;
+            }
+
+            _root.BuildTool.SetCloneRoomMode(detail.Room);
+            _root.ShowToast("Clone mode: click to place (R rotate, Tab door, Esc cancel)", ToastSeverity.Info);
         }
 
         private static HotelIncidentDto FindIncidentForRoom(IGameApplicationService game, PlacedRoomDto room)
