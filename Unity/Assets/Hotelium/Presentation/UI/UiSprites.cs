@@ -34,13 +34,29 @@ namespace Hotelium.Presentation.UI
             var pixels = new Color32[size * size];
             float half = size * 0.5f;
             float innerHalf = half - 1f - r;
+            float shapeEdge = half - 1f;
 
             for (int y = 0; y < size; y++)
             {
                 float py = (y + 0.5f) - half;
-                // Flat matte dark-glass surface with ultra-subtle vertical falloff (no enamel sheen or bevel rim).
-                float v = (y + 0.5f) / size;
-                float shade = Mathf.Lerp(0.985f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+                float distFromTop = shapeEdge - py;
+                float distFromBottom = py + shapeEdge;
+                // Smooth satin falloff (normalized under 1.0 so top highlight rim visibly pops at ~1.12x).
+                float v = Mathf.Clamp01((py + shapeEdge) / (shapeEdge * 2f));
+                float shade = Mathf.Lerp(0.84f, 0.93f, Mathf.SmoothStep(0f, 1f, v));
+                float warmBias = 0f;
+
+                if (distFromTop < 2.2f)
+                {
+                    float rimT = Mathf.Clamp01(1f - distFromTop / 2.2f);
+                    shade = Mathf.Lerp(shade, 1.0f, rimT);
+                    warmBias = 0.04f * rimT;
+                }
+                else if (distFromBottom < 2.2f)
+                {
+                    float bevelT = Mathf.Clamp01(1f - distFromBottom / 2.2f);
+                    shade = Mathf.Lerp(shade, 0.75f, bevelT);
+                }
 
                 for (int x = 0; x < size; x++)
                 {
@@ -48,8 +64,10 @@ namespace Hotelium.Presentation.UI
                     float d = SdRoundedBox(px, py, innerHalf, innerHalf, r);
                     float a = Mathf.Clamp01(0.5f - d);
 
-                    byte localRgb = ToByte(shade);
-                    pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
+                    byte cr = ToByte(shade);
+                    byte cg = ToByte(shade - warmBias * 0.35f);
+                    byte cb = ToByte(shade - warmBias);
+                    pixels[y * size + x] = new Color32(cr, cg, cb, ToByte(a));
                 }
             }
 
@@ -85,7 +103,17 @@ namespace Hotelium.Presentation.UI
                     // Overlap slightly inward (+0.45) so inset rounded fills never leave corner pinholes.
                     float innerA = Mathf.Clamp01(d + t + 0.45f);
                     float a = outerA * innerA;
-                    pixels[y * size + x] = new Color32(255, 255, 255, ToByte(a));
+
+                    // Subtle darker outer keyline on architectural borders (>=2px) so brass edges pop over daylight floors.
+                    float shade = 1.0f;
+                    if (t >= 2)
+                    {
+                        float keylineT = Mathf.Clamp01((d + 0.95f) * 1.6f);
+                        shade = Mathf.Lerp(1.0f, 0.28f, keylineT);
+                    }
+
+                    byte c = ToByte(shade);
+                    pixels[y * size + x] = new Color32(c, c, c, ToByte(a));
                 }
             }
 
@@ -107,13 +135,29 @@ namespace Hotelium.Presentation.UI
             var pixels = new Color32[size * size];
             float half = size * 0.5f;
             float innerHalf = half - 1f - r;
+            float shapeEdge = half - 1f;
 
             for (int y = 0; y < size; y++)
             {
                 float py = (y + 0.5f) - half;
-                // Flat modern UI button surface with subtle vertical falloff (zero plastic bevel or underside lip).
-                float v = (y + 0.5f) / size;
-                float shade = Mathf.Lerp(0.97f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+                float distFromTop = shapeEdge - py;
+                float distFromBottom = py + shapeEdge;
+                // Tactile 3D keycap profile: specular top rim (1.18x relative), satin body, dark 3px underside lip (0.68x).
+                float v = Mathf.Clamp01((py + shapeEdge) / (shapeEdge * 2f));
+                float shade = Mathf.Lerp(0.83f, 0.94f, Mathf.SmoothStep(0f, 1f, v));
+                float warmBias = 0f;
+
+                if (distFromTop < 2.2f)
+                {
+                    float rimT = Mathf.Clamp01(1f - distFromTop / 2.2f);
+                    shade = Mathf.Lerp(shade, 1.0f, rimT);
+                    warmBias = 0.03f * rimT;
+                }
+                else if (distFromBottom < 3.2f)
+                {
+                    float lipT = Mathf.Clamp01(1f - (distFromBottom - 2.1f) * 1.1f);
+                    shade = Mathf.Lerp(shade, 0.60f, lipT);
+                }
 
                 for (int x = 0; x < size; x++)
                 {
@@ -121,8 +165,10 @@ namespace Hotelium.Presentation.UI
                     float d = SdRoundedBox(px, py, innerHalf, innerHalf, r);
                     float a = Mathf.Clamp01(0.5f - d);
 
-                    byte localRgb = ToByte(shade);
-                    pixels[y * size + x] = new Color32(localRgb, localRgb, localRgb, ToByte(a));
+                    byte cr = ToByte(shade);
+                    byte cg = ToByte(shade - warmBias * 0.35f);
+                    byte cb = ToByte(shade - warmBias);
+                    pixels[y * size + x] = new Color32(cr, cg, cb, ToByte(a));
                 }
             }
 

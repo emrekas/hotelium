@@ -354,18 +354,18 @@ namespace Hotelium.Presentation.UI
 
         private void BuildManagementDrawer(RectTransform parent)
         {
-            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
+            RectTransform drawer = UiFactory.CreatePanel("ManagementDrawer", parent, UiTheme.BgPanelSolid, UiTheme.BorderBrass, 1.5f, true, 5, true);
             drawer.anchorMin = new Vector2(1f, 0f);
             drawer.anchorMax = new Vector2(1f, 1f);
             drawer.pivot = new Vector2(1f, 0.5f);
-            drawer.offsetMin = new Vector2(-(UiTheme.DrawerWidth + 12f), UiTheme.BottomBarHeight + 8f);
-            drawer.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
+            drawer.offsetMin = new Vector2(-(UiTheme.DrawerWidth + 16f), 86f);
+            drawer.offsetMax = new Vector2(-16f, -98f);
             _drawerRt = drawer;
             _drawerGo = drawer.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(drawer);
 
-            // BizMan-style App Header Bar (48px)
+            // Grand Boutique Ledger Header Bar (48px)
             RectTransform header = UiFactory.CreateRect("Header", fill);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
@@ -382,8 +382,8 @@ namespace Hotelium.Presentation.UI
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
 
-            RectTransform brandPill = UiFactory.CreateBadge("BizManBrand", header, "BIZMAN", UiTheme.AccentSoft, UiTheme.AccentPrimary, 10, 22f);
-            UiFactory.SetLayout(brandPill.gameObject, minWidth: 64f, prefWidth: 68f, prefHeight: 22f);
+            RectTransform brandPill = UiFactory.CreateBadge("HoteliumBrand", header, "HOTELIUM LEDGER", UiTheme.BgPanelDark, UiTheme.AccentGold, 9, 22f);
+            UiFactory.SetLayout(brandPill.gameObject, minWidth: 122f, prefWidth: 128f, prefHeight: 22f);
 
             _drawerTitle = UiFactory.CreateLabel("Title", header, "FINANCE", UiTheme.FontSubtitle, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             _drawerTitle.verticalOverflow = VerticalWrapMode.Overflow;
@@ -392,7 +392,7 @@ namespace Hotelium.Presentation.UI
             UiFactory.CreateButton("CloseDrawer", header, "\u00D7", UiTheme.BtnNeutral, UiTheme.TextSecondary, CloseDrawer, 16, 30f, 28f, UiTheme.BorderSubtle);
 
             // Integrated Top Segmented Module Tab Strip (36px)
-            RectTransform tabStrip = UiFactory.CreateRect("BizManTabStrip", fill);
+            RectTransform tabStrip = UiFactory.CreateRect("LedgerTabStrip", fill);
             tabStrip.anchorMin = new Vector2(0f, 1f);
             tabStrip.anchorMax = new Vector2(1f, 1f);
             tabStrip.pivot = new Vector2(0.5f, 1f);
@@ -435,7 +435,7 @@ namespace Hotelium.Presentation.UI
             divider.pivot = new Vector2(0.5f, 1f);
             divider.sizeDelta = new Vector2(0f, 1f);
             divider.anchoredPosition = new Vector2(0f, -84f);
-            UiFactory.AddImage(divider.gameObject, UiTheme.BorderSubtle, false);
+            UiFactory.AddImage(divider.gameObject, UiTheme.BorderBrass, false);
 
             // Tab body container (shifted cleanly below 48px header + 36px tab strip + 1px divider)
             _drawerTabPanes = UiFactory.CreateRect("TabPanes", fill);
@@ -512,7 +512,7 @@ namespace Hotelium.Presentation.UI
                 float targetWidth = tab == ManagementTab.WorldMap
                     ? 1060f
                     : (tab == ManagementTab.Research ? 780f : UiTheme.DrawerWidth);
-                _drawerRt.offsetMin = new Vector2(-(targetWidth + 12f), UiTheme.BottomBarHeight + 8f);
+                _drawerRt.offsetMin = new Vector2(-(targetWidth + 16f), 86f);
             }
 
             SetPaneActive(_reviewsPanel, _activeTab == ManagementTab.Reviews);
@@ -570,8 +570,8 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetButtonStyle(
                     _drawerTabButtons[i],
                     active ? UiTheme.AccentPrimary : Color.clear,
-                    active ? UiTheme.TextPrimary : UiTheme.TextSecondary,
-                    active ? UiTheme.AccentPrimary : Color.clear);
+                    active ? UiTheme.TextDarkInk : UiTheme.TextSecondary,
+                    active ? UiTheme.AccentGold : Color.clear);
             }
         }
 
@@ -981,7 +981,7 @@ namespace Hotelium.Presentation.UI
 #endif
         }
 
-        private bool IsAnyModalOpen()
+        public bool IsAnyModalOpen()
         {
             return (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
                    (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
@@ -1179,10 +1179,41 @@ namespace Hotelium.Presentation.UI
             RefreshAll();
         }
 
+        public void HandleToolsPopoverChanged()
+        {
+            UpdateOverlayPositions();
+        }
+
         private void UpdateOverlayPositions()
         {
             bool overdraftVisible = _topBar != null && _topBar.IsOverdraftBannerVisible;
-            if (_eventBanner != null) _eventBanner.SetOverdraftVisible(overdraftVisible);
+            bool drawerOpen = _drawerGo != null && _drawerGo.activeSelf;
+            bool wideDrawerOpen = drawerOpen && (_activeTab == ManagementTab.Research || _activeTab == ManagementTab.WorldMap);
+            bool toolsOpen = _topBar != null && _topBar.IsToolsOpen;
+
+            if (toolsOpen && _liveSidebar != null && _liveSidebar.IsExpanded)
+            {
+                _liveSidebar.SetExpanded(false);
+            }
+
+            if (_worldLensBar != null)
+            {
+                _worldLensBar.SetElevatorVisible(!drawerOpen);
+            }
+
+            if (_eventBanner != null)
+            {
+                _eventBanner.SetOverdraftVisible(overdraftVisible);
+                if (_gameplayHudRoot != null)
+                {
+                    Transform bannerGo = _gameplayHudRoot.Find("EventBanner");
+                    if (bannerGo != null && wideDrawerOpen)
+                    {
+                        bannerGo.gameObject.SetActive(false);
+                    }
+                }
+            }
+
             if (_liveSidebar != null) _liveSidebar.SetOverdraftVisible(overdraftVisible);
             if (_mentorMissionCard != null) _mentorMissionCard.SetOverdraftVisible(overdraftVisible);
 
@@ -1196,9 +1227,9 @@ namespace Hotelium.Presentation.UI
             // Keep NotificationQueue clear of ManagementDrawer / LiveSidebar / collapsed toggle chip
             if (_notificationQueue != null)
             {
-                bool drawerOpen = _drawerGo != null && _drawerGo.activeSelf;
                 bool sidebarExpanded = _liveSidebar != null && _liveSidebar.IsExpanded;
-                _notificationQueue.UpdatePosition(drawerOpen, sidebarExpanded, overdraftVisible);
+                float activeDrawerW = drawerOpen && _drawerRt != null ? _drawerRt.sizeDelta.x : UiTheme.DrawerWidth;
+                _notificationQueue.UpdatePosition(drawerOpen, sidebarExpanded, overdraftVisible, activeDrawerW);
             }
         }
 

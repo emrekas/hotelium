@@ -78,7 +78,7 @@ namespace Hotelium.Presentation.UI
             vlg.childForceExpandHeight = false;
         }
 
-        public void UpdatePosition(bool drawerOpen, bool sidebarExpanded, bool overdraftVisible)
+        public void UpdatePosition(bool drawerOpen, bool sidebarExpanded, bool overdraftVisible, float drawerWidth = 0f)
         {
             if (_containerRt == null) return;
             float extraTop = overdraftVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f;
@@ -87,7 +87,8 @@ namespace Hotelium.Presentation.UI
 
             if (drawerOpen)
             {
-                rightOffset = -(UiTheme.DrawerWidth + 24f);
+                float effectiveDrawerW = drawerWidth > 0f ? drawerWidth : UiTheme.DrawerWidth;
+                rightOffset = -(effectiveDrawerW + 24f);
             }
             else if (sidebarExpanded)
             {

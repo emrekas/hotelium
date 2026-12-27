@@ -26,7 +26,7 @@ namespace Hotelium.Presentation.UI
         private Text _tasksHeaderCount;
         private ShiftCoverageView _coverageView;
 
-        private bool _isExpanded = true;
+        private bool _isExpanded = false;
         private bool _suppressedByDrawer;
         private bool _objectivesExpanded = true;
         private bool _autoCollapsedObjectives;
@@ -45,12 +45,12 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 12, true);
+            _panelRt = UiFactory.CreatePanel("LiveSidebar", parent, UiTheme.BgPanelDark, UiTheme.BorderBrassDim, 2f, true, 5, true);
             _panelRt.anchorMin = new Vector2(1f, 0f);
             _panelRt.anchorMax = new Vector2(1f, 1f);
             _panelRt.pivot = new Vector2(1f, 0.5f);
-            _panelRt.offsetMin = new Vector2(-(UiTheme.LiveSidebarWidth + 12f), UiTheme.BottomMargin + UiTheme.WorldLensBarHeight + 8f);
-            _panelRt.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
+            _panelRt.offsetMin = new Vector2(-(UiTheme.LiveSidebarWidth + 12f), 68f);
+            _panelRt.offsetMax = new Vector2(-12f, -104f);
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             RectTransform col = UiFactory.CreateColumn("Layout", fill, 8f, new RectOffset(10, 10, 10, 10));
@@ -64,7 +64,7 @@ namespace Hotelium.Presentation.UI
 
             Text title = UiFactory.CreateLabel("Title", header, "LIVE OPS", 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 20f);
-            UiFactory.CreateButton("CollapseBtn", header, "\u203A", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetExpanded(false), 12, 24f, 22f, UiTheme.BorderSubtle);
+            UiFactory.CreateButton("CollapseBtn", header, "\u203A", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => SetExpanded(false), 12, 24f, 22f, UiTheme.BorderBrassDim);
 
             UiFactory.CreateDivider(col, UiTheme.BorderSubtle);
 
@@ -72,7 +72,7 @@ namespace Hotelium.Presentation.UI
             RectTransform objHdr = UiFactory.CreateRow("ObjHdr", col, 6f);
             Text objTitle = UiFactory.CreateLabel("ObjTitle", objHdr, "OBJECTIVES", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(objTitle.gameObject, flexWidth: 1f, prefHeight: 18f);
-            _objectivesToggleBtn = UiFactory.CreateButton("ObjToggle", objHdr, "Hide", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleObjectives, 9, 44f, 18f, Color.clear);
+            _objectivesToggleBtn = UiFactory.CreateButton("ObjToggle", objHdr, "Hide", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleObjectives, 10, 44f, 20f, Color.clear);
 
             _objectivesContainer = UiFactory.CreateColumn("ObjectivesList", col, 5f);
             _objectivesBody = _objectivesContainer.gameObject;
@@ -83,7 +83,7 @@ namespace Hotelium.Presentation.UI
             RectTransform taskHdr = UiFactory.CreateRow("TaskHdr", col, 6f);
             Text taskTitle = UiFactory.CreateLabel("TaskTitle", taskHdr, "ACTIVE TASKS", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(taskTitle.gameObject, flexWidth: 1f, prefHeight: 18f);
-            _tasksHeaderCount = UiFactory.CreateLabel("Count", taskHdr, "0", 10, UiTheme.Info, TextAnchor.MiddleRight, FontStyle.Bold);
+            _tasksHeaderCount = UiFactory.CreateLabel("Count", taskHdr, "0", 10, UiTheme.AccentGold, TextAnchor.MiddleRight, FontStyle.Bold);
             UiFactory.SetLayout(_tasksHeaderCount.gameObject, minWidth: 24f, prefWidth: 28f, prefHeight: 18f);
 
             RectTransform taskScroll = UiFactory.CreateScrollView("TasksScroll", col, out _tasksContainer, out _, 5f, new RectOffset(0, 2, 0, 2), true);
@@ -96,25 +96,34 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(covTitle.gameObject, prefHeight: 14f);
             _coverageView = UiTheme.BuildShiftCoverageStrip("ShiftCoverage", col, 30f, 9f);
 
-            // Restore pill when collapsed
+            // Sleek vertical brass-trimmed edge tab when collapsed
             _collapsedToggleBtn = UiFactory.CreateButton(
                 "LiveSidebarRestore",
                 parent,
-                "\u2039 Ops",
+                "T\nA\nS\nK\nS",
                 UiTheme.BgPanelSolid,
-                UiTheme.Info,
+                UiTheme.AccentGold,
                 () => SetExpanded(true),
-                11,
-                64f,
-                28f,
-                UiTheme.BorderSubtle);
+                10,
+                30f,
+                88f,
+                UiTheme.BorderBrass);
+            Text chipLabel = _collapsedToggleBtn.GetComponentInChildren<Text>();
+            if (chipLabel != null)
+            {
+                chipLabel.lineSpacing = 0.92f;
+                chipLabel.verticalOverflow = VerticalWrapMode.Overflow;
+                UiFactory.Stretch(chipLabel.rectTransform, 1f, 2f, 1f, 2f);
+            }
+
             RectTransform chipRt = _collapsedToggleBtn.GetComponent<RectTransform>();
             chipRt.anchorMin = new Vector2(1f, 1f);
             chipRt.anchorMax = new Vector2(1f, 1f);
             chipRt.pivot = new Vector2(1f, 1f);
-            chipRt.sizeDelta = new Vector2(64f, 28f);
-            chipRt.anchoredPosition = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 10f));
-            _collapsedToggleBtn.gameObject.SetActive(false);
+            chipRt.sizeDelta = new Vector2(30f, 88f);
+            chipRt.anchoredPosition = new Vector2(0f, -148f);
+
+            ApplyVisibility();
         }
 
         public void SetSuppressedByDrawer(bool suppressed)
@@ -126,7 +135,7 @@ namespace Hotelium.Presentation.UI
 
         public void SetOverdraftVisible(bool overdraftVisible)
         {
-            float topOffset = UiTheme.TopBarTotalHeight + (overdraftVisible ? (UiTheme.OverdraftBannerHeight + 6f) : 0f) + 8f;
+            float topOffset = 104f + (overdraftVisible ? (UiTheme.OverdraftBannerHeight + 6f) : 0f);
             if (_panelRt != null)
             {
                 _panelRt.offsetMax = new Vector2(-12f, -topOffset);
@@ -135,7 +144,7 @@ namespace Hotelium.Presentation.UI
             if (_collapsedToggleBtn != null)
             {
                 RectTransform chipRt = _collapsedToggleBtn.GetComponent<RectTransform>();
-                chipRt.anchoredPosition = new Vector2(-12f, -topOffset - 2f);
+                chipRt.anchoredPosition = new Vector2(0f, -148f);
             }
         }
 

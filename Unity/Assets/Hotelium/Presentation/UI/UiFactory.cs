@@ -168,7 +168,7 @@ namespace Hotelium.Presentation.UI
                 sh = label.gameObject.AddComponent<Shadow>();
             }
 
-            sh.effectColor = new Color(0f, 0f, 0f, alpha);
+            sh.effectColor = new Color(0.04f, 0.03f, 0.02f, alpha);
             sh.effectDistance = new Vector2(0f, -1f);
             sh.useGraphicAlpha = true;
             return sh;
@@ -182,7 +182,7 @@ namespace Hotelium.Presentation.UI
             float borderThickness = 1f,
             bool raycastTarget = true)
         {
-            return CreatePanel(name, parent, bgColor, borderColor, borderThickness, raycastTarget, cornerRadius: 8, dropShadow: false);
+            return CreatePanel(name, parent, bgColor, borderColor, borderThickness, raycastTarget, cornerRadius: 5, dropShadow: false);
         }
 
         public static RectTransform CreatePanel(
@@ -256,7 +256,7 @@ namespace Hotelium.Presentation.UI
             bool horizontal,
             Color? accentStripeColor)
         {
-            const int radius = 8;
+            const int radius = 5;
             RectTransform outer = CreateRect(name, parent);
             AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 1), borderColor ?? UiTheme.BorderCard, true);
 
@@ -457,12 +457,12 @@ namespace Hotelium.Presentation.UI
             FontStyle fontStyle = FontStyle.Bold,
             float iconSize = 14f)
         {
-            const int radius = 7;
+            const int radius = 5;
             RectTransform outer = CreateRect(name, parent);
-            Image borderImg = AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 1), borderColor ?? UiTheme.BorderSubtle, true);
+            Image borderImg = AddSlicedImage(outer.gameObject, UiSprites.RoundedOutline(radius, 2), borderColor ?? UiTheme.BorderSubtle, true);
 
             RectTransform inner = CreateRect("Fill", outer);
-            Stretch(inner, 1f, 1f, 1f, 1f);
+            Stretch(inner, 2f, 2f, 2f, 2f);
             Image bgImg = AddSlicedImage(inner.gameObject, UiSprites.RoundedButton(radius - 1), bgColor, false);
 
             var button = outer.gameObject.AddComponent<Button>();
@@ -499,6 +499,7 @@ namespace Hotelium.Presentation.UI
                 AddIconImage(iconRt.gameObject, icon, textColor, false);
 
                 Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
+                AddTextShadow(label, 0.65f);
                 Stretch(label.rectTransform, 4f, 3f, 4f, iconSize + 5f);
             }
             else if (icon != null)
@@ -511,11 +512,13 @@ namespace Hotelium.Presentation.UI
                 SetLayout(iconRt.gameObject, minWidth: iconSize, minHeight: iconSize, prefWidth: iconSize, prefHeight: iconSize);
 
                 Text label = CreateLabel("Label", contentRow, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
-                SetLayout(label.gameObject, prefHeight: Mathf.Max(12f, height - 2f));
+                AddTextShadow(label, 0.65f);
+                SetLayout(label.gameObject, prefHeight: Mathf.Max(12f, height - 4f));
             }
             else
             {
                 Text label = CreateLabel("Label", inner, text, fontSize, textColor, TextAnchor.MiddleCenter, fontStyle, false, false);
+                AddTextShadow(label, 0.65f);
                 Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
             }
 

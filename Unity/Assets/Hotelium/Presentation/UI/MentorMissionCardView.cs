@@ -19,6 +19,7 @@ namespace Hotelium.Presentation.UI
         private RectTransform _cardRt;
         private Image _cardBorderImage;
         private Image _accentStripeImage;
+        private VerticalLayoutGroup _fillVlg;
         private GameObject _bodyGo;
         private GameObject _footerGo;
         private Button _collapseBtn;
@@ -53,16 +54,16 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _cardRt = UiFactory.CreatePanel("MentorMissionCard", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 12, true);
+            _cardRt = UiFactory.CreatePanel("MentorMissionCard", parent, UiTheme.BgPanelDark, UiTheme.BorderBrassDim, 2f, true, 5, true);
             _cardRt.anchorMin = new Vector2(0f, 1f);
             _cardRt.anchorMax = new Vector2(0f, 1f);
             _cardRt.pivot = new Vector2(0f, 1f);
-            _cardRt.sizeDelta = new Vector2(288f, 152f);
-            _cardRt.anchoredPosition = new Vector2(12f, -(UiTheme.TopBarTotalHeight + 10f));
+            _cardRt.sizeDelta = new Vector2(292f, 152f);
+            _cardRt.anchoredPosition = new Vector2(16f, -134f);
             _cardBorderImage = _cardRt.GetComponent<Image>();
 
             var outerVlg = _cardRt.gameObject.AddComponent<VerticalLayoutGroup>();
-            outerVlg.padding = new RectOffset(1, 1, 1, 1);
+            outerVlg.padding = new RectOffset(2, 2, 2, 2);
             outerVlg.childControlWidth = true;
             outerVlg.childControlHeight = true;
             outerVlg.childForceExpandWidth = true;
@@ -73,21 +74,22 @@ namespace Hotelium.Presentation.UI
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             RectTransform fill = UiFactory.GetPanelFill(_cardRt);
-            RectTransform stripe = UiFactory.AddAccentStripe(fill, UiTheme.AccentPrimary, leftSide: true, thickness: 3f, inset: 8f);
+            RectTransform stripe = UiFactory.AddAccentStripe(fill, UiTheme.AccentPrimary, leftSide: true, thickness: 3f, inset: 6f);
             _accentStripeImage = stripe != null ? stripe.GetComponent<Image>() : null;
 
-            var vlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 10, 8, 9);
-            vlg.spacing = 6f;
-            vlg.childAlignment = TextAnchor.UpperLeft;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+            _fillVlg = fill.gameObject.AddComponent<VerticalLayoutGroup>();
+            _fillVlg.padding = new RectOffset(14, 10, 8, 9);
+            _fillVlg.spacing = 6f;
+            _fillVlg.childAlignment = TextAnchor.UpperLeft;
+            _fillVlg.childControlWidth = true;
+            _fillVlg.childControlHeight = true;
+            _fillVlg.childForceExpandWidth = true;
+            _fillVlg.childForceExpandHeight = false;
 
             // Header row
             RectTransform header = UiFactory.CreateRow("Header", fill, 6f);
-            _tierBadge = UiFactory.CreateBadge("TierBadge", header, "BRONZE", BronzeBg, BronzeFg, 9, 18f);
+            UiFactory.SetLayout(header.gameObject, minHeight: 22f, prefHeight: 22f);
+            _tierBadge = UiFactory.CreateBadge("TierBadge", header, "BRONZE", BronzeBg, BronzeFg, 10, 18f);
             _tierBadgeBg = _tierBadge.GetComponent<Image>();
             _tierBadgeText = _tierBadge.GetComponentInChildren<Text>();
 
@@ -95,7 +97,7 @@ namespace Hotelium.Presentation.UI
             _stepLabel.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(_stepLabel.gameObject, flexWidth: 1f, prefHeight: 20f);
 
-            _collapseBtn = UiFactory.CreateButton("CollapseBtn", header, "-", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleCollapsed, 12, 24f, 22f);
+            _collapseBtn = UiFactory.CreateButton("CollapseBtn", header, "[-]", UiTheme.BtnNeutral, UiTheme.AccentGold, ToggleCollapsed, 10, 32f, 22f, UiTheme.BorderBrassDim);
             _collapseLabel = _collapseBtn.GetComponentInChildren<Text>();
             if (_collapseLabel != null)
             {
@@ -126,10 +128,15 @@ namespace Hotelium.Presentation.UI
             RectTransform footer = UiFactory.CreateRow("Footer", body, 6f);
             _footerGo = footer.gameObject;
 
-            _actionBtn = UiFactory.CreateButton("ActionBtn", footer, "Open Build [B]", UiTheme.AccentPrimary, UiTheme.TextPrimary, OnActionClicked, 11, 0f, 28f, UiTheme.AccentPrimary, FontStyle.Bold);
+            _actionBtn = UiFactory.CreateButton("ActionBtn", footer, "Open Build [B]", UiTheme.AccentPrimary, UiTheme.TextDarkInk, OnActionClicked, 11, 0f, 28f, UiTheme.BorderAccent, FontStyle.Bold);
             UiFactory.SetLayout(_actionBtn.gameObject, flexWidth: 1f);
             _actionBtnText = _actionBtn.GetComponentInChildren<Text>();
-            if (_actionBtnText != null) _actionBtnText.verticalOverflow = VerticalWrapMode.Overflow;
+            if (_actionBtnText != null)
+            {
+                _actionBtnText.verticalOverflow = VerticalWrapMode.Overflow;
+                Shadow actionShadow = _actionBtnText.GetComponent<Shadow>();
+                if (actionShadow != null) actionShadow.enabled = false;
+            }
 
             _claimBtn = UiFactory.CreateButton("ClaimBtn", footer, "CLAIM", UiTheme.SuccessBtn, UiTheme.TextPrimary, OnClaimClicked, 11, 0f, 30f, UiTheme.Success, FontStyle.Bold);
             UiFactory.SetLayout(_claimBtn.gameObject, flexWidth: 1f);
@@ -141,8 +148,8 @@ namespace Hotelium.Presentation.UI
         public void SetOverdraftVisible(bool overdraftVisible)
         {
             if (_cardRt == null) return;
-            float yOffset = UiTheme.TopBarTotalHeight + 10f + (overdraftVisible ? UiTheme.OverdraftBannerHeight + 4f : 0f);
-            _cardRt.anchoredPosition = new Vector2(12f, -yOffset);
+            float yOffset = 134f + (overdraftVisible ? (UiTheme.OverdraftBannerHeight + 4f) : 0f);
+            _cardRt.anchoredPosition = new Vector2(16f, -yOffset);
         }
 
         public void Refresh(IGameApplicationService game)
@@ -198,7 +205,7 @@ namespace Hotelium.Presentation.UI
 
             ApplyTierStyle(vm.Tier);
             _stepLabel.text = "Goal " + stepNumber + " / " + vm.TotalCount;
-            _collapseLabel.text = _collapsed ? "+" : "-";
+            _collapseLabel.text = _collapsed ? "[+]" : "[-]";
             _bodyGo.SetActive(!_collapsed);
 
             _titleLabel.text = vm.Title;
@@ -224,7 +231,7 @@ namespace Hotelium.Presentation.UI
             }
             else
             {
-                SetCardBorder(UiTheme.BorderSubtle);
+                SetCardBorder(UiTheme.BorderBrassDim);
                 if (_accentStripeImage != null) _accentStripeImage.color = UiTheme.AccentPrimary;
                 _claimBtn.gameObject.SetActive(false);
 
@@ -243,7 +250,13 @@ namespace Hotelium.Presentation.UI
         {
             _collapsed = !_collapsed;
             if (_bodyGo != null) _bodyGo.SetActive(!_collapsed);
-            if (_collapseLabel != null) _collapseLabel.text = _collapsed ? "+" : "-";
+            if (_collapseLabel != null) _collapseLabel.text = _collapsed ? "[+]" : "[-]";
+            if (_fillVlg != null)
+            {
+                _fillVlg.padding = _collapsed
+                    ? new RectOffset(14, 10, 1, 1)
+                    : new RectOffset(14, 10, 8, 9);
+            }
         }
 
         private void OnActionClicked()

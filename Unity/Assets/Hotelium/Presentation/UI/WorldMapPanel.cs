@@ -12,19 +12,19 @@ namespace Hotelium.Presentation.UI
 {
     public sealed class WorldMapPanel : MonoBehaviour
     {
-        private static readonly Color32 OceanBg = new Color32(18, 27, 40, 255);
-        private static readonly Color32 OceanBorder = new Color32(45, 64, 89, 255);
-        private static readonly Color32 GridLine = new Color32(255, 255, 255, 16);
-        private static readonly Color32 LandFill = new Color32(43, 62, 86, 255);
-        private static readonly Color32 LandOutline = new Color32(62, 87, 118, 200);
+        private static readonly Color32 OceanBg = new Color32(18, 30, 46, 255);
+        private static readonly Color OceanBorder = UiTheme.BorderBrass;
+        private static readonly Color32 GridLine = new Color32(204, 168, 92, 34);
+        private static readonly Color32 LandFill = new Color32(44, 58, 54, 255);
+        private static readonly Color32 LandOutline = new Color32(102, 114, 90, 210);
 
-        private static readonly Color32 PinActive = new Color32(234, 179, 8, 255);
-        private static readonly Color32 PinOwned = new Color32(52, 211, 153, 255);
-        private static readonly Color32 PinAvailable = new Color32(56, 189, 248, 255);
-        private static readonly Color32 PinLocked = new Color32(100, 116, 139, 255);
+        private static readonly Color PinActive = UiTheme.AccentGold;
+        private static readonly Color PinOwned = UiTheme.Success;
+        private static readonly Color PinAvailable = UiTheme.Info;
+        private static readonly Color PinLocked = UiTheme.TextMuted;
 
-        private static readonly Color32 ChallengeBorder = new Color32(245, 158, 11, 255);
-        private static readonly Color32 ChallengeBg = new Color32(66, 44, 12, 235);
+        private static readonly Color ChallengeBorder = UiTheme.BorderBrass;
+        private static readonly Color ChallengeBg = UiTheme.WarningBg;
 
         private HoteliumUiRoot _root;
         private Text _ownedCountVal;
@@ -155,7 +155,7 @@ namespace Hotelium.Presentation.UI
             AddLandmass(fill, "Australia", 0.78f, 0.12f, 0.12f, 0.15f, 14);
 
             // Title watermark top-left
-            Text wm = UiFactory.CreateLabel("MapTitle", fill, "GLOBAL EXPANSION MAP", 10, new Color32(148, 163, 184, 150), TextAnchor.UpperLeft, FontStyle.Bold);
+            Text wm = UiFactory.CreateLabel("MapTitle", fill, "GLOBAL EXPANSION MAP", 10, new Color(UiTheme.AccentGold.r, UiTheme.AccentGold.g, UiTheme.AccentGold.b, 0.72f), TextAnchor.UpperLeft, FontStyle.Bold);
             wm.rectTransform.anchorMin = new Vector2(0f, 1f);
             wm.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             wm.rectTransform.pivot = new Vector2(0f, 1f);
@@ -173,7 +173,7 @@ namespace Hotelium.Presentation.UI
             legend.pivot = new Vector2(0f, 0f);
             legend.anchoredPosition = new Vector2(10f, 10f);
             legend.sizeDelta = new Vector2(310f, 24f);
-            UiFactory.AddSlicedImage(legend.gameObject, UiSprites.RoundedCard(6), new Color32(12, 18, 28, 220), false);
+            UiFactory.AddSlicedImage(legend.gameObject, UiSprites.RoundedCard(6), UiTheme.BgPanelDark, false);
 
             AddLegendItem(legend, PinActive, "Active");
             AddLegendItem(legend, PinOwned, "Owned");
@@ -295,6 +295,21 @@ namespace Hotelium.Presentation.UI
             return sb.ToString();
         }
 
+        private static Vector2 GetPinSpreadOffset(string countryCode)
+        {
+            if (string.IsNullOrEmpty(countryCode)) return Vector2.zero;
+            switch (countryCode.ToUpperInvariant())
+            {
+                case "UK": return new Vector2(-44f, 40f);
+                case "FR": return new Vector2(-72f, 4f);
+                case "DE": return new Vector2(40f, 24f);
+                case "CH": return new Vector2(-60f, -32f);
+                case "IT": return new Vector2(46f, -34f);
+                case "AE": return new Vector2(18f, -12f);
+                default: return Vector2.zero;
+            }
+        }
+
         private void RebuildPins(WorldMapViewDto view)
         {
             UiFactory.ClearChildren(_pinsLayer);
@@ -306,7 +321,7 @@ namespace Hotelium.Presentation.UI
                 bool selected = string.Equals(c.CountryCode, _selectedCountryCode, StringComparison.OrdinalIgnoreCase);
 
                 Color pinCol = c.IsActive ? PinActive : (c.IsOwned ? PinOwned : (c.IsUnlocked ? PinAvailable : PinLocked));
-                Color pillBg = selected ? new Color32(28, 42, 62, 250) : new Color32(15, 23, 35, 225);
+                Color pillBg = selected ? UiTheme.BgPanelHeader : UiTheme.BgPanelDark;
                 Color border = selected ? pinCol : new Color(pinCol.r, pinCol.g, pinCol.b, 0.55f);
 
                 RectTransform pinRoot = UiFactory.CreateRect("Pin_" + c.CountryCode, _pinsLayer);
@@ -314,7 +329,8 @@ namespace Hotelium.Presentation.UI
                 pinRoot.anchorMin = anchor;
                 pinRoot.anchorMax = anchor;
                 pinRoot.pivot = new Vector2(0.5f, 0.5f);
-                pinRoot.sizeDelta = new Vector2(selected ? 98f : 86f, 26f);
+                pinRoot.anchoredPosition = GetPinSpreadOffset(c.CountryCode);
+                pinRoot.sizeDelta = new Vector2(selected ? 92f : 78f, 24f);
 
                 UiFactory.AddSlicedImage(pinRoot.gameObject, UiSprites.Pill(10), border, true);
                 RectTransform fill = UiFactory.CreateRect("Fill", pinRoot);
@@ -333,7 +349,10 @@ namespace Hotelium.Presentation.UI
                 UiFactory.AddIconImage(dot.gameObject, UiSprites.Circle, pinCol, false);
                 UiFactory.SetLayout(dot.gameObject, minWidth: 8f, minHeight: 8f, prefWidth: 8f, prefHeight: 8f);
 
-                Text lbl = UiFactory.CreateLabel("Lbl", fill, c.CountryCode + " " + c.CityName, 9, selected ? UiTheme.TextPrimary : UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
+                string shortCity = c.CityName != null && c.CityName.IndexOf(' ') > 0 && !c.CityName.StartsWith("New ", StringComparison.Ordinal)
+                    ? c.CityName.Substring(0, c.CityName.IndexOf(' '))
+                    : c.CityName;
+                Text lbl = UiFactory.CreateLabel("Lbl", fill, c.CountryCode + " " + shortCity, 9, selected ? UiTheme.TextPrimary : UiTheme.TextSecondary, TextAnchor.MiddleLeft, FontStyle.Bold);
                 lbl.horizontalOverflow = HorizontalWrapMode.Overflow;
                 UiFactory.SetLayout(lbl.gameObject, flexWidth: 1f, prefHeight: 16f);
 
@@ -582,7 +601,7 @@ namespace Hotelium.Presentation.UI
 
             if (branch.IsActive)
             {
-                UiFactory.CreateBadge("CurrentlyHere", _inspectorContent, "CURRENTLY VIEWING", new Color32(74, 58, 12, 235), PinActive, 9, 24f, UiIcons.Check);
+                UiFactory.CreateBadge("CurrentlyHere", _inspectorContent, "CURRENTLY VIEWING", UiTheme.WarningBg, PinActive, 9, 24f, UiIcons.Check);
             }
             else
             {
@@ -590,7 +609,7 @@ namespace Hotelium.Presentation.UI
                     "EnterHotelBtn",
                     _inspectorContent,
                     "Enter 3D Hotel",
-                    new Color32(74, 58, 12, 235),
+                    UiTheme.WarningBg,
                     PinActive,
                     () => OnEnterHotelClicked(branchId, branch.CityName),
                     11,
@@ -610,7 +629,7 @@ namespace Hotelium.Presentation.UI
             {
                 OwnedHotelBranchDto b = view.Branches[i];
                 Color border = b.IsActive ? PinActive : PinOwned;
-                Color bg = b.IsActive ? new Color32(66, 52, 14, 235) : UiTheme.BgCard;
+                Color bg = b.IsActive ? UiTheme.WarningBg : UiTheme.BgCard;
 
                 RectTransform chip = UiFactory.CreateCard("Branch_" + b.BranchId, _portfolioContent, bg, border, new RectOffset(8, 8, 5, 5), 6f, horizontal: true, accentStripeColor: border);
                 UiFactory.SetLayout(UiFactory.GetCardRoot(chip).gameObject, minWidth: 224f, prefWidth: 238f, prefHeight: 54f);

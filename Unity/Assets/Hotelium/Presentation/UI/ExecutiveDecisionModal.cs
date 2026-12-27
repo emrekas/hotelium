@@ -9,8 +9,8 @@ namespace Hotelium.Presentation.UI
 {
     public sealed class ExecutiveDecisionModal : MonoBehaviour
     {
-        private static readonly Color32 DecisionGold = new Color32(234, 179, 8, 255);
-        private static readonly Color32 DecisionGoldBg = new Color32(66, 52, 14, 235);
+        private static readonly Color DecisionGold = UiTheme.AccentGold;
+        private static readonly Color DecisionGoldBg = UiTheme.WarningBg;
 
         private HoteliumUiRoot _root;
         private GameObject _backdropGo;
@@ -32,7 +32,7 @@ namespace Hotelium.Presentation.UI
             RectTransform backdrop = UiFactory.CreateModalBackdrop("ExecutiveDecisionBackdrop", parent);
             _backdropGo = backdrop.gameObject;
 
-            RectTransform modal = UiFactory.CreatePanel("ExecutiveDecisionModal", backdrop, UiTheme.BgPanelSolid, DecisionGold, 1.5f, true, 12, true);
+            RectTransform modal = UiFactory.CreatePanel("ExecutiveDecisionModal", backdrop, UiTheme.BgPanelSolid, UiTheme.BorderBrass, 2f, true, 5, true);
             modal.anchorMin = new Vector2(0.5f, 0.5f);
             modal.anchorMax = new Vector2(0.5f, 0.5f);
             modal.pivot = new Vector2(0.5f, 0.5f);
@@ -68,7 +68,7 @@ namespace Hotelium.Presentation.UI
             _titleText = UiFactory.CreateLabel("DecisionTitle", col, "Decision Title", 17, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold, wrap: true);
             UiFactory.SetLayout(_titleText.gameObject, minHeight: 26f);
 
-            RectTransform descCard = UiFactory.CreateCard("DescCard", col, UiTheme.BgCardAlt, UiTheme.BorderCard, new RectOffset(12, 12, 10, 10), 4f, horizontal: false, accentStripeColor: DecisionGold);
+            RectTransform descCard = UiFactory.CreateCard("DescCard", col, UiTheme.BgCardAlt, UiTheme.BorderBrassDim, new RectOffset(12, 12, 10, 10), 4f, horizontal: false, accentStripeColor: UiTheme.BorderBrass);
             _descriptionText = UiFactory.CreateLabel("Desc", descCard, string.Empty, UiTheme.FontBody, UiTheme.TextSecondary, TextAnchor.UpperLeft, FontStyle.Normal, wrap: true);
             UiFactory.SetLayout(_descriptionText.gameObject, minHeight: 62f);
 

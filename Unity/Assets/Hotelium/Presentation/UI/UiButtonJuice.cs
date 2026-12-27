@@ -17,18 +17,29 @@ namespace Hotelium.Presentation.UI
     {
         private const float HoverScale = 1.018f;
         private const float PressScale = 0.985f;
+        private const float PressDepressY = -1.5f;
         private const float LerpSpeed = 28f;
 
         private Button _button;
+        private RectTransform _fillRt;
+        private Vector2 _fillBasePos;
         private Vector3 _baseScale = Vector3.one;
         private float _targetScale = 1f;
         private float _currentScale = 1f;
+        private float _targetPressOffset;
+        private float _currentPressOffset;
         private bool _isHovered;
         private bool _isPressed;
 
         private void Awake()
         {
             _button = GetComponent<Button>();
+            _fillRt = transform.Find("Fill") as RectTransform;
+            if (_fillRt != null)
+            {
+                _fillBasePos = _fillRt.anchoredPosition;
+            }
+
             _baseScale = transform.localScale;
             if (_baseScale == Vector3.zero)
             {
@@ -42,17 +53,31 @@ namespace Hotelium.Presentation.UI
             _isPressed = false;
             _targetScale = 1f;
             _currentScale = 1f;
+            _targetPressOffset = 0f;
+            _currentPressOffset = 0f;
             transform.localScale = _baseScale;
+            if (_fillRt != null)
+            {
+                _fillRt.anchoredPosition = _fillBasePos;
+            }
         }
 
         private void Update()
         {
-            if (Mathf.Abs(_currentScale - _targetScale) < 0.001f)
+            bool scaleSettled = Mathf.Abs(_currentScale - _targetScale) < 0.001f;
+            bool pressSettled = Mathf.Abs(_currentPressOffset - _targetPressOffset) < 0.01f;
+            if (scaleSettled && pressSettled)
             {
                 if (!Mathf.Approximately(_currentScale, _targetScale))
                 {
                     _currentScale = _targetScale;
                     transform.localScale = _baseScale * _currentScale;
+                }
+
+                if (_fillRt != null && !Mathf.Approximately(_currentPressOffset, _targetPressOffset))
+                {
+                    _currentPressOffset = _targetPressOffset;
+                    _fillRt.anchoredPosition = new Vector2(_fillBasePos.x, _fillBasePos.y + _currentPressOffset);
                 }
 
                 return;
@@ -61,6 +86,12 @@ namespace Hotelium.Presentation.UI
             float t = 1f - Mathf.Exp(-LerpSpeed * Time.unscaledDeltaTime);
             _currentScale = Mathf.Lerp(_currentScale, _targetScale, t);
             transform.localScale = _baseScale * _currentScale;
+
+            if (_fillRt != null)
+            {
+                _currentPressOffset = Mathf.Lerp(_currentPressOffset, _targetPressOffset, t);
+                _fillRt.anchoredPosition = new Vector2(_fillBasePos.x, _fillBasePos.y + _currentPressOffset);
+            }
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -80,6 +111,7 @@ namespace Hotelium.Presentation.UI
             _isHovered = false;
             _isPressed = false;
             _targetScale = 1f;
+            _targetPressOffset = 0f;
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -88,6 +120,7 @@ namespace Hotelium.Presentation.UI
             if (!IsInteractable()) return;
             _isPressed = true;
             _targetScale = PressScale;
+            _targetPressOffset = PressDepressY;
             HoteliumAudioManager audio = HoteliumAudioManager.Instance;
             if (audio != null)
             {
@@ -100,6 +133,7 @@ namespace Hotelium.Presentation.UI
             if (eventData.button != PointerEventData.InputButton.Left) return;
             _isPressed = false;
             _targetScale = (_isHovered && IsInteractable()) ? HoverScale : 1f;
+            _targetPressOffset = 0f;
         }
 
         private bool IsInteractable()

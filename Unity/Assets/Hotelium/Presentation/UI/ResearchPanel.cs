@@ -12,16 +12,16 @@ namespace Hotelium.Presentation.UI
 {
     public sealed class ResearchPanel : MonoBehaviour
     {
-        private static readonly Color32 ColorArch = new Color32(56, 189, 248, 255);
-        private static readonly Color32 ColorArchBg = new Color32(14, 52, 74, 235);
-        private static readonly Color32 ColorConcepts = new Color32(234, 179, 8, 255);
-        private static readonly Color32 ColorConceptsBg = new Color32(74, 58, 12, 235);
-        private static readonly Color32 ColorAmenities = new Color32(52, 211, 153, 255);
-        private static readonly Color32 ColorAmenitiesBg = new Color32(13, 62, 46, 235);
-        private static readonly Color32 ColorOps = new Color32(167, 139, 250, 255);
-        private static readonly Color32 ColorOpsBg = new Color32(50, 34, 84, 235);
-        private static readonly Color32 ColorGlobal = new Color32(251, 146, 60, 255);
-        private static readonly Color32 ColorGlobalBg = new Color32(78, 40, 14, 235);
+        private static readonly Color ColorArch = UiTheme.AccentPrimary;
+        private static readonly Color ColorArchBg = UiTheme.BgPanelHeader;
+        private static readonly Color ColorConcepts = UiTheme.AccentGold;
+        private static readonly Color ColorConceptsBg = UiTheme.WarningBg;
+        private static readonly Color ColorAmenities = UiTheme.Success;
+        private static readonly Color ColorAmenitiesBg = UiTheme.SuccessBg;
+        private static readonly Color ColorOps = UiTheme.Purple;
+        private static readonly Color ColorOpsBg = UiTheme.PurpleBg;
+        private static readonly Color ColorGlobal = UiTheme.Warning;
+        private static readonly Color ColorGlobalBg = UiTheme.BgCardAlt;
 
         private HoteliumUiRoot _root;
         private Text _headerSummaryLabel;
@@ -56,7 +56,7 @@ namespace Hotelium.Presentation.UI
                 "SummaryCard",
                 col,
                 UiTheme.BgCard,
-                UiTheme.BorderCard,
+                UiTheme.BorderBrassDim,
                 new RectOffset(12, 12, 8, 8),
                 10f,
                 horizontal: true,
@@ -75,6 +75,10 @@ namespace Hotelium.Presentation.UI
                 TextAnchor.MiddleLeft,
                 FontStyle.Bold);
             UiFactory.SetLayout(_headerSummaryLabel.gameObject, flexWidth: 1f, prefHeight: 24f);
+            if (col.childCount > 0)
+            {
+                UiFactory.SetLayout(col.GetChild(0).gameObject, minHeight: 42f, prefHeight: 42f, flexHeight: 0f);
+            }
 
             // Active research progress card placeholder
             _activeCardContainer = UiFactory.CreateColumn("ActiveCardContainer", col, 0f);
@@ -199,7 +203,7 @@ namespace Hotelium.Presentation.UI
                     new RectOffset(12, 12, 12, 12),
                     4f,
                     horizontal: true,
-                    accentStripeColor: UiTheme.BorderStrong);
+                    accentStripeColor: UiTheme.BorderBrassDim);
 
                 Text prompt = UiFactory.CreateLabel(
                     "IdlePrompt",
@@ -288,7 +292,7 @@ namespace Hotelium.Presentation.UI
                 {
                     HotelConceptDto c = concepts[i];
                     Color bg = c.IsActive ? ColorConceptsBg : (c.IsUnlocked ? UiTheme.BgCard : UiTheme.BgCardAlt);
-                    Color border = c.IsActive ? ColorConcepts : (c.IsUnlocked ? UiTheme.BorderCard : UiTheme.BorderSubtle);
+                    Color border = c.IsActive ? ColorConcepts : (c.IsUnlocked ? UiTheme.BorderBrassDim : UiTheme.BorderSubtle);
                     Color stripe = c.IsActive ? ColorConcepts : (c.IsUnlocked ? ColorAmenities : UiTheme.BorderSubtle);
 
                     RectTransform card = UiFactory.CreateCard(
@@ -378,7 +382,7 @@ namespace Hotelium.Presentation.UI
                 GetCategoryVisuals(node.Category, out Color catColor, out Color catBg, out string catLabel);
 
                 Color cardBg = node.IsInProgress ? catBg : (node.IsCompleted ? UiTheme.SuccessBg : UiTheme.BgCard);
-                Color border = node.IsInProgress ? catColor : (node.IsCompleted ? UiTheme.Success : (node.PrerequisitesMet ? UiTheme.BorderCard : UiTheme.BorderSubtle));
+                Color border = node.IsInProgress ? catColor : (node.IsCompleted ? UiTheme.Success : (node.PrerequisitesMet ? UiTheme.BorderBrassDim : UiTheme.BorderSubtle));
 
                 RectTransform card = UiFactory.CreateCard(
                     "Node_" + node.Id,

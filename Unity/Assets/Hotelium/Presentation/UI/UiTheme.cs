@@ -22,94 +22,99 @@ namespace Hotelium.Presentation.UI
         private static Sprite _whiteSprite;
 
         // Obsidian-glass surfaces (#0F1623 base, #172233 cards)
-        public static readonly Color BgPanelDark = new Color(0.082f, 0.094f, 0.114f, 0.92f);
-        public static readonly Color BgPanelSolid = new Color(0.098f, 0.114f, 0.137f, 0.97f);
-        public static readonly Color BgPanelHeader = new Color(0.118f, 0.137f, 0.165f, 0.98f);
-        public static readonly Color BgCard = new Color(0.137f, 0.157f, 0.188f, 0.96f);
-        public static readonly Color BgCardAlt = new Color(0.118f, 0.137f, 0.165f, 0.96f);
-        public static readonly Color BgInput = new Color(0.067f, 0.078f, 0.094f, 1.0f);
-        public static readonly Color BgTrack = new Color(0.165f, 0.192f, 0.231f, 1.0f);
-        public static readonly Color BgModalBackdrop = new Color(0.035f, 0.043f, 0.055f, 0.72f);
-        public static readonly Color BgOverlayStrip = new Color(0.078f, 0.090f, 0.110f, 0.90f);
+        public static readonly Color BgPanelDark = new Color(0.106f, 0.098f, 0.090f, 0.95f);      // #1B1917 Espresso
+        public static readonly Color BgPanelSolid = new Color(0.133f, 0.118f, 0.106f, 0.98f);     // #221E1B Walnut
+        public static readonly Color BgPanelHeader = new Color(0.086f, 0.118f, 0.169f, 0.99f);    // #161E2B Royal Navy
+        public static readonly Color BgCard = new Color(0.165f, 0.145f, 0.129f, 0.97f);           // #2A2521 Warm Card
+        public static readonly Color BgCardAlt = new Color(0.137f, 0.122f, 0.106f, 0.97f);        // #231F1B Dark Card
+        public static readonly Color BgInput = new Color(0.078f, 0.071f, 0.063f, 1.0f);           // #141210 Deep Well
+        public static readonly Color BgTrack = new Color(0.212f, 0.184f, 0.157f, 1.0f);           // #362F28 Bar Track
+        public static readonly Color BgModalBackdrop = new Color(0.051f, 0.043f, 0.035f, 0.78f);  // #0D0B09 Dim
+        public static readonly Color BgOverlayStrip = new Color(0.106f, 0.098f, 0.090f, 0.94f);   // #1B1917 Strip
+        public static readonly Color BgLedgerCream = new Color(0.957f, 0.925f, 0.863f, 1.0f);     // #F4ECDC Parchment
 
-        // Crisp neutral glass hairlines (Big Ambitions dark-glass style)
-        public static readonly Color BorderSubtle = new Color(1.0f, 1.0f, 1.0f, 0.08f);
-        public static readonly Color BorderCard = new Color(1.0f, 1.0f, 1.0f, 0.11f);
-        public static readonly Color BorderStrong = new Color(1.0f, 1.0f, 1.0f, 0.18f);
-        public static readonly Color BorderAccent = new Color(0.180f, 0.545f, 1.0f, 0.85f);
-        public static readonly Color InnerHighlight = new Color(1.0f, 1.0f, 1.0f, 0.04f);
+        // Borders (Grand Boutique Brass & Walnut)
+        public static readonly Color BorderSubtle = new Color(0.290f, 0.247f, 0.200f, 1.0f);      // #4A3F33
+        public static readonly Color BorderCard = new Color(0.369f, 0.306f, 0.239f, 1.0f);        // #5E4E3D
+        public static readonly Color BorderStrong = new Color(0.784f, 0.635f, 0.322f, 1.0f);      // #C8A252 Brass
+        public static readonly Color BorderBrass = new Color(0.784f, 0.635f, 0.322f, 1.0f);       // #C8A252
+        public static readonly Color BorderBrassDim = new Color(0.478f, 0.384f, 0.204f, 1.0f);    // #7A6234
+        public static readonly Color BorderAccent = new Color(0.910f, 0.757f, 0.353f, 1.0f);      // #E8C15A Gold
+        public static readonly Color InnerHighlight = new Color(0.969f, 0.945f, 0.890f, 0.06f);
 
-        // Primary accents & controls (Focus Blue #2E8BFF, Warm Gold #D9A441)
-        public static readonly Color AccentPrimary = new Color(0.180f, 0.545f, 1.0f, 1.0f);
-        public static readonly Color AccentActive = new Color(0.133f, 0.459f, 0.902f, 1.0f);
-        public static readonly Color AccentSoft = new Color(0.106f, 0.212f, 0.345f, 0.95f);
-        public static readonly Color AccentGold = new Color(0.851f, 0.643f, 0.255f, 1.0f);
-        public static readonly Color BtnNeutral = new Color(0.165f, 0.192f, 0.231f, 1.0f);
-        public static readonly Color BtnHover = new Color(0.216f, 0.251f, 0.302f, 1.0f);
+        // Accents & Buttons (Burnished Gold & Espresso)
+        public static readonly Color AccentPrimary = new Color(0.831f, 0.659f, 0.294f, 1.0f);     // #D4A84B
+        public static readonly Color AccentActive = new Color(0.722f, 0.537f, 0.176f, 1.0f);      // #B8892D
+        public static readonly Color AccentSoft = new Color(0.239f, 0.192f, 0.106f, 1.0f);        // #3D311B
+        public static readonly Color AccentGold = new Color(0.910f, 0.757f, 0.353f, 1.0f);        // #E8C15A
+        public static readonly Color BtnNeutral = new Color(0.196f, 0.173f, 0.149f, 1.0f);        // #322C26
+        public static readonly Color BtnHover = new Color(0.271f, 0.235f, 0.200f, 1.0f);          // #453C33
 
-        // Disciplined BizMan / Smartphone App Accents (neutral charcoal tiles, crisp icon colors)
-        public static readonly Color CatBuild = new Color(0.922f, 0.659f, 0.243f, 1.0f);
-        public static readonly Color CatBuildBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatFinance = new Color(0.110f, 0.788f, 0.357f, 1.0f);
-        public static readonly Color CatFinanceBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatMarket = new Color(0.290f, 0.620f, 1.0f, 1.0f);
-        public static readonly Color CatMarketBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatLoans = new Color(0.851f, 0.643f, 0.255f, 1.0f);
-        public static readonly Color CatLoansBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatStaff = new Color(0.220f, 0.741f, 0.973f, 1.0f);
-        public static readonly Color CatStaffBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatReviews = new Color(0.655f, 0.545f, 0.980f, 1.0f);
-        public static readonly Color CatReviewsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatGoals = new Color(0.957f, 0.447f, 0.569f, 1.0f);
-        public static readonly Color CatGoalsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatResearch = new Color(0.220f, 0.741f, 0.973f, 1.0f);
-        public static readonly Color CatResearchBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color CatWorld = new Color(0.204f, 0.827f, 0.600f, 1.0f);
-        public static readonly Color CatWorldBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
-        public static readonly Color BtnDisabled = new Color(0.106f, 0.122f, 0.145f, 0.75f);
+        // Category accents (Warm jewel tones on #2A2521)
+        public static readonly Color CatBuild = new Color(0.831f, 0.659f, 0.294f, 1.0f);          // #D4A84B
+        public static readonly Color CatBuildBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);        // #2A2521
+        public static readonly Color CatFinance = new Color(0.282f, 0.690f, 0.471f, 1.0f);        // #48B078
+        public static readonly Color CatFinanceBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatMarket = new Color(0.353f, 0.624f, 0.831f, 1.0f);         // #5A9FD4
+        public static readonly Color CatMarketBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatLoans = new Color(0.851f, 0.627f, 0.271f, 1.0f);          // #D9A045
+        public static readonly Color CatLoansBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatStaff = new Color(0.322f, 0.722f, 0.784f, 1.0f);          // #52B8C8
+        public static readonly Color CatStaffBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatReviews = new Color(0.710f, 0.545f, 0.902f, 1.0f);        // #B58BE6
+        public static readonly Color CatReviewsBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatGoals = new Color(0.878f, 0.439f, 0.471f, 1.0f);          // #E07078
+        public static readonly Color CatGoalsBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatResearch = new Color(0.357f, 0.643f, 0.851f, 1.0f);       // #5BA4D9
+        public static readonly Color CatResearchBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color CatWorld = new Color(0.282f, 0.722f, 0.557f, 1.0f);          // #48B88E
+        public static readonly Color CatWorldBg = new Color(0.165f, 0.145f, 0.129f, 1.0f);
+        public static readonly Color BtnDisabled = new Color(0.141f, 0.125f, 0.110f, 0.85f);      // #24201C
 
-        // Semantic statuses (Big Ambitions emerald #1CC95B, gold #D9A441, crimson #F23D3D)
-        public static readonly Color Success = new Color(0.110f, 0.788f, 0.357f, 1.0f);
-        public static readonly Color SuccessBtn = new Color(0.078f, 0.588f, 0.267f, 1.0f);
-        public static readonly Color SuccessBg = new Color(0.067f, 0.184f, 0.118f, 0.95f);
+        // Semantics (warm-tinted on espresso grounds)
+        public static readonly Color Success = new Color(0.220f, 0.631f, 0.412f, 1.0f);           // #38A169
+        public static readonly Color SuccessBtn = new Color(0.169f, 0.498f, 0.322f, 1.0f);        // #2B7F52
+        public static readonly Color SuccessBg = new Color(0.114f, 0.180f, 0.137f, 0.96f);        // #1D2E23
 
-        public static readonly Color Warning = new Color(0.851f, 0.643f, 0.255f, 1.0f);
-        public static readonly Color WarningBtn = new Color(0.690f, 0.471f, 0.133f, 1.0f);
-        public static readonly Color WarningBg = new Color(0.196f, 0.157f, 0.082f, 0.95f);
+        public static readonly Color Warning = new Color(0.851f, 0.510f, 0.169f, 1.0f);           // #D9822B
+        public static readonly Color WarningBtn = new Color(0.659f, 0.380f, 0.114f, 1.0f);        // #A8611D
+        public static readonly Color WarningBg = new Color(0.200f, 0.145f, 0.090f, 0.96f);        // #332517
 
-        public static readonly Color Danger = new Color(0.949f, 0.239f, 0.239f, 1.0f);
-        public static readonly Color DangerBtn = new Color(0.769f, 0.165f, 0.165f, 1.0f);
-        public static readonly Color DangerBg = new Color(0.212f, 0.090f, 0.098f, 0.95f);
+        public static readonly Color Danger = new Color(0.773f, 0.231f, 0.231f, 1.0f);            // #C53B3B
+        public static readonly Color DangerBtn = new Color(0.604f, 0.169f, 0.169f, 1.0f);         // #9A2B2B
+        public static readonly Color DangerBg = new Color(0.200f, 0.106f, 0.106f, 0.96f);         // #331B1B
 
-        public static readonly Color Info = new Color(0.290f, 0.620f, 1.0f, 1.0f);
-        public static readonly Color InfoBg = new Color(0.086f, 0.165f, 0.267f, 0.95f);
+        public static readonly Color Info = new Color(0.290f, 0.565f, 0.722f, 1.0f);              // #4A90B8
+        public static readonly Color InfoBg = new Color(0.106f, 0.157f, 0.200f, 0.96f);           // #1B2833
 
-        public static readonly Color Purple = new Color(0.655f, 0.545f, 0.980f, 1.0f);
-        public static readonly Color PurpleBg = new Color(0.145f, 0.118f, 0.220f, 0.95f);
+        public static readonly Color Purple = new Color(0.710f, 0.545f, 0.902f, 1.0f);            // #B58BE6
+        public static readonly Color PurpleBg = new Color(0.157f, 0.125f, 0.196f, 0.96f);         // #282032
         public static readonly Color Gold = AccentGold;
-        public static readonly Color GapRed = new Color(0.478f, 0.141f, 0.165f, 0.90f);
-        public static readonly Color StaffedGreen = new Color(0.110f, 0.788f, 0.357f, 0.95f);
+        public static readonly Color GapRed = new Color(0.478f, 0.169f, 0.157f, 0.92f);
+        public static readonly Color StaffedGreen = new Color(0.220f, 0.631f, 0.412f, 0.95f);
 
-        // Typography colors
-        public static readonly Color TextPrimary = new Color(0.957f, 0.965f, 0.976f, 1.0f);
-        public static readonly Color TextSecondary = new Color(0.651f, 0.694f, 0.745f, 1.0f);
-        public static readonly Color TextMuted = new Color(0.431f, 0.471f, 0.522f, 1.0f);
-        public static readonly Color TextDisabled = new Color(0.310f, 0.345f, 0.392f, 1.0f);
+        // Text (Warm Ivory & Espresso Ink)
+        public static readonly Color TextPrimary = new Color(0.969f, 0.945f, 0.890f, 1.0f);       // #F7F1E3
+        public static readonly Color TextSecondary = new Color(0.784f, 0.749f, 0.659f, 1.0f);     // #C8BFA8
+        public static readonly Color TextMuted = new Color(0.580f, 0.537f, 0.467f, 1.0f);         // #948977
+        public static readonly Color TextDisabled = new Color(0.369f, 0.337f, 0.294f, 1.0f);      // #5E564B
+        public static readonly Color TextDarkInk = new Color(0.129f, 0.102f, 0.078f, 1.0f);       // #211A14
 
         // Typography scale hierarchy (11 / 12 / 14 / 17 / 22)
         public const int FontTitle = 22;
         public const int FontSubtitle = 17;
-        public const int FontBody = 14;
+        public const int FontHeading = 15;
+        public const int FontBody = 13;
         public const int FontSmall = 12;
         public const int FontCaption = 11;
         public const int FontKpiLabel = 10;
         public const int FontKpiValue = 17;
 
-        // Shared layout dimensions (1920x1080 reference canvas)
+        // Layout
         public const float TopBarMargin = 10f;
         public const float TopBarMainHeight = 56f;
         public const float TopBarSubHeight = 0f;
-        public const float TopBarTotalHeight = 68f;
+        public const float TopBarTotalHeight = 92f;
         public const float OverdraftBannerHeight = 28f;
         public const float BottomMargin = 12f;
         public const float BottomDockHeight = 70f;
@@ -121,7 +126,7 @@ namespace Hotelium.Presentation.UI
         public const float DrawerWidth = 680f;
         public const float InspectorWidth = 348f;
         public const float LiveSidebarWidth = 256f;
-        public const float EventTickerWidth = 310f;
+        public const float EventTickerWidth = 270f;
         public const float EventTickerExpandedHeight = 108f;
         public const float EventTickerCollapsedHeight = 28f;
 

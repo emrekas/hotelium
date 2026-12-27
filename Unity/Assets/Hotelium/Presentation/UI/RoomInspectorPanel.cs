@@ -16,6 +16,8 @@ namespace Hotelium.Presentation.UI
     /// </summary>
     public sealed class RoomInspectorPanel : MonoBehaviour
     {
+        private const float MaxPanelHeight = 500f;
+
         private HoteliumUiRoot _root;
         private RectTransform _panelRt;
         private GameObject _panelGo;
@@ -69,12 +71,12 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("RoomInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderStrong, 1f, true, 12, true);
+            _panelRt = UiFactory.CreatePanel("RoomInspectorPanel", parent, UiTheme.BgPanelSolid, UiTheme.BorderBrass, 2f, true, 5, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
-            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, 548f);
-            _panelRt.anchoredPosition = new Vector2(12f, 12f + UiTheme.EventTickerExpandedHeight + 8f);
+            _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, MaxPanelHeight);
+            _panelRt.anchoredPosition = new Vector2(16f, 12f + UiTheme.EventTickerExpandedHeight + 8f);
             _panelGo = _panelRt.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
@@ -91,14 +93,18 @@ namespace Hotelium.Presentation.UI
             RectTransform headerRow = UiFactory.CreateRow("Header", fill, 6f);
             _titleLabel = UiFactory.CreateLabel("Title", headerRow, "Room", 16, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_titleLabel.gameObject, flexWidth: 1f, prefHeight: 24f);
-            _categoryBadge = UiFactory.CreateBadge("CatBadge", headerRow, "Guest", UiTheme.AccentSoft, UiTheme.Info, 9, 19f);
+            _categoryBadge = UiFactory.CreateBadge("CatBadge", headerRow, "Guest", UiTheme.AccentSoft, UiTheme.AccentGold, 10, 19f);
             UiFactory.CreateButton("Focus", headerRow, "Focus", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnFocusClicked, 10, 48f, 24f);
             UiFactory.CreateButton("Close", headerRow, "X", UiTheme.BtnNeutral, UiTheme.TextSecondary, OnCloseClicked, 11, 24f, 24f);
 
             UiFactory.CreateDivider(fill);
 
+            // Scrollable middle body so capped 500px height never overflows or overlaps MentorMissionCard
+            RectTransform bodyScroll = UiFactory.CreateScrollView("BodyScroll", fill, out RectTransform bodyContent, out _, 4f, new RectOffset(0, 2, 0, 2), true);
+            UiFactory.SetLayout(bodyScroll.gameObject, flexHeight: 1f, minHeight: 80f);
+
             // Urgent Incident Resolve Card (only shown when room has active incident)
-            RectTransform incCard = UiFactory.CreateCard("IncidentCard", fill, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(8, 8, 6, 6), 4f, false, UiTheme.Danger);
+            RectTransform incCard = UiFactory.CreateCard("IncidentCard", bodyContent, UiTheme.DangerBg, UiTheme.Danger, new RectOffset(8, 8, 6, 6), 4f, false, UiTheme.Danger);
             _incidentCardGo = UiFactory.GetCardRoot(incCard).gameObject;
             RectTransform incTop = UiFactory.CreateRow("IncTop", incCard, 5f);
             RectTransform incIcon = UiFactory.CreateRect("Icon", incTop);
@@ -111,29 +117,29 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(_incidentBodyLabel.gameObject, minHeight: 24f);
 
             RectTransform incBtns = UiFactory.CreateRow("IncBtns", incCard, 4f);
-            _btnCompensate = UiFactory.CreateButton("Comp80", incBtns, "Comp 80%\n(+recovery)", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.Compensate80Pct), 9, 0f, 30f, UiTheme.Success);
+            _btnCompensate = UiFactory.CreateButton("Comp80", incBtns, "Comp 80%\n(+recovery)", UiTheme.SuccessBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.Compensate80Pct), 10, 0f, 30f, UiTheme.Success);
             UiFactory.SetLayout(_btnCompensate.gameObject, flexWidth: 1.35f);
-            Button btnFix = UiFactory.CreateButton("QuickRepair", incBtns, "Quick\nRepair", UiTheme.WarningBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.QuickRepair), 9, 0f, 30f, UiTheme.Warning);
+            Button btnFix = UiFactory.CreateButton("QuickRepair", incBtns, "Quick\nRepair", UiTheme.WarningBtn, UiTheme.TextPrimary, () => OnResolveIncidentClicked(IncidentResponse.QuickRepair), 10, 0f, 30f, UiTheme.Warning);
             UiFactory.SetLayout(btnFix.gameObject, flexWidth: 0.9f);
-            Button btnApol = UiFactory.CreateButton("Apologize", incBtns, "Apologize", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => OnResolveIncidentClicked(IncidentResponse.ApologizeOnly), 9, 0f, 30f);
+            Button btnApol = UiFactory.CreateButton("Apologize", incBtns, "Apologize", UiTheme.BtnNeutral, UiTheme.TextSecondary, () => OnResolveIncidentClicked(IncidentResponse.ApologizeOnly), 10, 0f, 30f);
             UiFactory.SetLayout(btnApol.gameObject, flexWidth: 0.85f);
             _incidentCardGo.SetActive(false);
 
-            // Quality stars + Connectivity
-            RectTransform qualityRow = UiFactory.CreateRow("QualityRow", fill, 6f);
+            // Quality rating + Connectivity
+            RectTransform qualityRow = UiFactory.CreateRow("QualityRow", bodyContent, 6f);
             _starMeter = UiTheme.CreateStarRatingMeter("StarMeter", qualityRow, 3, 5, 11f, 3f);
             _qualityScoreText = UiFactory.CreateLabel("QualScore", qualityRow, "Q 50 (3/5)", UiTheme.FontCaption, UiTheme.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(_qualityScoreText.gameObject, flexWidth: 1f, prefHeight: 18f);
-            _connBadge = UiFactory.CreateBadge("ConnBadge", qualityRow, "Connected", UiTheme.SuccessBg, UiTheme.Success, 9, 18f);
+            _connBadge = UiFactory.CreateBadge("ConnBadge", qualityRow, "Connected", UiTheme.SuccessBg, UiTheme.Success, 10, 18f);
 
-            RectTransform metaRow = UiFactory.CreateRow("Meta", fill, 6f);
+            RectTransform metaRow = UiFactory.CreateRow("Meta", bodyContent, 6f);
             _boundsLabel = UiFactory.CreateLabel("Bounds", metaRow, "0x0", UiTheme.FontCaption, UiTheme.TextSecondary);
             UiFactory.SetLayout(_boundsLabel.gameObject, flexWidth: 1f, prefHeight: 15f);
             _costLabel = UiFactory.CreateLabel("Costs", metaRow, string.Empty, UiTheme.FontCaption, UiTheme.TextMuted, TextAnchor.MiddleRight);
             UiFactory.SetLayout(_costLabel.gameObject, minWidth: 145f, prefWidth: 165f, prefHeight: 15f);
 
             // Guest room unit section
-            RectTransform unitCol = UiFactory.CreateColumn("UnitSection", fill, 3f);
+            RectTransform unitCol = UiFactory.CreateColumn("UnitSection", bodyContent, 3f);
             _unitSection = unitCol.gameObject;
 
             UiFactory.CreateDivider(unitCol);
@@ -148,30 +154,28 @@ namespace Hotelium.Presentation.UI
             RectTransform occRow = UiFactory.CreateRow("OccRow", unitCol, 6f);
             _occupancyLabel = UiFactory.CreateLabel("Occupancy", occRow, string.Empty, UiTheme.FontCaption, UiTheme.TextSecondary);
             UiFactory.SetLayout(_occupancyLabel.gameObject, flexWidth: 1f, prefHeight: 16f);
-            _renovBoostBadge = UiFactory.CreateBadge("RenovBoost", occRow, "Renovated Boost", UiTheme.SuccessBg, UiTheme.Success, 8, 15f);
+            _renovBoostBadge = UiFactory.CreateBadge("RenovBoost", occRow, "Renovated Boost", UiTheme.SuccessBg, UiTheme.Success, 10, 16f);
             _renovBoostBadge.gameObject.SetActive(false);
 
-            // Equipment / Decor Shop section (capped RectMask2D scroll viewport so footer rows never overlap)
-            RectTransform shopCol = UiFactory.CreateColumn("ShopSection", fill, 4f);
-            UiFactory.SetLayout(shopCol.gameObject, flexHeight: 1f, minHeight: 112f);
+            // Equipment / Decor Shop section (flows inside single outer BodyScroll, zero nested ScrollRects)
+            RectTransform shopCol = UiFactory.CreateColumn("ShopSection", bodyContent, 4f);
             _shopSection = shopCol.gameObject;
 
             UiFactory.CreateDivider(shopCol);
-            Text shopHdr = UiFactory.CreateLabel("ShopHdr", shopCol, "EQUIPMENT & DECOR SHOP", 10, UiTheme.Info, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text shopHdr = UiFactory.CreateLabel("ShopHdr", shopCol, "EQUIPMENT & DECOR SHOP", 10, UiTheme.AccentGold, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(shopHdr.gameObject, prefHeight: 15f);
 
-            RectTransform shopScroll = UiFactory.CreateScrollView("ShopScroll", shopCol, out _shopListContent, out _, 4f, new RectOffset(0, 2, 2, 4), true);
-            UiFactory.SetLayout(shopScroll.gameObject, flexHeight: 1f, minHeight: 88f, prefHeight: 132f);
+            _shopListContent = UiFactory.CreateColumn("ShopList", shopCol, 4f, new RectOffset(0, 2, 2, 4));
 
-            // Save Blueprint Template row
+            // Save Blueprint Template row (pinned at bottom)
             RectTransform tmplRow = UiFactory.CreateRow("SaveTemplateRow", fill, 5f);
             UiFactory.SetLayout(tmplRow.gameObject, minHeight: 28f, prefHeight: 28f);
             _templateNameInput = UiFactory.CreateInputField("TmplName", tmplRow, "Template name...", string.Empty, InputField.ContentType.Standard, 26f, 11);
             UiFactory.SetLayout(_templateNameInput.gameObject, flexWidth: 1f);
-            _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save BP", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 78f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 11f);
-            _btnCloneRoom = UiFactory.CreateButton("CloneRoom", tmplRow, "Clone", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnCloneRoomClicked, 10, 62f, 26f, UiTheme.BorderAccent, FontStyle.Bold, 11f);
+            _btnSaveTemplate = UiFactory.CreateButton("SaveTemplate", tmplRow, "Save BP", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnSaveTemplateClicked, 10, 78f, 26f, UiTheme.BorderBrass, FontStyle.Bold, 11f);
+            _btnCloneRoom = UiFactory.CreateButton("CloneRoom", tmplRow, "Clone", UiIcons.Blueprint, UiTheme.AccentSoft, UiTheme.TextPrimary, OnCloneRoomClicked, 10, 62f, 26f, UiTheme.BorderBrass, FontStyle.Bold, 11f);
 
-            // Bottom Action buttons
+            // Bottom Action buttons (pinned at bottom)
             RectTransform actionRow = UiFactory.CreateRow("Actions", fill, 5f);
             UiFactory.SetLayout(actionRow.gameObject, minHeight: 30f, prefHeight: 30f);
             _btnRenovate = UiFactory.CreateButton(
@@ -227,7 +231,7 @@ namespace Hotelium.Presentation.UI
         {
             if (_panelRt != null)
             {
-                _panelRt.anchoredPosition = new Vector2(12f, bottomY);
+                _panelRt.anchoredPosition = new Vector2(16f, bottomY);
             }
         }
 
@@ -345,7 +349,7 @@ namespace Hotelium.Presentation.UI
             _shopSection.SetActive(hasShop);
             float incidentExtra = roomIncident != null ? 92f : 0f;
             float targetHeight = (hasShop ? (isGuest ? 524f : 422f) : (isGuest ? 300f : 192f)) + incidentExtra;
-            targetHeight = Mathf.Min(targetHeight, 690f);
+            targetHeight = Mathf.Min(targetHeight, MaxPanelHeight);
             _panelRt.sizeDelta = new Vector2(UiTheme.InspectorWidth, targetHeight);
 
             if (hasShop)
@@ -415,7 +419,7 @@ namespace Hotelium.Presentation.UI
                 int max = Mathf.Max(1, item.MaxPerRoom);
                 decimal sellRefund = decimal.Round(item.CostEur * 0.50m, 0);
 
-                RectTransform card = UiFactory.CreateCard("Furn_" + i, _shopListContent, UiTheme.BgCard, installed > 0 ? UiTheme.BorderAccent : UiTheme.BorderSubtle, new RectOffset(7, 7, 5, 5), 3f);
+                RectTransform card = UiFactory.CreateCard("Furn_" + i, _shopListContent, UiTheme.BgCard, installed > 0 ? UiTheme.BorderAccent : UiTheme.BorderBrassDim, new RectOffset(7, 7, 5, 5), 3f);
 
                 RectTransform top = UiFactory.CreateRow("Top", card, 4f);
                 Text name = UiFactory.CreateLabel("Name", top, item.DisplayName, 11, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);

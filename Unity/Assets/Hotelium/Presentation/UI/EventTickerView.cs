@@ -36,19 +36,19 @@ namespace Hotelium.Presentation.UI
         {
             _root = root;
 
-            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, UiTheme.BgPanelDark, UiTheme.BorderSubtle, 1f, true, 12, true);
+            _panelRt = UiFactory.CreatePanel("EventTickerPanel", parent, UiTheme.BgPanelDark, UiTheme.BorderBrassDim, 2f, true, 5, true);
             _panelRt.anchorMin = new Vector2(0f, 0f);
             _panelRt.anchorMax = new Vector2(0f, 0f);
             _panelRt.pivot = new Vector2(0f, 0f);
             _panelRt.sizeDelta = new Vector2(UiTheme.EventTickerWidth, UiTheme.EventTickerExpandedHeight);
-            _panelRt.anchoredPosition = new Vector2(12f, 12f);
+            _panelRt.anchoredPosition = new Vector2(16f, 12f);
 
             RectTransform fill = UiFactory.GetPanelFill(_panelRt);
             RectTransform col = UiFactory.CreateColumn("Layout", fill, 0f);
             UiFactory.Stretch(col);
 
             // Header bar (26px)
-            RectTransform header = UiFactory.CreatePanel("Header", col, UiTheme.BgPanelHeader, null, 0f, false, 10, false);
+            RectTransform header = UiFactory.CreatePanel("Header", col, UiTheme.BgPanelHeader, null, 0f, false, 3, false);
             UiFactory.SetLayout(header.gameObject, minHeight: 26f, prefHeight: 26f);
             var hlg = header.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(10, 6, 2, 2);
@@ -65,10 +65,10 @@ namespace Hotelium.Presentation.UI
             Text title = UiFactory.CreateLabel("Title", header, "LIVE LOG", 10, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiFactory.SetLayout(title.gameObject, flexWidth: 1f, prefHeight: 18f);
 
-            _latestCountLabel = UiFactory.CreateLabel("Count", header, string.Empty, 9, UiTheme.TextMuted, TextAnchor.MiddleRight);
+            _latestCountLabel = UiFactory.CreateLabel("Count", header, string.Empty, 10, UiTheme.TextMuted, TextAnchor.MiddleRight);
             UiFactory.SetLayout(_latestCountLabel.gameObject, minWidth: 36f, prefWidth: 42f, prefHeight: 18f);
 
-            _toggleBtn = UiFactory.CreateButton("Toggle", header, "v", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleExpanded, 9, 22f, 18f, Color.clear);
+            _toggleBtn = UiFactory.CreateButton("Toggle", header, "v", UiTheme.BtnNeutral, UiTheme.TextSecondary, ToggleExpanded, 10, 22f, 18f, Color.clear);
 
             // Body (newest on top, up to 4 readable lines)
             RectTransform body = UiFactory.CreateRect("Body", col);
@@ -135,13 +135,13 @@ namespace Hotelium.Presentation.UI
                 UiFactory.SetLayout(pip.gameObject, minWidth: 3f, minHeight: 11f, prefWidth: 3f, prefHeight: 11f);
 
                 string stamp = "D" + e.DayNumber + " " + UiTheme.FormatMinutes((int)(e.TotalGameMinutes % 1440));
-                Text ts = UiFactory.CreateLabel("Ts", row, stamp, 9, UiTheme.TextMuted, TextAnchor.MiddleLeft);
-                UiFactory.SetLayout(ts.gameObject, minWidth: 46f, prefWidth: 48f, prefHeight: 14f);
+                Text ts = UiFactory.CreateLabel("Ts", row, stamp, 10, UiTheme.TextMuted, TextAnchor.MiddleLeft);
+                UiFactory.SetLayout(ts.gameObject, minWidth: 48f, prefWidth: 50f, prefHeight: 14f);
 
                 string text = string.IsNullOrEmpty(e.Message) ? e.EventType : e.Message;
-                if (text.Length > 36)
+                if (text.Length > 28)
                 {
-                    text = text.Substring(0, 34) + "..";
+                    text = text.Substring(0, 26) + "..";
                 }
 
                 Text msg = UiFactory.CreateLabel("Msg", row, text, 10, msgColor, TextAnchor.MiddleLeft);

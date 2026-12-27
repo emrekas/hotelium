@@ -16,6 +16,8 @@ namespace Hotelium.Presentation.UI
     {
         public event Action OnOpenResearchRequested;
 
+        private const int MinVisibleFloors = 5;
+
         private HoteliumUiRoot _root;
         private Button[] _lensButtons;
         private OverlayMode[] _lensModes;
@@ -23,38 +25,37 @@ namespace Hotelium.Presentation.UI
         private Button _btnWalls;
         private Button _btnLabels;
 
-        // Floor Switcher docked directly above WorldLensBar
+        // Right-edge diegetic brass hotel elevator panel
         private HotelWorldView _worldView;
-        private RectTransform _floorBarFill;
-        private Button _btnFloorDown;
-        private Button _btnFloorUp;
-        private Button _btnAddFloor;
-        private Text _floorReadout;
-        private readonly System.Collections.Generic.List<Button> _floorButtons = new System.Collections.Generic.List<Button>();
+        private GameObject _elevatorPanelGo;
+        private RectTransform _elevatorButtonsRoot;
+        private readonly System.Collections.Generic.List<Button> _elevatorButtons = new System.Collections.Generic.List<Button>();
         private int _cachedUnlockedFloors = -1;
         private int _cachedMaxFloors = -1;
         private bool _cachedNextResearchUnlocked;
         private decimal _cachedNextFloorCost = -1m;
         private int _cachedActiveFloor = -1;
+        private bool _cachedElevatorSuppressed;
 
         public void Initialize(HoteliumUiRoot root, RectTransform parent)
         {
             _root = root;
 
+            // Compact bottom-right World Lens Pod (238 x 44px)
             RectTransform pod = UiFactory.CreatePanel(
                 "WorldLensBar",
                 parent,
                 UiTheme.BgPanelDark,
-                UiTheme.BorderStrong,
-                1.5f,
+                UiTheme.BorderBrassDim,
+                1f,
                 true,
-                12,
+                5,
                 true);
             pod.anchorMin = new Vector2(1f, 0f);
             pod.anchorMax = new Vector2(1f, 0f);
             pod.pivot = new Vector2(1f, 0f);
-            pod.anchoredPosition = new Vector2(-12f, UiTheme.BottomMargin);
-            pod.sizeDelta = new Vector2(UiTheme.LiveSidebarWidth, UiTheme.WorldLensBarHeight);
+            pod.anchoredPosition = new Vector2(-16f, 12f);
+            pod.sizeDelta = new Vector2(238f, 44f);
 
             RectTransform fill = UiFactory.GetPanelFill(pod);
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -68,50 +69,45 @@ namespace Hotelium.Presentation.UI
 
             _lensModes = new[]
             {
-                OverlayMode.Quality,
+                OverlayMode.None,
                 OverlayMode.RoomCondition,
-                OverlayMode.Occupancy,
-                OverlayMode.Connectivity,
-                OverlayMode.Maintenance
+                OverlayMode.Quality,
+                OverlayMode.Occupancy
             };
 
             _lensColors = new[]
             {
                 UiTheme.AccentGold,
                 UiTheme.Success,
-                UiTheme.Info,
-                UiTheme.CatStaff,
-                UiTheme.Warning
+                UiTheme.AccentPrimary,
+                UiTheme.Info
             };
 
             Sprite[] icons =
             {
-                UiIcons.Star,
+                UiIcons.Eye,
                 UiIcons.Broom,
-                UiIcons.Bed,
-                UiIcons.Door,
-                UiIcons.Wrench
+                UiIcons.Star,
+                UiIcons.Bed
             };
 
             string[] titles =
             {
-                "Quality Heatmap",
+                "Normal View",
                 "Cleanliness & Wear",
-                "Occupancy",
-                "Connectivity",
-                "Maintenance"
+                "Quality Heatmap",
+                "Occupancy"
             };
 
             string[] bodies =
             {
-                "Inspect room decor & star ratings",
+                "Standard Grand Boutique architectural view",
                 "Inspect dirty & worn guest rooms",
-                "See occupied, free, and closed rooms",
-                "Verify corridor & reception access",
-                "Spot Out-of-Service & Out-of-Order rooms"
+                "Inspect room decor & star ratings",
+                "See occupied, free, and closed rooms"
             };
 
-            string[] hotkeys = { "7", "8", null, null, null };
+            string[] hotkeys = { null, "8", "7", null };
 
             _lensButtons = new Button[_lensModes.Length];
             for (int i = 0; i < _lensModes.Length; i++)
@@ -128,30 +124,30 @@ namespace Hotelium.Presentation.UI
                     () => OnLensClicked(captured),
                     10,
                     30f,
-                    38f,
+                    30f,
                     UiTheme.BorderSubtle,
                     FontStyle.Bold,
-                    16f);
+                    15f);
                 UiTooltipTrigger.Attach(btn.gameObject, titles[i], bodies[i], hotkeys[i]);
                 _lensButtons[i] = btn;
             }
 
-            UiFactory.CreateDivider(fill, UiTheme.BorderStrong, 1f, false);
+            UiFactory.CreateDivider(fill, UiTheme.BorderBrassDim, 1f, false);
 
             _btnWalls = UiFactory.CreateButton(
                 "ToggleWallsBtn",
                 fill,
                 string.Empty,
                 UiIcons.Walls,
-                UiTheme.AccentSoft,
-                UiTheme.Info,
+                UiTheme.BtnNeutral,
+                UiTheme.TextPrimary,
                 OnWallsClicked,
                 10,
-                28f,
-                38f,
+                30f,
+                30f,
                 UiTheme.BorderSubtle,
                 FontStyle.Bold,
-                15f);
+                14f);
             UiTooltipTrigger.Attach(_btnWalls.gameObject, "Toggle Walls", "Show or hide interior walls", "0");
 
             _btnLabels = UiFactory.CreateButton(
@@ -159,99 +155,77 @@ namespace Hotelium.Presentation.UI
                 fill,
                 string.Empty,
                 UiIcons.Labels,
-                UiTheme.AccentSoft,
-                UiTheme.Info,
+                UiTheme.BtnNeutral,
+                UiTheme.TextPrimary,
                 OnLabelsClicked,
                 10,
-                28f,
-                38f,
+                30f,
+                30f,
                 UiTheme.BorderSubtle,
                 FontStyle.Bold,
-                15f);
+                14f);
             UiTooltipTrigger.Attach(_btnLabels.gameObject, "Toggle Labels", "Show or hide room name tags", "6");
 
-            BuildFloorSwitcher(parent);
+            BuildFloorElevatorPanel(parent);
             Refresh(OverlayMode.None, false, true);
         }
 
-        private void BuildFloorSwitcher(RectTransform parent)
+        public void SetElevatorVisible(bool visible)
         {
-            RectTransform bar = UiFactory.CreatePanel(
-                "FloorSwitcherBar",
+            _cachedElevatorSuppressed = !visible;
+            if (_elevatorPanelGo != null)
+            {
+                _elevatorPanelGo.SetActive(visible);
+            }
+        }
+
+        private void BuildFloorElevatorPanel(RectTransform parent)
+        {
+            RectTransform panel = UiFactory.CreatePanel(
+                "FloorElevatorPanel",
                 parent,
                 UiTheme.BgPanelDark,
-                UiTheme.BorderStrong,
-                1.5f,
+                UiTheme.BorderBrass,
+                2f,
                 true,
-                10,
+                5,
                 true);
-            bar.anchorMin = new Vector2(1f, 0f);
-            bar.anchorMax = new Vector2(1f, 0f);
-            bar.pivot = new Vector2(1f, 0f);
-            bar.anchoredPosition = new Vector2(-12f, UiTheme.BottomMargin + UiTheme.WorldLensBarHeight + 8f);
-            bar.sizeDelta = new Vector2(UiTheme.LiveSidebarWidth, 38f);
+            panel.anchorMin = new Vector2(1f, 0.5f);
+            panel.anchorMax = new Vector2(1f, 0.5f);
+            panel.pivot = new Vector2(1f, 0.5f);
+            panel.anchoredPosition = new Vector2(-16f, 0f);
+            panel.sizeDelta = new Vector2(66f, 272f);
+            _elevatorPanelGo = panel.gameObject;
 
-            _floorBarFill = UiFactory.GetPanelFill(bar);
-            var hlg = _floorBarFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(6, 6, 4, 4);
-            hlg.spacing = 3f;
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = true;
+            RectTransform fill = UiFactory.GetPanelFill(panel);
+            RectTransform col = UiFactory.CreateColumn("Layout", fill, 0f, new RectOffset(0, 0, 0, 0));
+            UiFactory.Stretch(col);
 
-            _btnFloorDown = UiFactory.CreateButton(
-                "FloorDownBtn",
-                _floorBarFill,
-                string.Empty,
-                UiIcons.ArrowDown,
-                UiTheme.BtnNeutral,
-                UiTheme.TextPrimary,
-                () => StepFloor(-1),
-                9,
-                24f,
-                28f,
-                UiTheme.BorderSubtle,
-                FontStyle.Bold,
-                12f);
-            UiTooltipTrigger.Attach(_btnFloorDown.gameObject, "Floor Down", "Switch to lower floor", "PgDn / [");
+            // Top Royal Navy header plate (22px)
+            RectTransform plate = UiFactory.CreateRect("FloorPlate", col);
+            UiFactory.AddImage(plate.gameObject, UiTheme.BgPanelHeader, false);
+            UiFactory.SetLayout(plate.gameObject, minHeight: 22f, prefHeight: 22f);
 
-            _floorReadout = UiFactory.CreateLabel("FloorReadout", _floorBarFill, "F1", 10, UiTheme.TextSecondary, TextAnchor.MiddleCenter, FontStyle.Bold);
-            _floorReadout.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(_floorReadout.gameObject, minWidth: 22f, prefWidth: 24f);
+            Text title = UiFactory.CreateLabel("Title", plate, "FLOOR", 10, UiTheme.AccentGold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(title.rectTransform);
 
-            _btnFloorUp = UiFactory.CreateButton(
-                "FloorUpBtn",
-                _floorBarFill,
-                string.Empty,
-                UiIcons.ArrowUp,
-                UiTheme.BtnNeutral,
-                UiTheme.TextPrimary,
-                () => StepFloor(1),
-                9,
-                24f,
-                28f,
-                UiTheme.BorderSubtle,
-                FontStyle.Bold,
-                12f);
-            UiTooltipTrigger.Attach(_btnFloorUp.gameObject, "Floor Up", "Switch to upper floor", "PgUp / ]");
+            // 1px bottom brass hairline
+            RectTransform line = UiFactory.CreateRect("Hairline", col);
+            UiFactory.AddImage(line.gameObject, UiTheme.BorderBrassDim, false);
+            UiFactory.SetLayout(line.gameObject, minHeight: 1f, prefHeight: 1f);
 
-            UiFactory.CreateDivider(_floorBarFill, UiTheme.BorderStrong, 1f, false);
-
-            _btnAddFloor = UiFactory.CreateButton(
-                "AddFloorBtn",
-                _floorBarFill,
-                "+F2",
-                UiTheme.AccentSoft,
-                UiTheme.TextPrimary,
-                OnAddFloorClicked,
-                9,
-                74f,
-                28f,
-                UiTheme.BorderAccent,
-                FontStyle.Bold);
-            UiTooltipTrigger.Attach(_btnAddFloor.gameObject, "Build Floor", "Unlock an additional floor above");
+            // Vertical stack of beveled elevator floor buttons (F5 down to F1)
+            _elevatorButtonsRoot = UiFactory.CreateColumn("Floors", col, 6f, new RectOffset(7, 7, 8, 8));
+            UiFactory.SetLayout(_elevatorButtonsRoot.gameObject, flexHeight: 1f);
+            var vlg = _elevatorButtonsRoot.GetComponent<VerticalLayoutGroup>();
+            if (vlg != null)
+            {
+                vlg.childAlignment = TextAnchor.MiddleCenter;
+                vlg.childControlWidth = true;
+                vlg.childControlHeight = true;
+                vlg.childForceExpandWidth = true;
+                vlg.childForceExpandHeight = false;
+            }
         }
 
         private void OnDisable()
@@ -298,9 +272,9 @@ namespace Hotelium.Presentation.UI
                 {
                     bool active = mode == _lensModes[i];
                     Color col = _lensColors[i];
-                    Color bg = active ? UiTheme.AccentSoft : Color.clear;
-                    Color iconCol = active ? col : UiTheme.TextSecondary;
-                    Color border = active ? UiTheme.AccentPrimary : Color.clear;
+                    Color bg = active ? UiTheme.AccentPrimary : UiTheme.BtnNeutral;
+                    Color iconCol = active ? UiTheme.TextDarkInk : col;
+                    Color border = active ? UiTheme.AccentGold : UiTheme.BorderSubtle;
                     UiFactory.SetButtonStyle(_lensButtons[i], bg, iconCol, border);
                 }
             }
@@ -310,18 +284,18 @@ namespace Hotelium.Presentation.UI
                 bool wallsOn = !wallsHidden;
                 UiFactory.SetButtonStyle(
                     _btnWalls,
-                    wallsOn ? UiTheme.AccentSoft : Color.clear,
-                    wallsOn ? UiTheme.TextPrimary : UiTheme.TextMuted,
-                    wallsOn ? UiTheme.AccentPrimary : Color.clear);
+                    wallsOn ? UiTheme.BgPanelHeader : Color.clear,
+                    wallsOn ? UiTheme.AccentGold : UiTheme.TextMuted,
+                    wallsOn ? UiTheme.BorderBrassDim : Color.clear);
             }
 
             if (_btnLabels != null)
             {
                 UiFactory.SetButtonStyle(
                     _btnLabels,
-                    labelsVisible ? UiTheme.AccentSoft : Color.clear,
-                    labelsVisible ? UiTheme.TextPrimary : UiTheme.TextMuted,
-                    labelsVisible ? UiTheme.AccentPrimary : Color.clear);
+                    labelsVisible ? UiTheme.BgPanelHeader : Color.clear,
+                    labelsVisible ? UiTheme.AccentGold : UiTheme.TextMuted,
+                    labelsVisible ? UiTheme.BorderBrassDim : Color.clear);
             }
 
             RefreshFloorSwitcher();
@@ -329,7 +303,7 @@ namespace Hotelium.Presentation.UI
 
         public void RefreshFloorSwitcher()
         {
-            if (_floorBarFill == null)
+            if (_elevatorButtonsRoot == null)
             {
                 return;
             }
@@ -342,139 +316,138 @@ namespace Hotelium.Presentation.UI
             }
 
             int unlocked = grid != null ? Mathf.Max(1, grid.UnlockedFloors) : 1;
-            int maxFloors = grid != null ? Mathf.Max(unlocked, grid.MaxFloors) : 1;
+            int maxFloors = grid != null ? Mathf.Max(unlocked, grid.MaxFloors) : MinVisibleFloors;
             int activeFloor = _worldView != null ? Mathf.Clamp(_worldView.ActiveFloorIndex, 0, unlocked - 1) : 0;
             bool researchUnlocked = grid != null && grid.NextFloorResearchUnlocked;
             decimal nextCost = grid != null ? grid.NextFloorCost : 0m;
 
             bool needsRebuild = unlocked != _cachedUnlockedFloors ||
-                                maxFloors != _cachedMaxFloors;
-            if (needsRebuild)
-            {
-                for (int i = 0; i < _floorButtons.Count; i++)
-                {
-                    if (_floorButtons[i] != null)
-                    {
-                        Destroy(_floorButtons[i].gameObject);
-                    }
-                }
-                _floorButtons.Clear();
-
-                int insertBase = _btnFloorDown != null ? _btnFloorDown.transform.GetSiblingIndex() + 1 : 1;
-                int maxButtons = Mathf.Min(unlocked, 4);
-                for (int i = 0; i < maxButtons; i++)
-                {
-                    int captured = i;
-                    Button fb = UiFactory.CreateButton(
-                        "FloorBtn_" + i,
-                        _floorBarFill,
-                        "F" + (i + 1),
-                        UiTheme.BtnNeutral,
-                        UiTheme.TextSecondary,
-                        () => SelectFloor(captured),
-                        9,
-                        24f,
-                        26f,
-                        UiTheme.BorderSubtle,
-                        FontStyle.Bold);
-                    fb.transform.SetSiblingIndex(insertBase + i);
-                    _floorButtons.Add(fb);
-                }
-
-                _cachedUnlockedFloors = unlocked;
-                _cachedMaxFloors = maxFloors;
-            }
-
-            if (_floorReadout != null)
-            {
-                bool showCompactReadout = unlocked > 4;
-                _floorReadout.gameObject.SetActive(showCompactReadout);
-                _floorReadout.text = "F" + (activeFloor + 1) + "/" + unlocked;
-            }
-
-            for (int i = 0; i < _floorButtons.Count; i++)
-            {
-                bool isActive = i == activeFloor;
-                UiFactory.SetButtonStyle(
-                    _floorButtons[i],
-                    isActive ? UiTheme.AccentPrimary : UiTheme.BtnNeutral,
-                    isActive ? UiTheme.TextPrimary : UiTheme.TextSecondary,
-                    isActive ? UiTheme.BorderAccent : UiTheme.BorderSubtle);
-            }
-
-            if (_btnFloorDown != null)
-            {
-                _btnFloorDown.interactable = activeFloor > 0;
-            }
-
-            if (_btnFloorUp != null)
-            {
-                _btnFloorUp.interactable = activeFloor < unlocked - 1;
-            }
-
-            if (_btnAddFloor != null)
-            {
-                bool canShowAdd = unlocked < maxFloors;
-                _btnAddFloor.gameObject.SetActive(canShowAdd);
-                if (canShowAdd && (needsRebuild || researchUnlocked != _cachedNextResearchUnlocked || nextCost != _cachedNextFloorCost || activeFloor != _cachedActiveFloor))
-                {
-                    int nextFloorNum = unlocked + 1;
-                    if (researchUnlocked)
-                    {
-                        string sym = "\u20AC";
-                        if (_root != null && _root.Game != null && _root.Game.HasActiveGame)
-                        {
-                            sym = _root.Game.GetKpiSummary().CurrencySymbol;
-                        }
-
-                        string costText = nextCost >= 1000m
-                            ? (sym + Mathf.RoundToInt((float)(nextCost / 1000m)) + "k")
-                            : (sym + Mathf.RoundToInt((float)nextCost));
-                        UiFactory.SetButtonStyle(
-                            _btnAddFloor,
-                            UiTheme.SuccessBtn,
-                            UiTheme.TextPrimary,
-                            UiTheme.Success,
-                            "+F" + nextFloorNum + " " + costText);
-                        UiTooltipTrigger.Attach(
-                            _btnAddFloor.gameObject,
-                            "Construct Floor " + nextFloorNum,
-                            "Build floor " + nextFloorNum + " for " + UiTheme.FormatMoney(nextCost, sym));
-                    }
-                    else
-                    {
-                        UiFactory.SetButtonStyle(
-                            _btnAddFloor,
-                            UiTheme.CatResearchBg,
-                            UiTheme.CatResearch,
-                            UiTheme.CatResearch,
-                            "F" + nextFloorNum + " (R&D)");
-                        UiTooltipTrigger.Attach(
-                            _btnAddFloor.gameObject,
-                            "Floor " + nextFloorNum + " Locked",
-                            "Research required — click to open R&D tree");
-                    }
-                }
-            }
-
-            _cachedNextResearchUnlocked = researchUnlocked;
-            _cachedNextFloorCost = nextCost;
-            _cachedActiveFloor = activeFloor;
-        }
-
-        private void StepFloor(int delta)
-        {
-            EnsureWorldView();
-            if (_worldView == null)
+                                maxFloors != _cachedMaxFloors ||
+                                researchUnlocked != _cachedNextResearchUnlocked ||
+                                nextCost != _cachedNextFloorCost ||
+                                activeFloor != _cachedActiveFloor;
+            if (!needsRebuild && _elevatorButtons.Count > 0)
             {
                 return;
             }
 
-            int next = _worldView.ActiveFloorIndex + delta;
-            _worldView.SetActiveFloor(next);
-            if (HoteliumAudioManager.Instance != null)
+            _cachedUnlockedFloors = unlocked;
+            _cachedMaxFloors = maxFloors;
+            _cachedNextResearchUnlocked = researchUnlocked;
+            _cachedNextFloorCost = nextCost;
+            _cachedActiveFloor = activeFloor;
+
+            UiFactory.ClearChildren(_elevatorButtonsRoot);
+            _elevatorButtons.Clear();
+
+            string sym = "\u20AC";
+            if (_root != null && _root.Game != null && _root.Game.HasActiveGame)
             {
-                HoteliumAudioManager.Instance.PlayUiClick();
+                sym = _root.Game.GetKpiSummary().CurrencySymbol;
+            }
+
+            int topFloorNumber = Mathf.Max(MinVisibleFloors, unlocked);
+            if (maxFloors > 0 && topFloorNumber > maxFloors)
+            {
+                topFloorNumber = Mathf.Max(MinVisibleFloors, maxFloors);
+            }
+            int bottomFloorNumber = Mathf.Max(1, topFloorNumber - MinVisibleFloors + 1);
+
+            for (int floorNum = topFloorNumber; floorNum >= bottomFloorNumber; floorNum--)
+            {
+                int floorIndex = floorNum - 1;
+                if (floorIndex < unlocked)
+                {
+                    bool isActive = floorIndex == activeFloor;
+                    int captured = floorIndex;
+                    Button fb = UiFactory.CreateButton(
+                        "Elevator_F" + floorNum,
+                        _elevatorButtonsRoot,
+                        "F" + floorNum,
+                        isActive ? UiTheme.AccentPrimary : UiTheme.BtnNeutral,
+                        isActive ? UiTheme.TextDarkInk : UiTheme.TextPrimary,
+                        () => SelectFloor(captured),
+                        12,
+                        48f,
+                        38f,
+                        isActive ? UiTheme.AccentGold : UiTheme.BorderBrassDim,
+                        FontStyle.Bold);
+                    UiTooltipTrigger.Attach(
+                        fb.gameObject,
+                        "Floor " + floorNum,
+                        isActive ? "Currently viewing Floor " + floorNum : "Switch to Floor " + floorNum,
+                        "PgUp / PgDn");
+                    _elevatorButtons.Add(fb);
+                }
+                else if (floorIndex == unlocked && floorIndex < maxFloors)
+                {
+                    if (researchUnlocked)
+                    {
+                        Button buildBtn = UiFactory.CreateButton(
+                            "Elevator_AddF" + floorNum,
+                            _elevatorButtonsRoot,
+                            "+F" + floorNum,
+                            UiTheme.SuccessBtn,
+                            UiTheme.TextPrimary,
+                            OnAddFloorClicked,
+                            11,
+                            48f,
+                            38f,
+                            UiTheme.Success,
+                            FontStyle.Bold);
+                        UiTooltipTrigger.Attach(
+                            buildBtn.gameObject,
+                            "Construct Floor " + floorNum,
+                            "Build floor " + floorNum + " for " + UiTheme.FormatMoney(nextCost, sym));
+                        _elevatorButtons.Add(buildBtn);
+                    }
+                    else
+                    {
+                        Button lockBtn = UiFactory.CreateButton(
+                            "Elevator_LockF" + floorNum,
+                            _elevatorButtonsRoot,
+                            "F" + floorNum + "\nR&D",
+                            UiTheme.WarningBg,
+                            UiTheme.AccentGold,
+                            OnAddFloorClicked,
+                            9,
+                            48f,
+                            38f,
+                            UiTheme.BorderBrassDim,
+                            FontStyle.Bold);
+                        UiTooltipTrigger.Attach(
+                            lockBtn.gameObject,
+                            "Floor " + floorNum + " Locked",
+                            "Requires Research \u2014 click to open R&D tree");
+                        _elevatorButtons.Add(lockBtn);
+                    }
+                }
+                else
+                {
+                    Button disabledBtn = UiFactory.CreateButton(
+                        "Elevator_DisabledF" + floorNum,
+                        _elevatorButtonsRoot,
+                        "F" + floorNum,
+                        UiTheme.BtnDisabled,
+                        UiTheme.TextDisabled,
+                        null,
+                        11,
+                        48f,
+                        38f,
+                        UiTheme.BorderSubtle,
+                        FontStyle.Bold);
+                    disabledBtn.interactable = false;
+                    UiTooltipTrigger.Attach(
+                        disabledBtn.gameObject,
+                        "Floor " + floorNum,
+                        "Build lower floors first");
+                    _elevatorButtons.Add(disabledBtn);
+                }
+            }
+
+            if (_elevatorPanelGo != null)
+            {
+                _elevatorPanelGo.SetActive(!_cachedElevatorSuppressed);
             }
         }
 
@@ -556,29 +529,27 @@ namespace Hotelium.Presentation.UI
 
         private void OnLensClicked(OverlayMode mode)
         {
-            if (_root == null || _root.OverlayController == null)
-            {
-                return;
-            }
-
-            OverlayMode next = _root.OverlayController.CurrentMode == mode ? OverlayMode.None : mode;
+            if (_root.OverlayController == null) return;
+            OverlayMode next = (mode != OverlayMode.None && _root.OverlayController.CurrentMode == mode)
+                ? OverlayMode.None
+                : mode;
             _root.OverlayController.SetMode(next);
+            Refresh(next, _root.OverlayController.WallsHidden, _root.OverlayController.LabelsVisible);
+            if (HoteliumAudioManager.Instance != null) HoteliumAudioManager.Instance.PlayUiClick();
         }
 
         private void OnWallsClicked()
         {
-            if (_root != null)
-            {
-                _root.ToggleWallsOverlay();
-            }
+            if (_root.OverlayController == null) return;
+            _root.ToggleWallsOverlay();
+            if (HoteliumAudioManager.Instance != null) HoteliumAudioManager.Instance.PlayUiClick();
         }
 
         private void OnLabelsClicked()
         {
-            if (_root != null)
-            {
-                _root.ToggleLabelsOverlay();
-            }
+            if (_root.OverlayController == null) return;
+            _root.ToggleLabelsOverlay();
+            if (HoteliumAudioManager.Instance != null) HoteliumAudioManager.Instance.PlayUiClick();
         }
     }
 }
