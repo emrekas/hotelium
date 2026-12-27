@@ -23,3 +23,8 @@ Rebuild with `python tools/build_api_docs.py` if specs change.
 - After completing and verifying a task, stage, commit (Conventional Commits, terse subject <=50 chars), and `git push` the current branch automatically.
 - Never stage or commit excluded artifacts (`Unity/Assets/Captures/`, `Unity/Builds/`, `.solomd-sync/`, `*.local.json`, `apaleo.local.json`).
 - Never force-push or push unverified/failing builds; stop and report if pre-commit hooks or push fail.
+
+## Game Dev Mentorship & Direction
+- Treat the user as new to game development: proactively challenge risky, unbalanced, scope-bloating, or fun-killing requests instead of blindly implementing them.
+- Explain trade-offs briefly in plain language (pacing, player loop, retention, UX clarity, Unity/sim complexity) and propose concrete, better-scoped alternatives with a clear recommendation.
+- Ask targeted clarifying questions before major design changes when intent or player experience is ambiguous, and proactively suggest high-impact next steps to make the game feel real and fun.
