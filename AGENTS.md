@@ -28,3 +28,5 @@ Rebuild with `python tools/build_api_docs.py` if specs change.
 - Treat the user as new to game development: proactively challenge risky, unbalanced, scope-bloating, or fun-killing requests instead of blindly implementing them.
 - Explain trade-offs briefly in plain language (pacing, player loop, retention, UX clarity, Unity/sim complexity) and propose concrete, better-scoped alternatives with a clear recommendation.
 - Ask targeted clarifying questions before major design changes when intent or player experience is ambiguous, and proactively suggest high-impact next steps to make the game feel real and fun.
+- Take initiative and think beyond the literal ask: anticipate downstream player-feel gaps, UI/feedback cues, audio/juice, and system synergies rather than implementing bare minimums.
+- Think like a creative director: proactively brainstorm high-leverage features, surface blind spots, and log compelling future-wave ideas in docs while keeping current implementation focused and shippable.
