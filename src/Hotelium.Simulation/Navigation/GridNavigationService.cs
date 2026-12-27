@@ -129,13 +129,16 @@ namespace Hotelium.Simulation.Navigation
                 PlacedRoom room = rooms[i];
                 _roomsById[room.Id] = room;
 
-                RoomRect b = room.Bounds;
-                for (int ty = b.Y; ty < b.Top; ty++)
+                if (room.FloorIndex == 0)
                 {
-                    int rowOffset = ty * width;
-                    for (int tx = b.X; tx < b.Right; tx++)
+                    RoomRect b = room.Bounds;
+                    for (int ty = b.Y; ty < b.Top; ty++)
                     {
-                        _tileRooms[rowOffset + tx] = room;
+                        int rowOffset = ty * width;
+                        for (int tx = b.X; tx < b.Right; tx++)
+                        {
+                            _tileRooms[rowOffset + tx] = room;
+                        }
                     }
                 }
 
@@ -228,6 +231,29 @@ namespace Hotelium.Simulation.Navigation
 
             TryFindPath(grid, from, to, out _);
             return _distanceCache.TryGetValue(key, out int dist) ? dist : -1;
+        }
+
+        public int GetRoomDistance(FloorGrid grid, PlacedRoom fromRoom, PlacedRoom toRoom)
+        {
+            if (fromRoom is null) throw new ArgumentNullException(nameof(fromRoom));
+            if (toRoom is null) throw new ArgumentNullException(nameof(toRoom));
+
+            if (fromRoom.FloorIndex == toRoom.FloorIndex)
+            {
+                if (fromRoom.FloorIndex == 0)
+                {
+                    return GetDistance(grid, fromRoom.WorkAnchorTile, toRoom.WorkAnchorTile);
+                }
+
+                // Approximate intra-floor Manhattan distance when upper-floor corridors aren't cached in flat array.
+                return Math.Abs(fromRoom.WorkAnchorTile.X - toRoom.WorkAnchorTile.X)
+                     + Math.Abs(fromRoom.WorkAnchorTile.Y - toRoom.WorkAnchorTile.Y);
+            }
+
+            int floorDiff = Math.Abs(fromRoom.FloorIndex - toRoom.FloorIndex);
+            int horizontal = Math.Abs(fromRoom.WorkAnchorTile.X - toRoom.WorkAnchorTile.X)
+                           + Math.Abs(fromRoom.WorkAnchorTile.Y - toRoom.WorkAnchorTile.Y);
+            return horizontal + (floorDiff * 4);
         }
 
         private GridCoord[] ComputePathBfs(FloorGrid grid, GridCoord from, GridCoord to)

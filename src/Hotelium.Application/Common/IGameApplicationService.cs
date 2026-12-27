@@ -7,6 +7,7 @@ using Hotelium.Application.Commands;
 using Hotelium.Application.Queries;
 using Hotelium.Domain.Building;
 using Hotelium.Domain.Common;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Clock;
 
 namespace Hotelium.Application.Common
@@ -115,6 +116,19 @@ namespace Hotelium.Application.Common
         // Wave J: Mentor Mission Chain
         MentorMissionReadModel GetMentorMissionView();
         CommandResult ClaimMentorMissionReward(ClaimMentorMissionCommand command);
+
+        // Tycoon Depth: Research, Multi-Floor, World Map Empire & Executive Decisions
+        CommandResult StartResearch(string nodeId);
+        CommandResult CancelResearch();
+        CommandResult ConstructNewFloor();
+        CommandResult SetHotelConcept(HotelConceptType concept);
+        CommandResult LaunchCountryHotel(string countryCode, string hotelName, HotelConceptType concept);
+        CommandResult SwitchActiveHotel(string branchId);
+        CommandResult UpgradeBranchHotel(string branchId);
+        CommandResult ResolveExecutiveDecision(string decisionId, int optionIndex);
+        ResearchViewDto GetResearchView();
+        WorldMapViewDto GetWorldMapView();
+        IReadOnlyList<ExecutiveDecisionDto> GetExecutiveDecisionsView();
 
         // Simulation loop
         CommandResult SetSpeed(SimulationSpeed speed);

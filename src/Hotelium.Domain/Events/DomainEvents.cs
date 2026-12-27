@@ -848,4 +848,130 @@ namespace Hotelium.Domain.Events
             PrestigeReward = prestigeReward;
         }
     }
+
+    public sealed class ResearchStartedEvent : DomainEventBase
+    {
+        public string NodeId { get; }
+        public string NodeName { get; }
+        public decimal Cost { get; }
+        public int DaysRequired { get; }
+
+        public ResearchStartedEvent(long atMinute, string nodeId, string nodeName, decimal cost, int daysRequired)
+            : base(atMinute)
+        {
+            NodeId = nodeId ?? string.Empty;
+            NodeName = nodeName ?? string.Empty;
+            Cost = cost;
+            DaysRequired = daysRequired;
+        }
+    }
+
+    public sealed class ResearchCompletedEvent : DomainEventBase
+    {
+        public string NodeId { get; }
+        public string NodeName { get; }
+        public string UnlockSummary { get; }
+
+        public ResearchCompletedEvent(long atMinute, string nodeId, string nodeName, string unlockSummary)
+            : base(atMinute)
+        {
+            NodeId = nodeId ?? string.Empty;
+            NodeName = nodeName ?? string.Empty;
+            UnlockSummary = unlockSummary ?? string.Empty;
+        }
+    }
+
+    public sealed class FloorConstructedEvent : DomainEventBase
+    {
+        public int NewFloorIndex { get; }
+        public int UnlockedFloors { get; }
+        public decimal Cost { get; }
+
+        public FloorConstructedEvent(long atMinute, int newFloorIndex, int unlockedFloors, decimal cost)
+            : base(atMinute)
+        {
+            NewFloorIndex = newFloorIndex;
+            UnlockedFloors = unlockedFloors;
+            Cost = cost;
+        }
+    }
+
+    public sealed class CountryHotelLaunchedEvent : DomainEventBase
+    {
+        public string BranchId { get; }
+        public string CountryCode { get; }
+        public string HotelName { get; }
+        public HotelConceptType Concept { get; }
+        public decimal AcquisitionCost { get; }
+
+        public CountryHotelLaunchedEvent(long atMinute, string branchId, string countryCode, string hotelName, HotelConceptType concept, decimal acquisitionCost)
+            : base(atMinute)
+        {
+            BranchId = branchId ?? string.Empty;
+            CountryCode = countryCode ?? string.Empty;
+            HotelName = hotelName ?? string.Empty;
+            Concept = concept;
+            AcquisitionCost = acquisitionCost;
+        }
+    }
+
+    public sealed class ActiveHotelSwitchedEvent : DomainEventBase
+    {
+        public string BranchId { get; }
+        public string CountryCode { get; }
+        public string HotelName { get; }
+
+        public ActiveHotelSwitchedEvent(long atMinute, string branchId, string countryCode, string hotelName)
+            : base(atMinute)
+        {
+            BranchId = branchId ?? string.Empty;
+            CountryCode = countryCode ?? string.Empty;
+            HotelName = hotelName ?? string.Empty;
+        }
+    }
+
+    public sealed class HotelConceptChangedEvent : DomainEventBase
+    {
+        public HotelConceptType PreviousConcept { get; }
+        public HotelConceptType NewConcept { get; }
+        public decimal Fee { get; }
+
+        public HotelConceptChangedEvent(long atMinute, HotelConceptType previousConcept, HotelConceptType newConcept, decimal fee)
+            : base(atMinute)
+        {
+            PreviousConcept = previousConcept;
+            NewConcept = newConcept;
+            Fee = fee;
+        }
+    }
+
+    public sealed class ExecutiveDecisionSpawnedEvent : DomainEventBase
+    {
+        public string DecisionId { get; }
+        public string Title { get; }
+        public string CategoryTag { get; }
+
+        public ExecutiveDecisionSpawnedEvent(long atMinute, string decisionId, string title, string categoryTag)
+            : base(atMinute)
+        {
+            DecisionId = decisionId ?? string.Empty;
+            Title = title ?? string.Empty;
+            CategoryTag = categoryTag ?? string.Empty;
+        }
+    }
+
+    public sealed class ExecutiveDecisionResolvedEvent : DomainEventBase
+    {
+        public string DecisionId { get; }
+        public int OptionIndex { get; }
+        public string OptionLabel { get; }
+
+        public ExecutiveDecisionResolvedEvent(long atMinute, string decisionId, int optionIndex, string optionLabel)
+            : base(atMinute)
+        {
+            DecisionId = decisionId ?? string.Empty;
+            OptionIndex = optionIndex;
+            OptionLabel = optionLabel ?? string.Empty;
+        }
+    }
 }

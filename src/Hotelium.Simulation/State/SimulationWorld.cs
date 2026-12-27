@@ -7,8 +7,10 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Properties;
+using Hotelium.Domain.Research;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 
 namespace Hotelium.Simulation.State
 {
@@ -18,8 +20,8 @@ namespace Hotelium.Simulation.State
     /// </summary>
     public sealed class SimulationWorld
     {
-        public Hotel Hotel { get; }
-        public FloorGrid FloorGrid { get; }
+        public Hotel Hotel { get; private set; }
+        public FloorGrid FloorGrid { get; private set; }
         public Ledger Ledger { get; }
         public MarketingState Marketing { get; }
         public ReputationState Reputation { get; }
@@ -42,6 +44,9 @@ namespace Hotelium.Simulation.State
         public MacroEconomyState MacroEconomy { get; private set; } = new MacroEconomyState();
         public ComplianceState Compliance { get; private set; } = new ComplianceState();
         public MentorMissionState MentorMissions { get; private set; } = new MentorMissionState();
+        public ResearchState Research { get; private set; } = new ResearchState();
+        public EmpireState Empire { get; private set; } = new EmpireState();
+        public ExecutiveDecisionState Decisions { get; private set; } = new ExecutiveDecisionState();
 
         // Wave G+H policy, dual-currency, channel mix, scheduler state
         public StaffPolicySettings StaffPolicy { get; private set; } = new StaffPolicySettings();
@@ -219,6 +224,78 @@ namespace Hotelium.Simulation.State
         public void SetMentorMissions(MentorMissionState state)
         {
             MentorMissions = state ?? new MentorMissionState();
+        }
+
+        public void SetResearch(ResearchState state)
+        {
+            Research = state ?? new ResearchState();
+        }
+
+        public void SetEmpire(EmpireState state)
+        {
+            Empire = state ?? new EmpireState();
+        }
+
+        public void SetDecisions(ExecutiveDecisionState state)
+        {
+            Decisions = state ?? new ExecutiveDecisionState();
+        }
+
+        public void ReplaceActiveProperty(
+            Hotel newHotel,
+            FloorGrid newGrid,
+            IEnumerable<RoomType> newRoomTypes,
+            IEnumerable<Unit> newUnits,
+            IEnumerable<Employee> newEmployees,
+            IEnumerable<RivalHotelState> newRivals,
+            IEnumerable<Guest>? newGuests = null,
+            IEnumerable<Reservation>? newReservations = null,
+            IEnumerable<Stay>? newStays = null,
+            IEnumerable<OperationalTask>? newTasks = null,
+            IEnumerable<GuestAgent>? newGuestAgents = null,
+            IEnumerable<HotelIncident>? newIncidents = null)
+        {
+            Hotel = newHotel ?? throw new ArgumentNullException(nameof(newHotel));
+            FloorGrid = newGrid ?? throw new ArgumentNullException(nameof(newGrid));
+
+            RoomTypes.Clear();
+            if (newRoomTypes != null) RoomTypes.AddRange(newRoomTypes);
+
+            Units.Clear();
+            if (newUnits != null) Units.AddRange(newUnits);
+
+            Employees.Clear();
+            if (newEmployees != null) Employees.AddRange(newEmployees);
+
+            Rivals.Clear();
+            if (newRivals != null) Rivals.AddRange(newRivals);
+
+            Guests.Clear();
+            if (newGuests != null) Guests.AddRange(newGuests);
+
+            Reservations.Clear();
+            if (newReservations != null) Reservations.AddRange(newReservations);
+
+            Stays.Clear();
+            if (newStays != null) Stays.AddRange(newStays);
+
+            Tasks.Clear();
+            if (newTasks != null) Tasks.AddRange(newTasks);
+
+            GuestAgents.Clear();
+            _guestAgentsByReservation.Clear();
+            if (newGuestAgents != null)
+            {
+                foreach (GuestAgent ga in newGuestAgents)
+                {
+                    AddGuestAgent(ga);
+                }
+            }
+
+            Incidents.Clear();
+            if (newIncidents != null) Incidents.AddRange(newIncidents);
+
+            RebuildIndices();
         }
 
         public int CountLoansOriginatedSince(int minDayIndex)

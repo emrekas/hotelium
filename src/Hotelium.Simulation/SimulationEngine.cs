@@ -8,8 +8,10 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Properties;
+using Hotelium.Domain.Research;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Clock;
 using Hotelium.Simulation.Navigation;
 using Hotelium.Simulation.Randomness;
@@ -65,6 +67,7 @@ namespace Hotelium.Simulation
                 _reputationSystem,
                 new MentorMissionSystem(),
                 new RivalCompetitionSystem(),
+                new ResearchAndEmpireSystem(),
                 new DomainEventDispatchSystem()
             };
 
@@ -152,8 +155,9 @@ namespace Hotelium.Simulation
                 world.AddLoan(startupDebt);
             }
 
-            // Seed 3 symmetric local AI rival hotels and first municipal inspection cadence.
-            RivalCompetitionSystem.SeedDefaultRivals(world);
+            // Seed starter HQ empire branch, 3 symmetric local AI rival hotels, and first municipal inspection cadence.
+            world.Empire.EnsureStarterBranch(hotel.Name);
+            RivalCompetitionSystem.SeedRivalsForCountry(world, world.Empire.ActiveCountryCode);
             world.Compliance.NextInspectionDayIndex = clock.DayIndex + Math.Max(1, config.Challenge.FirstInspectionDay);
 
             navigation.RecomputeConnectivity(floorGrid);
@@ -273,6 +277,10 @@ namespace Hotelium.Simulation
                 NextInspectionDayIndex = Math.Max(1, clock.DayIndex + config.Challenge.FirstInspectionDay)
             });
             world.SetMentorMissions(CloneMentorMissions(snapshot.MentorMissions));
+            world.SetResearch(snapshot.Research != null ? snapshot.Research.Clone() : new ResearchState());
+            world.SetEmpire(snapshot.Empire != null ? snapshot.Empire.Clone() : new EmpireState());
+            world.Empire.EnsureStarterBranch(world.Hotel.Name);
+            world.SetDecisions(snapshot.Decisions != null ? snapshot.Decisions.Clone() : new ExecutiveDecisionState());
             world.SetStaffPolicy(sim.StaffPolicy ?? new StaffPolicySettings());
             world.SetOtaSharePercent(sim.OtaSharePercent);
             world.SetPrestigePoints(sim.PrestigePoints);
@@ -433,7 +441,10 @@ namespace Hotelium.Simulation
                     World.MacroEconomy.WeeksInPhase,
                     World.MacroEconomy.LastUpdatedWeekIndex),
                 CloneCompliance(World.Compliance),
-                CloneMentorMissions(World.MentorMissions));
+                CloneMentorMissions(World.MentorMissions),
+                World.Research.Clone(),
+                World.Empire.Clone(),
+                World.Decisions.Clone());
         }
 
         private static MentorMissionState CloneMentorMissions(MentorMissionState? src)
@@ -570,12 +581,33 @@ namespace Hotelium.Simulation
             IReadOnlyList<DoorPlacement> doors,
             RoomTypeId? roomTypeId = null,
             GridCoord? workAnchorTile = null,
-            bool chargeCost = true)
+            bool chargeCost = true,
+            int floorIndex = 0)
         {
             RoomSizeSpec minSize;
             Money buildCost;
             RoomType? guestRoomType = null;
             string currency = World.Hotel.CurrencyCode;
+
+            // Research gates for advanced room categories.
+            if (category == RoomCategory.Elevator && !World.Research.IsCompleted("arch_floor_2"))
+            {
+                return DomainResult<PlacedRoom>.Fail("RESEARCH_REQUIRED", "Elevator requires 'Structural Core II' research.");
+            }
+            if (category == RoomCategory.Restaurant && !World.Research.IsCompleted("amenity_restaurant"))
+            {
+                return DomainResult<PlacedRoom>.Fail("RESEARCH_REQUIRED", "Restaurant requires 'Bistro Kitchen Standards' research.");
+            }
+            if (category == RoomCategory.Spa && !World.Research.IsCompleted("amenity_spa"))
+            {
+                return DomainResult<PlacedRoom>.Fail("RESEARCH_REQUIRED", "Spa requires 'Thermal Spa Engineering' research.");
+            }
+
+            CountryDefinition activeCountry = CountryMarketCatalog.GetOrDefault(World.Empire.ActiveCountryCode);
+            HotelConceptDefinition activeConcept = HotelConceptCatalog.Get(World.Empire.ActiveConcept);
+            decimal buildCostMult = (decimal)activeCountry.BuildCostMultiplier *
+                                    (decimal)activeConcept.BuildCostMultiplier *
+                                    (World.Research.IsCompleted("arch_modular_grid") ? 0.85m : 1.00m);
 
             if (category == RoomCategory.GuestRoom)
             {
@@ -596,7 +628,8 @@ namespace Hotelium.Simulation
                 }
 
                 minSize = guestRoomType.MinSize;
-                buildCost = guestRoomType.CalculateBuildCost(bounds);
+                decimal rawCost = guestRoomType.CalculateBuildCost(bounds).Amount;
+                buildCost = Money.Of(decimal.Round(rawCost * buildCostMult, 2, MidpointRounding.AwayFromZero), currency);
             }
             else
             {
@@ -607,7 +640,8 @@ namespace Hotelium.Simulation
                 }
 
                 minSize = new RoomSizeSpec(catCfg.MinWidth, catCfg.MinHeight);
-                buildCost = Money.Of((catCfg.CostPerTile * bounds.Area) + catCfg.FixtureKitCost, currency);
+                decimal rawCost = (catCfg.CostPerTile * bounds.Area) + catCfg.FixtureKitCost;
+                buildCost = Money.Of(decimal.Round(rawCost * buildCostMult, 2, MidpointRounding.AwayFromZero), currency);
             }
 
             if (chargeCost && World.Ledger.CurrentBalance < buildCost)
@@ -616,7 +650,7 @@ namespace Hotelium.Simulation
             }
 
             // Validate grid placement before allocating or mutating any Unit slot.
-            DomainResult preValidation = World.FloorGrid.ValidatePlacement(category, bounds, minSize, doors, roomTypeId);
+            DomainResult preValidation = World.FloorGrid.ValidatePlacement(category, bounds, minSize, doors, roomTypeId, floorIndex);
             if (!preValidation.IsSuccess)
             {
                 return DomainResult<PlacedRoom>.Fail(preValidation.ErrorCode!, preValidation.ErrorMessage!);
@@ -646,7 +680,7 @@ namespace Hotelium.Simulation
 
             PlacedRoomId roomId = _context.NextPlacedRoomId();
             DomainResult<PlacedRoom> placed = World.FloorGrid.PlaceRoom(
-                roomId, category, bounds, minSize, doors, buildCost, roomTypeId, linkedUnitId, workAnchorTile);
+                roomId, category, bounds, minSize, doors, buildCost, roomTypeId, linkedUnitId, workAnchorTile, floorIndex);
             if (!placed.IsSuccess)
             {
                 return placed;
@@ -721,9 +755,11 @@ namespace Hotelium.Simulation
 
         public DomainResult ExpandGrid()
         {
-            if ((int)World.Hotel.CurrentTier < (int)ProgressionTier.Tier3CityHotel)
+            bool unlockedByTier = (int)World.Hotel.CurrentTier >= (int)ProgressionTier.Tier3CityHotel;
+            bool unlockedByResearch = World.Research.IsCompleted("arch_modular_grid");
+            if (!unlockedByTier && !unlockedByResearch)
             {
-                return DomainResult.Fail("EXPANSION_LOCKED", "Grid expansion requires Tier 3 (City Hotel).");
+                return DomainResult.Fail("EXPANSION_LOCKED", "Grid expansion requires Tier 3 (City Hotel) or 'Modular Construction' research.");
             }
 
             Money cost = Money.Of(Config.Tier3ExpandCost, World.Hotel.CurrencyCode);
@@ -745,6 +781,437 @@ namespace Hotelium.Simulation
             Navigation.EnsureCacheValid(World.FloorGrid);
             _context.Emit(new GridExpandedEvent(TotalGameMinutes, World.FloorGrid.Width, World.FloorGrid.Height, World.FloorGrid.ExpansionCount));
             return DomainResult.Ok();
+        }
+
+        public DomainResult StartResearch(string nodeId)
+        {
+            ResearchNodeDefinition? def = ResearchCatalog.GetById(nodeId);
+            if (def == null)
+            {
+                return DomainResult.Fail("RESEARCH_NOT_FOUND", $"Research node '{nodeId}' does not exist.");
+            }
+
+            if (World.Research.IsCompleted(def.Id))
+            {
+                return DomainResult.Fail("RESEARCH_ALREADY_COMPLETED", $"Research '{def.Name}' is already completed.");
+            }
+
+            if (!string.IsNullOrEmpty(World.Research.ActiveNodeId))
+            {
+                return DomainResult.Fail("RESEARCH_BUSY", "Another research project is currently active.");
+            }
+
+            if (!World.Research.CanStart(def))
+            {
+                return DomainResult.Fail("RESEARCH_PREREQ_MISSING", $"Missing prerequisite research for '{def.Name}'.");
+            }
+
+            Money cost = Money.Of(def.Cost, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult.Fail("INSUFFICIENT_FUNDS", $"Need {cost} to start '{def.Name}', have {World.Ledger.CurrentBalance}.");
+            }
+
+            World.Research.Start(def);
+            if (cost.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.ExpansionCapEx,
+                    -cost,
+                    $"Research started: {def.Name}");
+            }
+
+            _context.Emit(new ResearchStartedEvent(TotalGameMinutes, def.Id, def.Name, def.Cost, def.DaysRequired));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult CancelResearch()
+        {
+            if (!World.Research.Cancel())
+            {
+                return DomainResult.Fail("NO_ACTIVE_RESEARCH", "No active research project to cancel.");
+            }
+
+            return DomainResult.Ok();
+        }
+
+        public DomainResult<int> ConstructNewFloor()
+        {
+            if (World.FloorGrid.UnlockedFloors >= FloorGrid.MaxFloors)
+            {
+                return DomainResult<int>.Fail("MAX_FLOORS_REACHED", $"Maximum of {FloorGrid.MaxFloors} floors is already unlocked.");
+            }
+
+            int newFloorIndex = World.FloorGrid.UnlockedFloors;
+            string reqResearch;
+            decimal costEur;
+            switch (newFloorIndex)
+            {
+                case 1:
+                    reqResearch = "arch_floor_2";
+                    costEur = 18000m;
+                    break;
+                case 2:
+                    reqResearch = "arch_floor_3";
+                    costEur = 32000m;
+                    break;
+                case 3:
+                    reqResearch = "arch_floor_4_5";
+                    costEur = 50000m;
+                    break;
+                default:
+                    reqResearch = "arch_floor_4_5";
+                    costEur = 75000m;
+                    break;
+            }
+
+            if (!World.Research.IsCompleted(reqResearch))
+            {
+                ResearchNodeDefinition? reqDef = ResearchCatalog.GetById(reqResearch);
+                return DomainResult<int>.Fail("RESEARCH_REQUIRED", $"Floor {newFloorIndex + 1} requires '{reqDef?.Name ?? reqResearch}' research.");
+            }
+
+            Money cost = Money.Of(costEur, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult<int>.Fail("INSUFFICIENT_FUNDS", $"Need {cost} to construct Floor {newFloorIndex + 1}, have {World.Ledger.CurrentBalance}.");
+            }
+
+            DomainResult unlockResult = World.FloorGrid.UnlockNextFloor();
+            if (!unlockResult.IsSuccess)
+            {
+                return DomainResult<int>.Fail(unlockResult.ErrorCode!, unlockResult.ErrorMessage!);
+            }
+
+            if (cost.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.ConstructionCapEx,
+                    -cost,
+                    $"Constructed Floor {newFloorIndex + 1}");
+            }
+
+            // Auto-stamp connected Elevator shaft on the new floor above every Elevator on the floor below for free.
+            var lowerElevators = new List<PlacedRoom>();
+            for (int i = 0; i < World.FloorGrid.Rooms.Count; i++)
+            {
+                PlacedRoom r = World.FloorGrid.Rooms[i];
+                if (r.FloorIndex == newFloorIndex - 1 && r.Category == RoomCategory.Elevator)
+                {
+                    lowerElevators.Add(r);
+                }
+            }
+
+            var noDoors = Array.Empty<DoorPlacement>();
+            RoomCategoryCostConfig elevCfg = Config.GetCategoryCostConfig(RoomCategory.Elevator);
+            var elevMinSize = new RoomSizeSpec(elevCfg.MinWidth, elevCfg.MinHeight);
+            for (int i = 0; i < lowerElevators.Count; i++)
+            {
+                PlacedRoom lower = lowerElevators[i];
+                World.FloorGrid.PlaceRoom(
+                    _context.NextPlacedRoomId(),
+                    RoomCategory.Elevator,
+                    lower.Bounds,
+                    elevMinSize,
+                    noDoors,
+                    Money.Zero(World.Hotel.CurrencyCode),
+                    roomTypeId: null,
+                    linkedUnitId: null,
+                    workAnchorTile: lower.WorkAnchorTile,
+                    floorIndex: newFloorIndex);
+            }
+
+            Navigation.EnsureCacheValid(World.FloorGrid);
+            _context.Emit(new FloorConstructedEvent(TotalGameMinutes, newFloorIndex, World.FloorGrid.UnlockedFloors, costEur));
+            return DomainResult<int>.Ok(newFloorIndex);
+        }
+
+        public DomainResult SetHotelConcept(HotelConceptType concept)
+        {
+            if (World.Empire.ActiveConcept == concept)
+            {
+                return DomainResult.Ok();
+            }
+
+            HotelConceptDefinition def = HotelConceptCatalog.Get(concept);
+            if (!string.IsNullOrEmpty(def.RequiredResearchId) && !World.Research.IsCompleted(def.RequiredResearchId))
+            {
+                ResearchNodeDefinition? reqDef = ResearchCatalog.GetById(def.RequiredResearchId);
+                return DomainResult.Fail("RESEARCH_REQUIRED", $"Concept '{def.DisplayName}' requires '{reqDef?.Name ?? def.RequiredResearchId}' research.");
+            }
+
+            const decimal rebrandFee = 2500m;
+            Money fee = Money.Of(rebrandFee, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < fee)
+            {
+                return DomainResult.Fail("INSUFFICIENT_FUNDS", $"Need {fee} rebrand fee to switch concept, have {World.Ledger.CurrentBalance}.");
+            }
+
+            HotelConceptType prev = World.Empire.ActiveConcept;
+            World.Empire.ActiveConcept = concept;
+            OwnedHotelBranch? activeBranch = World.Empire.GetBranch(World.Empire.ActiveBranchId);
+            if (activeBranch != null)
+            {
+                activeBranch.Concept = concept;
+            }
+
+            EconomyAndAuditSystem.PostTransaction(
+                _context,
+                TransactionCategory.MarketingSpend,
+                -fee,
+                $"Hotel concept rebrand: {prev} -> {concept}");
+
+            _context.Emit(new HotelConceptChangedEvent(TotalGameMinutes, prev, concept, rebrandFee));
+            return DomainResult.Ok();
+        }
+
+        public DomainResult<OwnedHotelBranch> LaunchCountryHotel(string countryCode, string hotelName, HotelConceptType concept)
+        {
+            CountryDefinition? country = CountryMarketCatalog.GetByCode(countryCode);
+            if (country == null)
+            {
+                return DomainResult<OwnedHotelBranch>.Fail("COUNTRY_NOT_FOUND", $"Country '{countryCode}' is not in the market catalog.");
+            }
+
+            if (!string.IsNullOrEmpty(country.RequiredResearchId) && !World.Research.IsCompleted(country.RequiredResearchId))
+            {
+                ResearchNodeDefinition? reqDef = ResearchCatalog.GetById(country.RequiredResearchId);
+                return DomainResult<OwnedHotelBranch>.Fail("RESEARCH_REQUIRED", $"Expansion to {country.CountryName} requires '{reqDef?.Name ?? country.RequiredResearchId}' research.");
+            }
+
+            HotelConceptDefinition conceptDef = HotelConceptCatalog.Get(concept);
+            if (!string.IsNullOrEmpty(conceptDef.RequiredResearchId) && !World.Research.IsCompleted(conceptDef.RequiredResearchId))
+            {
+                ResearchNodeDefinition? reqDef = ResearchCatalog.GetById(conceptDef.RequiredResearchId);
+                return DomainResult<OwnedHotelBranch>.Fail("RESEARCH_REQUIRED", $"Concept '{conceptDef.DisplayName}' requires '{reqDef?.Name ?? conceptDef.RequiredResearchId}' research.");
+            }
+
+            Money cost = Money.Of(country.LandAcquisitionCost, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult<OwnedHotelBranch>.Fail("INSUFFICIENT_FUNDS", $"Need {cost} to acquire land in {country.CityName}, have {World.Ledger.CurrentBalance}.");
+            }
+
+            string cleanName = string.IsNullOrWhiteSpace(hotelName)
+                ? $"{country.CityName} {conceptDef.DisplayName}"
+                : hotelName.Trim();
+
+            string branchId = $"branch_{country.CountryCode.ToLowerInvariant()}_{World.Empire.Branches.Count + 1}_{Clock.DayIndex}";
+            var branch = new OwnedHotelBranch
+            {
+                BranchId = branchId,
+                HotelName = cleanName,
+                CountryCode = country.CountryCode,
+                Concept = concept,
+                Level = 1,
+                RoomCount = 6,
+                UnlockedFloors = 1,
+                StarRating = 2.8f,
+                EstimatedDailyRevenue = decimal.Round(6 * 0.58m * 115m * (decimal)country.AdrMultiplier * (decimal)conceptDef.AdrMultiplier, 2, MidpointRounding.AwayFromZero),
+                EstimatedDailyProfit = 0m,
+                MarketSharePercent = 20f,
+                LaunchedOnDay = Clock.DayIndex
+            };
+
+            World.Empire.AddBranch(branch);
+            if (cost.Amount > 0m)
+            {
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    TransactionCategory.ExpansionCapEx,
+                    -cost,
+                    $"Launched branch '{cleanName}' ({country.CityName}, {country.CountryCode})");
+            }
+
+            _context.Emit(new CountryHotelLaunchedEvent(TotalGameMinutes, branch.BranchId, branch.CountryCode, branch.HotelName, branch.Concept, country.LandAcquisitionCost));
+            return DomainResult<OwnedHotelBranch>.Ok(branch);
+        }
+
+        public DomainResult UpgradeBranchHotel(string branchId)
+        {
+            OwnedHotelBranch? branch = World.Empire.GetBranch(branchId);
+            if (branch == null)
+            {
+                return DomainResult.Fail("BRANCH_NOT_FOUND", $"Branch '{branchId}' not found.");
+            }
+
+            if (branch.Level >= 5)
+            {
+                return DomainResult.Fail("BRANCH_MAX_LEVEL", $"Branch '{branch.HotelName}' is already at maximum Level 5.");
+            }
+
+            decimal upgradeCostEur = 15000m * branch.Level;
+            Money cost = Money.Of(upgradeCostEur, World.Hotel.CurrencyCode);
+            if (World.Ledger.CurrentBalance < cost)
+            {
+                return DomainResult.Fail("INSUFFICIENT_FUNDS", $"Need {cost} to upgrade '{branch.HotelName}', have {World.Ledger.CurrentBalance}.");
+            }
+
+            branch.Level++;
+            branch.RoomCount = Math.Max(branch.RoomCount + 3, 4 + (branch.Level * 3));
+            branch.StarRating = Math.Min(5.0f, branch.StarRating + 0.4f);
+            EconomyAndAuditSystem.PostTransaction(
+                _context,
+                TransactionCategory.ExpansionCapEx,
+                -cost,
+                $"Upgraded branch '{branch.HotelName}' to Level {branch.Level}");
+
+            return DomainResult.Ok();
+        }
+
+        public DomainResult ResolveExecutiveDecision(string decisionId, int optionIndex)
+        {
+            ExecutiveDecisionItem? item = null;
+            for (int i = 0; i < World.Decisions.ActiveDecisions.Count; i++)
+            {
+                if (string.Equals(World.Decisions.ActiveDecisions[i].Id, decisionId, StringComparison.Ordinal))
+                {
+                    item = World.Decisions.ActiveDecisions[i];
+                    break;
+                }
+            }
+
+            if (item == null)
+            {
+                return DomainResult.Fail("DECISION_NOT_FOUND", $"Decision '{decisionId}' not found.");
+            }
+
+            if (item.IsResolved)
+            {
+                return DomainResult.Fail("DECISION_ALREADY_RESOLVED", $"Decision '{item.Title}' was already resolved.");
+            }
+
+            if (optionIndex < 0 || optionIndex >= item.Options.Count)
+            {
+                return DomainResult.Fail("INVALID_OPTION", $"Option index {optionIndex} is out of range.");
+            }
+
+            ExecutiveDecisionOption opt = item.Options[optionIndex];
+            if (opt.CashDelta < 0m)
+            {
+                Money needed = Money.Of(-opt.CashDelta, World.Hotel.CurrencyCode);
+                if (World.Ledger.CurrentBalance < needed)
+                {
+                    return DomainResult.Fail("INSUFFICIENT_FUNDS", $"Need {needed} for '{opt.Label}', have {World.Ledger.CurrentBalance}.");
+                }
+            }
+
+            item.IsResolved = true;
+            World.Decisions.TotalResolvedCount++;
+
+            if (opt.CashDelta != 0m)
+            {
+                TransactionCategory cat = opt.CashDelta > 0m ? TransactionCategory.AncillaryRevenue : TransactionCategory.MarketingSpend;
+                EconomyAndAuditSystem.PostTransaction(
+                    _context,
+                    cat,
+                    Money.Of(opt.CashDelta, World.Hotel.CurrencyCode),
+                    $"Decision: {item.Title} ({opt.Label})");
+            }
+
+            if (opt.ReputationDelta != 0f)
+            {
+                World.Reputation.ApplyDirectDelta(opt.ReputationDelta);
+            }
+
+            if (opt.ResearchDaysDelta > 0 && !string.IsNullOrEmpty(World.Research.ActiveNodeId))
+            {
+                string? completedId = World.Research.AccelerateDays(opt.ResearchDaysDelta);
+                if (!string.IsNullOrEmpty(completedId))
+                {
+                    ResearchNodeDefinition? def = ResearchCatalog.GetById(completedId);
+                    _context.Emit(new ResearchCompletedEvent(
+                        TotalGameMinutes,
+                        completedId!,
+                        def?.Name ?? completedId!,
+                        def?.UnlockSummary ?? string.Empty));
+                }
+            }
+
+            if (opt.DemandBoostDays > 0 && opt.DemandBoostMultiplier > 1.0f)
+            {
+                int targetDay = Clock.DayIndex + opt.DemandBoostDays;
+                if (targetDay > World.Decisions.DemandBoostUntilDay)
+                {
+                    World.Decisions.DemandBoostUntilDay = targetDay;
+                }
+                if (opt.DemandBoostMultiplier > World.Decisions.ActiveDemandBoostMultiplier)
+                {
+                    World.Decisions.ActiveDemandBoostMultiplier = opt.DemandBoostMultiplier;
+                }
+            }
+
+            if (opt.StaffSkillDelta != 0f || opt.StaffMoraleDelta != 0f)
+            {
+                for (int i = 0; i < World.Employees.Count; i++)
+                {
+                    Employee emp = World.Employees[i];
+                    if (emp.State == EmployeeState.Resigned) continue;
+                    if (opt.StaffSkillDelta != 0f) emp.SetSkill((int)Math.Round(emp.Skill + opt.StaffSkillDelta));
+                    if (opt.StaffMoraleDelta != 0f) emp.AdjustMorale(opt.StaffMoraleDelta);
+                }
+            }
+
+            if (opt.RoomConditionDelta != 0f)
+            {
+                for (int i = 0; i < World.Units.Count; i++)
+                {
+                    World.Units[i].AddWear(-opt.RoomConditionDelta);
+                }
+            }
+
+            _context.Emit(new ExecutiveDecisionResolvedEvent(TotalGameMinutes, item.Id, optionIndex, opt.Label));
+            return DomainResult.Ok();
+        }
+
+        public void ReplaceActivePropertyForBranchSwitch(
+            Hotel newHotel,
+            FloorGrid newGrid,
+            IEnumerable<RoomType> newRoomTypes,
+            IEnumerable<Unit> newUnits,
+            IEnumerable<Employee> newEmployees,
+            IEnumerable<RivalHotelState> newRivals,
+            IEnumerable<Guest>? newGuests = null,
+            IEnumerable<Reservation>? newReservations = null,
+            IEnumerable<Stay>? newStays = null,
+            IEnumerable<OperationalTask>? newTasks = null,
+            IEnumerable<GuestAgent>? newGuestAgents = null,
+            IEnumerable<HotelIncident>? newIncidents = null)
+        {
+            World.ReplaceActiveProperty(
+                newHotel,
+                newGrid,
+                newRoomTypes,
+                newUnits,
+                newEmployees,
+                newRivals,
+                newGuests,
+                newReservations,
+                newStays,
+                newTasks,
+                newGuestAgents,
+                newIncidents);
+
+            _expansionUnitSequence = 0;
+            for (int i = 0; i < World.Units.Count; i++)
+            {
+                if (World.Units[i].UnitNumber.StartsWith("EXP-", StringComparison.Ordinal))
+                {
+                    _expansionUnitSequence++;
+                }
+            }
+
+            Navigation.ForceClear();
+            Navigation.RecomputeConnectivity(World.FloorGrid);
+            RoomMaintenanceSystem.SyncUnitConnectivity(_context);
+
+            _context.Emit(new ActiveHotelSwitchedEvent(
+                TotalGameMinutes,
+                World.Empire.ActiveBranchId,
+                World.Empire.ActiveCountryCode,
+                World.Hotel.Name));
         }
 
         public DomainResult<Employee> HireCandidate(Guid candidateId)

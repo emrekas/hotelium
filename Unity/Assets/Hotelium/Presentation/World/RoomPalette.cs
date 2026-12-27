@@ -442,6 +442,10 @@ namespace Hotelium.Presentation.World
                     return StaffCarpetColor;
                 case RoomCategory.Restaurant:
                     return Hex("#D48A6A");
+                case RoomCategory.Elevator:
+                    return Hex("#8C96A0");
+                case RoomCategory.Spa:
+                    return Hex("#7CC7CC");
                 default:
                     return new Color(0.82f, 0.80f, 0.76f, 1f);
             }
@@ -537,6 +541,12 @@ namespace Hotelium.Presentation.World
                 case RoomCategory.Restaurant:
                     pbr = LoadPbrMaterial("PBR_WoodFloor", new Vector2(1.8f, 1.8f), Hex("#A6846A"));
                     break;
+                case RoomCategory.Elevator:
+                    pbr = LoadPbrMaterial("PBR_ExteriorConcrete", new Vector2(1.4f, 1.4f), Hex("#9AA4AE"));
+                    break;
+                case RoomCategory.Spa:
+                    pbr = LoadPbrMaterial("PBR_Sidewalk", new Vector2(1.8f, 1.8f), Hex("#CBE4E6"));
+                    break;
             }
 
             if (pbr != null)
@@ -572,6 +582,14 @@ namespace Hotelium.Presentation.World
                 case RoomCategory.Restaurant:
                     tex = CreateTileGridTexture(Hex("#9E6C54"), Hex("#7F523D"));
                     gloss = 0.22f;
+                    break;
+                case RoomCategory.Elevator:
+                    tex = CreateTileGridTexture(Hex("#8C96A0"), Hex("#6F7882"));
+                    gloss = 0.55f;
+                    break;
+                case RoomCategory.Spa:
+                    tex = CreateTileGridTexture(Hex("#AED9DC"), Hex("#8EC6CA"));
+                    gloss = 0.48f;
                     break;
                 default:
                     return GetOpaque(GetRoomFloorColor(category));

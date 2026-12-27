@@ -18,3 +18,8 @@ Rebuild with `python tools/build_api_docs.py` if specs change.
 - Verify namespaces/accessibility via Serena before new `.cs`; keep plans terse.
 - Skills: `using-unity` (Unity arch/render/UI/perf), `context7` (unfamiliar libs), `swarm` (only `/swarm`).
 - Run Unity batchmode with `BypassSandbox: true` (see `mem:suggested_commands`).
+
+## Git Workflow
+- After completing and verifying a task, stage, commit (Conventional Commits, terse subject <=50 chars), and `git push` the current branch automatically.
+- Never stage or commit excluded artifacts (`Unity/Assets/Captures/`, `Unity/Builds/`, `.solomd-sync/`, `*.local.json`, `apaleo.local.json`).
+- Never force-push or push unverified/failing builds; stop and report if pre-commit hooks or push fail.

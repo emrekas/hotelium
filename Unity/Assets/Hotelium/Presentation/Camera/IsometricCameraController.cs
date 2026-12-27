@@ -1,4 +1,5 @@
 using Hotelium.Presentation.Bootstrap;
+using Hotelium.Presentation.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -40,6 +41,9 @@ namespace Hotelium.Presentation.Camera
         private bool _menuOrbitMode;
         private float _panSpeedMultiplier = 1f;
         private float _zoomSpeedMultiplier = 1f;
+        private HotelWorldView _worldView;
+        private float _targetFocusY;
+        private float _currentFocusY;
 
         public Vector3 FocusPoint { get { return _focusPoint; } }
         public float YawDegrees { get { return _yawDegrees; } }
@@ -84,7 +88,38 @@ namespace Hotelium.Presentation.Camera
                 _camera.fieldOfView = 32f;
             }
             ApplyClipPlanes();
+            BindWorldViewIfNeeded();
             ApplyCameraTransform();
+        }
+
+        private void OnDisable()
+        {
+            if (_worldView != null)
+            {
+                _worldView.OnActiveFloorChanged -= HandleActiveFloorChanged;
+            }
+        }
+
+        private void BindWorldViewIfNeeded()
+        {
+            if (_worldView != null)
+            {
+                return;
+            }
+
+            _worldView = FindAnyObjectByType<HotelWorldView>();
+            if (_worldView != null)
+            {
+                _worldView.OnActiveFloorChanged -= HandleActiveFloorChanged;
+                _worldView.OnActiveFloorChanged += HandleActiveFloorChanged;
+                _targetFocusY = _worldView.ActiveFloorIndex * HotelWorldView.FloorHeight;
+                _currentFocusY = _targetFocusY;
+            }
+        }
+
+        private void HandleActiveFloorChanged(int floorIndex)
+        {
+            _targetFocusY = floorIndex * HotelWorldView.FloorHeight;
         }
 
         private void Update()
@@ -117,12 +152,25 @@ namespace Hotelium.Presentation.Camera
             HandleMouseDragPan(pointerOverUi);
             HandleZoom(pointerOverUi);
 
+            BindWorldViewIfNeeded();
+            float desiredY = _worldView != null ? _worldView.ActiveFloorIndex * HotelWorldView.FloorHeight : _targetFocusY;
+            _targetFocusY = desiredY;
+            if (Mathf.Abs(_currentFocusY - _targetFocusY) > 0.002f)
+            {
+                _currentFocusY = Mathf.Lerp(_currentFocusY, _targetFocusY, Mathf.Clamp01(Time.unscaledDeltaTime * 7f));
+            }
+            else
+            {
+                _currentFocusY = _targetFocusY;
+            }
+
             if (_isFocusingTile && !_isDragging)
             {
-                _focusPoint = Vector3.Lerp(_focusPoint, _focusTargetWorld, Mathf.Clamp01(Time.unscaledDeltaTime * 8f));
-                if ((_focusPoint - _focusTargetWorld).sqrMagnitude < 0.0025f)
+                Vector3 targetWithY = new Vector3(_focusTargetWorld.x, _currentFocusY, _focusTargetWorld.z);
+                _focusPoint = Vector3.Lerp(_focusPoint, targetWithY, Mathf.Clamp01(Time.unscaledDeltaTime * 8f));
+                if ((_focusPoint - targetWithY).sqrMagnitude < 0.0025f)
                 {
-                    _focusPoint = _focusTargetWorld;
+                    _focusPoint = targetWithY;
                     _isFocusingTile = false;
                 }
             }
@@ -136,7 +184,7 @@ namespace Hotelium.Presentation.Camera
         /// </summary>
         public void FocusTile(int tileX, int tileY, float tileSize = 1f)
         {
-            _focusTargetWorld = new Vector3((tileX + 0.5f) * tileSize, 0f, (tileY + 0.5f) * tileSize);
+            _focusTargetWorld = new Vector3((tileX + 0.5f) * tileSize, _targetFocusY, (tileY + 0.5f) * tileSize);
             _focusTargetWorld.x = Mathf.Clamp(_focusTargetWorld.x, _minBounds.x, _maxBounds.x);
             _focusTargetWorld.z = Mathf.Clamp(_focusTargetWorld.z, _minBounds.y, _maxBounds.y);
             _isFocusingTile = true;
@@ -286,7 +334,7 @@ namespace Hotelium.Presentation.Camera
         private bool TryRaycastGround(Vector3 screenPosition, out Vector3 worldHit)
         {
             Ray ray = _camera.ScreenPointToRay(screenPosition);
-            Plane plane = new Plane(Vector3.up, Vector3.zero);
+            Plane plane = new Plane(Vector3.up, new Vector3(0f, _currentFocusY, 0f));
             if (plane.Raycast(ray, out float enter))
             {
                 worldHit = ray.GetPoint(enter);
@@ -301,7 +349,7 @@ namespace Hotelium.Presentation.Camera
         {
             _focusPoint.x = Mathf.Clamp(_focusPoint.x, _minBounds.x, _maxBounds.x);
             _focusPoint.z = Mathf.Clamp(_focusPoint.z, _minBounds.y, _maxBounds.y);
-            _focusPoint.y = 0f;
+            _focusPoint.y = _currentFocusY;
         }
 
         private void ApplyCameraTransform()

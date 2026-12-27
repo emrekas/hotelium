@@ -209,7 +209,7 @@ namespace Hotelium.Application.Services
             return SimulationEngine.RestoreFromSaveData(worldSnapshot, config);
         }
 
-        private static Guid CreateDeterministicGuid(string key)
+        internal static Guid CreateDeterministicGuid(string key)
         {
             using (SHA256 sha = SHA256.Create())
             {

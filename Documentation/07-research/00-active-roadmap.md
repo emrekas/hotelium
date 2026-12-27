@@ -1,19 +1,21 @@
 # Active Roadmap, Ship Gates & Open Todos
 
-**Status:** Active source of truth (replaces archived research `00`–`18`). Waves A–J shipped; Waves K–M active/planned.
-**Cross-refs:** `01-wave-k-apaleo-events.md`, `02-economy-balance-reference.md`, `03-wave-lm-tech-ux-reference.md`, `docs/api/index.md`.
+**Status:** Active source of truth (replaces archived research `00`–`18`). Waves A–J + Tycoon Depth Overhaul documented; Waves K–M active/planned; Waves N–P brainstormed.
+**Cross-refs:** `01-wave-k-apaleo-events.md`, `02-economy-balance-reference.md`, `03-wave-lm-tech-ux-reference.md`, `04-tycoon-depth-research-floors-worldmap.md`, `docs/api/index.md`.
 
 ---
 
-## 1. Wave Status (A–M)
+## 1. Wave Status (A–P)
 
 | Wave | Scope | Status |
 |---|---|---|
 | **A–I** | Starter agents, MGT2 exterior/props/HUD, URP diorama, procedural audio, rounded skin, rivals, macro cycles, inspections, incidents, reviews, loans | Shipped |
 | **J** | Empty-shell start (`EmptyGridWithStarterStub`), 10-step Bronze/Silver/Gold `MentorMissionState` (4/4/2), click-to-claim `MissionReward` cash+prestige, `MentorMissionCardView` | Shipped |
+| **Tycoon Depth** | Day-by-day pacing (`6s/3s/1.5s/day` + `+1 Day`/`N`, calm daylight), 18-node hard-gated R&D tree (5 tracks), F1–F5 multi-floor + `Elevator` + 3D BFS, 8-country World Map & 6 concepts, 12 Executive Decision Cards, Restaurant/Spa (`04-tycoon-depth-research-floors-worldmap.md`) | Active / Spec |
 | **K** | Apaleo Events & Group Blocks (`MeetingRoom`, `EventSpace`, `DayUse` slices, RFP → Prepare → Event Day → 4-score reveal) | Active / Next |
 | **L** | Tactile Tile Furniture Placement & World Juice (`PlacedFurnitureItem`, `R` rotate, live heatmaps, dynamic guest anchors, world pops) | Planned |
 | **M** | Supplies, Weekly Shift Grid & HQ Automation (`HousekeepingRoom` stock, red coverage gaps, `BackOffice` Purchasing/HR managers) | Planned |
+| **N–P** | Brainstormed endgame & empire layer: Hotel Awards & Star Ceremonies, Franchise Licensing & Regional Managers, Rival Buyouts / Hostile Takeovers, Rooftop Bars & Penthouse Suites, Custom Brand Identity & Loyalty Program, Stock Market / IPO Endgame, Seasonal City Mega-Events | Brainstorm |
 
 ---
 
@@ -52,6 +54,10 @@
   3. Shift-gap detection & mid-week edit red flags.
   4. Deterministic save/load hash parity.
 - **Guardrail:** Include bulk `Copy Day` / `Auto-Fill` helpers post-unlock; never add personal eat/sleep/shower chores.
+
+### Wave N–P — Endgame Empire & Agency Brainstorm
+- **Full spec:** `04-tycoon-depth-research-floors-worldmap.md` (Section 5).
+- **Candidate features:** Dynamic Hotel Awards & Star Ceremonies · Franchise Licensing & Regional Managers · Rival Buyouts / Hostile Takeovers · Rooftop Bars & Penthouse Suites (`F5`) · Custom Brand Identity & Loyalty Program · Stock Market / IPO Endgame · Seasonal City Mega-Events.
 
 ---
 

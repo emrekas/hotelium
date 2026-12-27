@@ -7,8 +7,10 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Properties;
+using Hotelium.Domain.Research;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Clock;
 using Hotelium.Simulation.Randomness;
 using Hotelium.Simulation.Scheduling;
@@ -117,6 +119,9 @@ namespace Hotelium.Simulation.State
         public MacroEconomyState MacroEconomy { get; set; }
         public ComplianceState Compliance { get; set; }
         public MentorMissionState MentorMissions { get; set; }
+        public ResearchState Research { get; set; }
+        public EmpireState Empire { get; set; }
+        public ExecutiveDecisionState Decisions { get; set; }
 
         public SimulationWorldSnapshot(
             Hotel hotel,
@@ -142,7 +147,10 @@ namespace Hotelium.Simulation.State
             List<RivalHotelState>? rivals = null,
             MacroEconomyState? macroEconomy = null,
             ComplianceState? compliance = null,
-            MentorMissionState? mentorMissions = null)
+            MentorMissionState? mentorMissions = null,
+            ResearchState? research = null,
+            EmpireState? empire = null,
+            ExecutiveDecisionState? decisions = null)
         {
             Hotel = hotel;
             FloorGrid = floorGrid;
@@ -168,6 +176,9 @@ namespace Hotelium.Simulation.State
             MacroEconomy = macroEconomy ?? new MacroEconomyState();
             Compliance = compliance ?? new ComplianceState();
             MentorMissions = mentorMissions ?? new MentorMissionState();
+            Research = research ?? new ResearchState();
+            Empire = empire ?? new EmpireState();
+            Decisions = decisions ?? new ExecutiveDecisionState();
         }
     }
 

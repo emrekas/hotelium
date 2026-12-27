@@ -173,6 +173,12 @@ namespace Hotelium.Presentation.Build
                 return;
             }
 
+            if (_ghostRoot != null)
+            {
+                float floorY = _worldView != null ? _worldView.ActiveFloorIndex * HotelWorldView.FloorHeight : 0f;
+                _ghostRoot.transform.position = new Vector3(0f, floorY, 0f);
+            }
+
             _hasHoverTile = TryGetHoveredTile(out _hoverTile);
 
             switch (_mode)
@@ -641,7 +647,8 @@ namespace Hotelium.Presentation.Build
                     _activeCategory,
                     rect,
                     _previewDoors,
-                    _activeCategory == RoomCategory.GuestRoom ? _activeRoomTypeId : null);
+                    _activeCategory == RoomCategory.GuestRoom ? _activeRoomTypeId : null,
+                    floorIndex: _worldView != null ? _worldView.ActiveFloorIndex : 0);
 
                 CommandResult<PlacedRoomId> result = game.PlaceRoom(cmd);
                 if (!result.IsSuccess)
@@ -860,7 +867,12 @@ namespace Hotelium.Presentation.Build
 
             if (!pointerOverUi && Input.GetMouseButtonDown(0) && _ghostIsValid)
             {
-                var cmd = new PlaceRoomCommand(_activeCloneSpec.Category, rect, _previewDoors, _activeCloneSpec.RoomTypeId);
+                var cmd = new PlaceRoomCommand(
+                    _activeCloneSpec.Category,
+                    rect,
+                    _previewDoors,
+                    _activeCloneSpec.RoomTypeId,
+                    floorIndex: _worldView != null ? _worldView.ActiveFloorIndex : 0);
                 CommandResult<PlacedRoomId> result = game.PlaceRoom(cmd);
                 if (!result.IsSuccess)
                 {
@@ -1258,7 +1270,8 @@ namespace Hotelium.Presentation.Build
         private bool TryGetHoveredTile(out GridCoord tile)
         {
             Ray ray = _raycastCamera.ScreenPointToRay(Input.mousePosition);
-            var plane = new Plane(Vector3.up, Vector3.zero);
+            float floorY = _worldView != null ? _worldView.ActiveFloorIndex * HotelWorldView.FloorHeight : 0f;
+            var plane = new Plane(Vector3.up, new Vector3(0f, floorY, 0f));
             if (plane.Raycast(ray, out float enter))
             {
                 Vector3 hit = ray.GetPoint(enter);

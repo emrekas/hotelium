@@ -6,6 +6,7 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Scheduling;
 
 namespace Hotelium.Simulation.Systems
@@ -93,9 +94,16 @@ namespace Hotelium.Simulation.Systems
                 ? Math.Max(0.75f, 1.0f - (unresolvedViolations * 0.08f))
                 : 1.0f;
 
+            CountryDefinition country = CountryMarketCatalog.GetOrDefault(context.World.Empire.ActiveCountryCode);
+            HotelConceptDefinition concept = HotelConceptCatalog.Get(context.World.Empire.ActiveConcept);
+            float decisionBoost = (context.World.Decisions.DemandBoostUntilDay > 0 && today.DayIndex <= context.World.Decisions.DemandBoostUntilDay)
+                ? context.World.Decisions.ActiveDemandBoostMultiplier
+                : 1.0f;
+
             double effectiveDemand = baseDemand * dowMult * repMult * mktMult * seasonMult
                                      * otaDemandMult * calendarSeasonMult * calEventMult * weatherMult
-                                     * macroMult * rivalShareMult * complianceDrag;
+                                     * macroMult * rivalShareMult * complianceDrag
+                                     * country.DemandMultiplier * concept.DemandMultiplier * decisionBoost;
             int inquiryCount = context.Random.Demand.NextPoisson(effectiveDemand);
             if (inquiryCount <= 0)
             {
@@ -153,13 +161,21 @@ namespace Hotelium.Simulation.Systems
 
             // Price-sensitivity conversion check (GDD §5), boosted by guest room furniture upgrades.
             float rateBonusPct = FurnitureBonusHelper.GetAverageRateBonusPctForRoomType(world, selectedType.Id, cfg);
+            CountryDefinition activeCountry = CountryMarketCatalog.GetOrDefault(world.Empire.ActiveCountryCode);
+            HotelConceptDefinition activeConcept = HotelConceptCatalog.Get(world.Empire.ActiveConcept);
             decimal fairPriceAmount = selectedType.BaseNightlyPrice.Amount *
                                       (decimal)segCfg.FairPriceMultiplier *
+                                      (decimal)activeCountry.AdrMultiplier *
+                                      (decimal)activeConcept.AdrMultiplier *
                                       (1m + ((decimal)rateBonusPct / 100m));
             if (fairPriceAmount <= 0m) fairPriceAmount = 1m;
             float priceRatio = (float)(selectedType.PlayerNightlyRate.Amount / fairPriceAmount);
 
             float pBook = 1.0f - (segCfg.PriceSensitivity * (priceRatio - cfg.ElasticityOffset) * cfg.ElasticitySlope);
+            if (world.Research.IsCompleted("ops_yield_ai"))
+            {
+                pBook += 0.08f;
+            }
             if (pBook < cfg.MinBookingConversion) pBook = cfg.MinBookingConversion;
             if (pBook > cfg.MaxBookingConversion) pBook = cfg.MaxBookingConversion;
 

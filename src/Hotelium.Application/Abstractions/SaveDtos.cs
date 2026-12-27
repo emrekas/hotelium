@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hotelium.Domain.Common;
+using Hotelium.Domain.World;
 
 namespace Hotelium.Application.Abstractions
 {
@@ -34,6 +35,9 @@ namespace Hotelium.Application.Abstractions
         public MacroEconomySaveData? MacroEconomy { get; set; }
         public ComplianceSaveData? Compliance { get; set; }
         public MentorMissionSaveData? MentorMissions { get; set; }
+        public ResearchSaveDto? Research { get; set; }
+        public EmpireSaveDto? Empire { get; set; }
+        public ExecutiveDecisionStateSaveDto? Decisions { get; set; }
     }
 
     public sealed class ExternalRefSaveData
@@ -109,6 +113,7 @@ namespace Hotelium.Application.Abstractions
         public bool IsConnectedToReception { get; set; }
         public GridCoordSaveData WorkAnchorTile { get; set; } = new GridCoordSaveData();
         public List<string> InstalledFurnitureKeys { get; set; } = new List<string>();
+        public int? FloorIndex { get; set; }
     }
 
     public sealed class FloorGridSaveData
@@ -118,6 +123,7 @@ namespace Hotelium.Application.Abstractions
         public int ExpansionCount { get; set; }
         public GridCoordSaveData EntranceTile { get; set; } = new GridCoordSaveData();
         public int TopologyVersion { get; set; } = 1;
+        public int? UnlockedFloors { get; set; }
         public List<PlacedRoomSaveData> Rooms { get; set; } = new List<PlacedRoomSaveData>();
     }
 
@@ -596,5 +602,75 @@ namespace Hotelium.Application.Abstractions
         public int TotalIncidentsResolved { get; set; }
         public List<string> CompletedMissionIds { get; set; } = new List<string>();
         public List<string> ClaimedMissionIds { get; set; } = new List<string>();
+    }
+
+    public sealed class ResearchSaveDto
+    {
+        public List<string> CompletedNodeIds { get; set; } = new List<string>();
+        public string? ActiveNodeId { get; set; }
+        public int ActiveDaysProgress { get; set; }
+        public int ActiveDaysRequired { get; set; }
+    }
+
+    public sealed class OwnedHotelBranchSaveDto
+    {
+        public string BranchId { get; set; } = string.Empty;
+        public string HotelName { get; set; } = string.Empty;
+        public string CountryCode { get; set; } = "DE";
+        public HotelConceptType Concept { get; set; } = HotelConceptType.StandardCity;
+        public int Level { get; set; } = 1;
+        public int RoomCount { get; set; }
+        public int UnlockedFloors { get; set; } = 1;
+        public float StarRating { get; set; } = 2.5f;
+        public decimal EstimatedDailyRevenue { get; set; }
+        public decimal EstimatedDailyProfit { get; set; }
+        public float MarketSharePercent { get; set; } = 25f;
+        public int LaunchedOnDay { get; set; }
+        public string? SerializedPropertyStateJson { get; set; }
+    }
+
+    public sealed class EmpireSaveDto
+    {
+        public string ActiveBranchId { get; set; } = "branch_de_hq";
+        public string ActiveCountryCode { get; set; } = "DE";
+        public HotelConceptType ActiveConcept { get; set; } = HotelConceptType.StandardCity;
+        public decimal TotalEmpireDailyProfitLastDay { get; set; }
+        public List<OwnedHotelBranchSaveDto> Branches { get; set; } = new List<OwnedHotelBranchSaveDto>();
+    }
+
+    public sealed class ExecutiveDecisionOptionSaveDto
+    {
+        public int OptionIndex { get; set; }
+        public string Label { get; set; } = string.Empty;
+        public string EffectSummary { get; set; } = string.Empty;
+        public decimal CashDelta { get; set; }
+        public float ReputationDelta { get; set; }
+        public int ResearchDaysDelta { get; set; }
+        public int DemandBoostDays { get; set; }
+        public float DemandBoostMultiplier { get; set; } = 1.0f;
+        public float StaffSkillDelta { get; set; }
+        public float StaffMoraleDelta { get; set; }
+        public float RoomConditionDelta { get; set; }
+    }
+
+    public sealed class ExecutiveDecisionItemSaveDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string CategoryTag { get; set; } = string.Empty;
+        public int SpawnedOnDay { get; set; }
+        public int ExpiresOnDay { get; set; }
+        public bool IsResolved { get; set; }
+        public List<ExecutiveDecisionOptionSaveDto> Options { get; set; } = new List<ExecutiveDecisionOptionSaveDto>();
+    }
+
+    public sealed class ExecutiveDecisionStateSaveDto
+    {
+        public int NextDecisionDay { get; set; } = 2;
+        public int DemandBoostUntilDay { get; set; }
+        public float ActiveDemandBoostMultiplier { get; set; } = 1.0f;
+        public int TotalResolvedCount { get; set; }
+        public List<ExecutiveDecisionItemSaveDto> ActiveDecisions { get; set; } = new List<ExecutiveDecisionItemSaveDto>();
     }
 }

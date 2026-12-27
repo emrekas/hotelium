@@ -106,11 +106,27 @@
     },
     {
       "category": "Restaurant",
-      "minWidth": 5,
-      "minHeight": 6,
-      "costPerTile": 250,
-      "fixtureKitCost": 8000,
-      "unlockTier": "Tier4Upscale"
+      "minWidth": 4,
+      "minHeight": 4,
+      "costPerTile": 220,
+      "fixtureKitCost": 6500,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "Elevator",
+      "minWidth": 2,
+      "minHeight": 2,
+      "costPerTile": 350,
+      "fixtureKitCost": 4000,
+      "unlockTier": "Tier1Startup"
+    },
+    {
+      "category": "Spa",
+      "minWidth": 4,
+      "minHeight": 4,
+      "costPerTile": 260,
+      "fixtureKitCost": 9000,
+      "unlockTier": "Tier1Startup"
     }
   ],
   "roomArchetypes": [

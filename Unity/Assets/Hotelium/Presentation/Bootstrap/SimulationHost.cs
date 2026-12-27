@@ -24,6 +24,7 @@ namespace Hotelium.Presentation.Bootstrap
         [SerializeField] private GameBootstrap _bootstrap;
         [SerializeField] private OverlayController _overlayController;
         [SerializeField] private BuildToolController _buildToolController;
+        [SerializeField] private HotelWorldView _worldView;
         [SerializeField] private bool _allowHotkeys = true;
 
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
@@ -282,6 +283,27 @@ namespace Hotelium.Presentation.Bootstrap
             {
                 ToggleOverlayMode(OverlayMode.Connectivity);
             }
+            else if (Input.GetKeyDown(KeyCode.N))
+            {
+                game.AdvanceDays(1);
+                _isDirty = true;
+            }
+            else if (Input.GetKeyDown(KeyCode.PageUp) || Input.GetKeyDown(KeyCode.RightBracket))
+            {
+                EnsureSceneControllers();
+                if (_worldView != null)
+                {
+                    _worldView.SetActiveFloor(_worldView.ActiveFloorIndex + 1);
+                }
+            }
+            else if (Input.GetKeyDown(KeyCode.PageDown) || Input.GetKeyDown(KeyCode.LeftBracket))
+            {
+                EnsureSceneControllers();
+                if (_worldView != null)
+                {
+                    _worldView.SetActiveFloor(_worldView.ActiveFloorIndex - 1);
+                }
+            }
         }
 
         private void ToggleOverlayMode(OverlayMode target)
@@ -313,6 +335,15 @@ namespace Hotelium.Presentation.Bootstrap
                 if (_buildToolController == null)
                 {
                     _buildToolController = FindAnyObjectByType<BuildToolController>();
+                }
+            }
+
+            if (_worldView == null)
+            {
+                _worldView = GetComponent<HotelWorldView>();
+                if (_worldView == null)
+                {
+                    _worldView = FindAnyObjectByType<HotelWorldView>();
                 }
             }
         }

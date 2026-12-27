@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Hotelium.Domain.Building;
 using Hotelium.Domain.Common;
+using Hotelium.Domain.Research;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Clock;
 
 namespace Hotelium.Application.Queries
@@ -73,6 +75,21 @@ namespace Hotelium.Application.Queries
         public int UnresolvedViolationCount { get; set; }
         public bool CrisisRecoveryActive { get; set; }
         public int CrisisRecoveryDaysRemaining { get; set; }
+
+        // Tycoon depth: Research, Empire & Decisions summary
+        public string? ActiveResearchName { get; set; }
+        public int ActiveResearchProgressDays { get; set; }
+        public int ActiveResearchRequiredDays { get; set; }
+        public int CompletedResearchCount { get; set; }
+        public int TotalResearchCount { get; set; }
+        public string ActiveCountryCode { get; set; } = "DE";
+        public string ActiveCountryName { get; set; } = "Germany";
+        public string ActiveCityName { get; set; } = "Munich";
+        public string ActiveConceptName { get; set; } = "Standard City";
+        public int OwnedHotelsCount { get; set; } = 1;
+        public decimal EmpireDailyProfit { get; set; }
+        public int PendingDecisionsCount { get; set; }
+        public int UnlockedFloors { get; set; } = 1;
     }
 
     public sealed class DoorDto
@@ -115,6 +132,7 @@ namespace Hotelium.Application.Queries
         public float ConditionScore { get; set; } = 100f;
         public decimal RenovationQuote { get; set; }
         public bool IsRenovationBoostActive { get; set; }
+        public int FloorIndex { get; set; }
     }
 
     public sealed class FloorGridReadModel
@@ -129,6 +147,11 @@ namespace Hotelium.Application.Queries
         public decimal ExpandCost { get; set; }
         public int ExpandAddWidth { get; set; }
         public int ExpandAddHeight { get; set; }
+        public int UnlockedFloors { get; set; } = 1;
+        public int MaxFloors { get; set; } = FloorGrid.MaxFloors;
+        public decimal NextFloorCost { get; set; }
+        public string? NextFloorRequiredResearchId { get; set; }
+        public bool NextFloorResearchUnlocked { get; set; }
         public IReadOnlyList<PlacedRoomDto> Rooms { get; set; } = Array.Empty<PlacedRoomDto>();
     }
 
@@ -850,5 +873,140 @@ namespace Hotelium.Application.Queries
         public decimal CashReward { get; set; }
         public int PrestigeReward { get; set; }
         public string CurrencyCode { get; set; } = "EUR";
+    }
+
+    public sealed class ResearchNodeDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public ResearchCategory Category { get; set; }
+        public decimal Cost { get; set; }
+        public int DaysRequired { get; set; }
+        public IReadOnlyList<string> PrerequisiteIds { get; set; } = Array.Empty<string>();
+        public string UnlockSummary { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; }
+        public bool IsInProgress { get; set; }
+        public bool PrerequisitesMet { get; set; }
+        public bool CanAfford { get; set; }
+        public int ProgressDays { get; set; }
+    }
+
+    public sealed class HotelConceptDto
+    {
+        public HotelConceptType Concept { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+        public string? RequiredResearchId { get; set; }
+        public bool IsUnlocked { get; set; }
+        public bool IsActive { get; set; }
+        public float DemandMultiplier { get; set; } = 1.0f;
+        public float AdrMultiplier { get; set; } = 1.0f;
+        public float BuildCostMultiplier { get; set; } = 1.0f;
+        public float UpkeepMultiplier { get; set; } = 1.0f;
+        public float SatisfactionBonus { get; set; }
+        public string Summary { get; set; } = string.Empty;
+    }
+
+    public sealed class ResearchViewDto
+    {
+        public int CompletedCount { get; set; }
+        public int TotalCount { get; set; }
+        public string? ActiveNodeId { get; set; }
+        public string? ActiveNodeName { get; set; }
+        public string? ActiveNodeDescription { get; set; }
+        public int ActiveProgressDays { get; set; }
+        public int ActiveRequiredDays { get; set; }
+        public HotelConceptType ActiveConcept { get; set; } = HotelConceptType.StandardCity;
+        public IReadOnlyList<ResearchNodeDto> Nodes { get; set; } = Array.Empty<ResearchNodeDto>();
+        public IReadOnlyList<HotelConceptDto> Concepts { get; set; } = Array.Empty<HotelConceptDto>();
+    }
+
+    public sealed class CountryRivalPreviewDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public RivalArchetype Archetype { get; set; }
+        public decimal BaseRate { get; set; }
+        public float QualityScore { get; set; }
+    }
+
+    public sealed class CountryMarketDto
+    {
+        public string CountryCode { get; set; } = string.Empty;
+        public string CountryName { get; set; } = string.Empty;
+        public string CityName { get; set; } = string.Empty;
+        public string CurrencyCode { get; set; } = "EUR";
+        public float MapX { get; set; }
+        public float MapY { get; set; }
+        public string? RequiredResearchId { get; set; }
+        public string? RequiredResearchName { get; set; }
+        public bool IsUnlocked { get; set; }
+        public bool IsOwned { get; set; }
+        public bool IsActive { get; set; }
+        public string? OwnedBranchId { get; set; }
+        public decimal LandAcquisitionCost { get; set; }
+        public float DemandMultiplier { get; set; } = 1.0f;
+        public float AdrMultiplier { get; set; } = 1.0f;
+        public float WageMultiplier { get; set; } = 1.0f;
+        public float BuildCostMultiplier { get; set; } = 1.0f;
+        public string ChallengeTitle { get; set; } = string.Empty;
+        public string ChallengeDescription { get; set; } = string.Empty;
+        public string PrimarySegmentsSummary { get; set; } = string.Empty;
+        public IReadOnlyList<CountryRivalPreviewDto> Rivals { get; set; } = Array.Empty<CountryRivalPreviewDto>();
+    }
+
+    public sealed class OwnedHotelBranchDto
+    {
+        public string BranchId { get; set; } = string.Empty;
+        public string HotelName { get; set; } = string.Empty;
+        public string CountryCode { get; set; } = string.Empty;
+        public string CityName { get; set; } = string.Empty;
+        public HotelConceptType Concept { get; set; } = HotelConceptType.StandardCity;
+        public string ConceptName { get; set; } = string.Empty;
+        public int Level { get; set; } = 1;
+        public int MaxLevel { get; set; } = 5;
+        public int RoomCount { get; set; }
+        public int UnlockedFloors { get; set; } = 1;
+        public float StarRating { get; set; }
+        public decimal EstimatedDailyRevenue { get; set; }
+        public decimal EstimatedDailyProfit { get; set; }
+        public float MarketSharePercent { get; set; }
+        public decimal UpgradeCost { get; set; }
+        public bool IsActive { get; set; }
+    }
+
+    public sealed class WorldMapViewDto
+    {
+        public string ActiveBranchId { get; set; } = string.Empty;
+        public string ActiveCountryCode { get; set; } = "DE";
+        public string ActiveCityName { get; set; } = string.Empty;
+        public string ActiveConceptName { get; set; } = string.Empty;
+        public int OwnedHotelsCount { get; set; }
+        public decimal TotalEmpireDailyProfit { get; set; }
+        public decimal GlobalCash { get; set; }
+        public IReadOnlyList<CountryMarketDto> Countries { get; set; } = Array.Empty<CountryMarketDto>();
+        public IReadOnlyList<OwnedHotelBranchDto> Branches { get; set; } = Array.Empty<OwnedHotelBranchDto>();
+        public IReadOnlyList<HotelConceptDto> UnlockedConcepts { get; set; } = Array.Empty<HotelConceptDto>();
+    }
+
+    public sealed class ExecutiveDecisionOptionDto
+    {
+        public int OptionIndex { get; set; }
+        public string Label { get; set; } = string.Empty;
+        public string EffectSummary { get; set; } = string.Empty;
+        public decimal CashDelta { get; set; }
+        public bool CanAfford { get; set; }
+    }
+
+    public sealed class ExecutiveDecisionDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string CategoryTag { get; set; } = string.Empty;
+        public int SpawnedOnDay { get; set; }
+        public int ExpiresOnDay { get; set; }
+        public int DaysRemaining { get; set; }
+        public IReadOnlyList<ExecutiveDecisionOptionDto> Options { get; set; } = Array.Empty<ExecutiveDecisionOptionDto>();
     }
 }

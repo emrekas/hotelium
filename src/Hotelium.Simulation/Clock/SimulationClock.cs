@@ -46,11 +46,11 @@ namespace Hotelium.Simulation.Clock
     public sealed class SimulationClock
     {
         public const int MinutesPerDay = GameDate.MinutesPerDay; // 1440
-        public const double Normal1xRealSecondsPerDay = 120.0;
-        public const double Fast2xRealSecondsPerDay = 60.0;
-        public const double VeryFast4xRealSecondsPerDay = 30.0;
+        public const double Normal1xRealSecondsPerDay = 6.0;
+        public const double Fast2xRealSecondsPerDay = 3.0;
+        public const double VeryFast4xRealSecondsPerDay = 1.5;
         public const double MaxRealDeltaSeconds = 0.25;
-        public const int MaxTicksPerAdvanceCall = 120;
+        public const int MaxTicksPerAdvanceCall = 480;
 
         private double _realTimeAccumulator;
 

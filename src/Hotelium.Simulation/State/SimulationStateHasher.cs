@@ -64,6 +64,7 @@ namespace Hotelium.Simulation.State
             sb.Append("GRD|").Append(grid.Width).Append('|')
               .Append(grid.Height).Append('|')
               .Append(grid.ExpansionCount).Append('|')
+              .Append(grid.UnlockedFloors).Append('|')
               .Append(grid.TopologyVersion).Append('|')
               .Append(grid.EntranceTile.X).Append(',').Append(grid.EntranceTile.Y).Append('\n');
 
@@ -74,6 +75,7 @@ namespace Hotelium.Simulation.State
                 PlacedRoom r = rooms[i];
                 sb.Append("RM|").Append(r.Id).Append('|')
                   .Append((int)r.Category).Append('|')
+                  .Append(r.FloorIndex).Append('|')
                   .Append(r.LinkedUnitId.HasValue ? r.LinkedUnitId.Value.ToString() : "N").Append('|')
                   .Append(r.Bounds.X).Append(',').Append(r.Bounds.Y).Append(',')
                   .Append(r.Bounds.Width).Append(',').Append(r.Bounds.Height).Append('|')
@@ -459,6 +461,56 @@ namespace Hotelium.Simulation.State
                 }
             }
             sb.Append('\n');
+
+            // Research
+            var res = world.Research;
+            sb.Append("RES|").Append(res.ActiveNodeId ?? "").Append('|')
+              .Append(res.ActiveDaysProgress).Append('|')
+              .Append(res.ActiveDaysRequired).Append('|');
+            if (res.CompletedNodeIds.Count > 0)
+            {
+                var completed = new List<string>(res.CompletedNodeIds);
+                completed.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < completed.Count; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append(completed[i]);
+                }
+            }
+            sb.Append('\n');
+
+            // Empire
+            var empState = world.Empire;
+            sb.Append("EMP|").Append(empState.ActiveBranchId).Append('|')
+              .Append(empState.ActiveCountryCode).Append('|')
+              .Append((int)empState.ActiveConcept).Append('|')
+              .Append(empState.TotalEmpireDailyProfitLastDay.ToString("0.00", CultureInfo.InvariantCulture)).Append('|')
+              .Append(empState.Branches.Count).Append('\n');
+            for (int i = 0; i < empState.Branches.Count; i++)
+            {
+                var b = empState.Branches[i];
+                sb.Append("BR|").Append(b.BranchId).Append('|')
+                  .Append(b.CountryCode).Append('|')
+                  .Append((int)b.Concept).Append('|')
+                  .Append(b.Level).Append('|')
+                  .Append(b.RoomCount).Append('|')
+                  .Append(b.UnlockedFloors).Append('\n');
+            }
+
+            // Executive Decisions
+            var dec = world.Decisions;
+            sb.Append("DEC|").Append(dec.NextDecisionDay).Append('|')
+              .Append(dec.DemandBoostUntilDay).Append('|')
+              .Append(dec.ActiveDemandBoostMultiplier.ToString("0.000", CultureInfo.InvariantCulture)).Append('|')
+              .Append(dec.TotalResolvedCount).Append('|')
+              .Append(dec.ActiveDecisions.Count).Append('\n');
+            for (int i = 0; i < dec.ActiveDecisions.Count; i++)
+            {
+                var d = dec.ActiveDecisions[i];
+                sb.Append("DI|").Append(d.Id).Append('|')
+                  .Append(d.IsResolved ? '1' : '0').Append('|')
+                  .Append(d.ExpiresOnDay).Append('\n');
+            }
 
             // Scheduled events (strict dequeue order)
             var events = scheduler.ToOrderedList();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Hotelium.Application.Abstractions;
 using Hotelium.Domain.Building;
 using Hotelium.Domain.Common;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.Clock;
 
 namespace Hotelium.Application.Commands
@@ -82,19 +83,22 @@ namespace Hotelium.Application.Commands
         public IReadOnlyList<DoorPlacement> Doors { get; }
         public RoomTypeId? RoomTypeId { get; }
         public GridCoord? WorkAnchorTile { get; }
+        public int FloorIndex { get; }
 
         public PlaceRoomCommand(
             RoomCategory category,
             RoomRect bounds,
             IReadOnlyList<DoorPlacement>? doors = null,
             RoomTypeId? roomTypeId = null,
-            GridCoord? workAnchorTile = null)
+            GridCoord? workAnchorTile = null,
+            int floorIndex = 0)
         {
             Category = category;
             Bounds = bounds;
             Doors = doors ?? Array.Empty<DoorPlacement>();
             RoomTypeId = roomTypeId;
             WorkAnchorTile = workAnchorTile;
+            FloorIndex = floorIndex;
         }
     }
 
@@ -324,6 +328,80 @@ namespace Hotelium.Application.Commands
         public ClaimMentorMissionCommand(string missionId)
         {
             MissionId = missionId ?? string.Empty;
+        }
+    }
+
+    public sealed class StartResearchCommand
+    {
+        public string NodeId { get; }
+
+        public StartResearchCommand(string nodeId)
+        {
+            NodeId = nodeId ?? string.Empty;
+        }
+    }
+
+    public sealed class CancelResearchCommand
+    {
+    }
+
+    public sealed class ConstructNewFloorCommand
+    {
+    }
+
+    public sealed class SetHotelConceptCommand
+    {
+        public HotelConceptType Concept { get; }
+
+        public SetHotelConceptCommand(HotelConceptType concept)
+        {
+            Concept = concept;
+        }
+    }
+
+    public sealed class LaunchCountryHotelCommand
+    {
+        public string CountryCode { get; }
+        public string HotelName { get; }
+        public HotelConceptType Concept { get; }
+
+        public LaunchCountryHotelCommand(string countryCode, string hotelName, HotelConceptType concept)
+        {
+            CountryCode = countryCode ?? string.Empty;
+            HotelName = hotelName ?? string.Empty;
+            Concept = concept;
+        }
+    }
+
+    public sealed class SwitchActiveHotelCommand
+    {
+        public string BranchId { get; }
+
+        public SwitchActiveHotelCommand(string branchId)
+        {
+            BranchId = branchId ?? string.Empty;
+        }
+    }
+
+    public sealed class UpgradeBranchHotelCommand
+    {
+        public string BranchId { get; }
+
+        public UpgradeBranchHotelCommand(string branchId)
+        {
+            BranchId = branchId ?? string.Empty;
+        }
+    }
+
+    public sealed class ResolveExecutiveDecisionCommand
+    {
+        public string DecisionId { get; }
+        public int OptionIndex { get; }
+
+        public ResolveExecutiveDecisionCommand(string decisionId, int optionIndex)
+        {
+            DecisionId = decisionId ?? string.Empty;
+            OptionIndex = optionIndex;
         }
     }
 }

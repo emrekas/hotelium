@@ -27,6 +27,7 @@ Single entry point for all active project docs. Read only the file needed for yo
 | Research | [01-wave-k-apaleo-events.md](../07-research/01-wave-k-apaleo-events.md) | Wave K Apaleo schemas, block lifecycle, `DayUse`, 4-score reveal, `src/` seams |
 | Research | [02-economy-balance-reference.md](../07-research/02-economy-balance-reference.md) | STR KPIs, P&L/elasticity/demand, DSCR, `challenge.json`, rivals, macro/upkeep formulas |
 | Research | [03-wave-lm-tech-ux-reference.md](../07-research/03-wave-lm-tech-ux-reference.md) | Wave L/M juice/audio caps, Cornell/PA2 staff, blueprints/prestige, `BizMan`, URP/UI DoD |
+| Research | [04-tycoon-depth-research-floors-worldmap.md](../07-research/04-tycoon-depth-research-floors-worldmap.md) | Day-by-day pacing, 18-node R&D tree, F1–F5 multi-floor, 8-country world map, concepts, executive decisions |
 | Legal | [CREDITS.md](../../CREDITS.md) | Third-party asset, font, library, and data attributions |
 
 ## Apaleo API Lookup (Never Open `./specs/`)

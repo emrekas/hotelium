@@ -60,10 +60,25 @@ namespace Hotelium.Presentation.UI
         private Text _dayLabel;
         private Text _clockValue;
         private RectTransform _dayCycleBar;
+        public event Action OnResearchClicked;
+        public event Action OnWorldMapClicked;
+        public event Action OnDecisionsClicked;
+
+        private static readonly string[] Weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+        private static readonly string[] MonthAbbrs = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+        private static readonly int[] DaysInMonths = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+
+        private Button _btnWorldMap;
+        private Button _btnResearch;
+        private Button _btnDecisions;
+        private Image _decisionBgImg;
+        private bool _decisionPulsing;
+
         private Button _btnPause;
         private Button _btn1x;
         private Button _btn2x;
         private Button _btn4x;
+        private Button _btnNextDay;
         private Button _btnIncidents;
         private Button _btnNightReport;
         private Button _btnTools;
@@ -141,8 +156,8 @@ namespace Hotelium.Presentation.UI
 
             // Clean frosted glass edge (brass accent stripe removed for Big Ambitions executive styling).
             var hlg = fill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(14, 10, 6, 6);
-            hlg.spacing = 8f;
+            hlg.padding = new RectOffset(10, 8, 6, 6);
+            hlg.spacing = 5f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -151,7 +166,7 @@ namespace Hotelium.Presentation.UI
 
             // --- LEFT CLUSTER: Identity + Tier tucked beside name + clean Star/Weather/Macro chips ---
             RectTransform idCluster = UiFactory.CreateColumn("IdentityCluster", fill, 3f);
-            UiFactory.SetLayout(idCluster.gameObject, minWidth: 248f, prefWidth: 292f);
+            UiFactory.SetLayout(idCluster.gameObject, minWidth: 194f, prefWidth: 206f);
 
             RectTransform idTopRow = UiFactory.CreateRow("Top", idCluster, 6f, TextAnchor.MiddleLeft);
             UiFactory.SetLayout(idTopRow.gameObject, minHeight: 20f, prefHeight: 20f);
@@ -177,10 +192,10 @@ namespace Hotelium.Presentation.UI
             UiFactory.SetLayout(leftSpacer.gameObject, flexWidth: 1f, minWidth: 8f);
 
             // --- CENTER CLUSTER: <= 5 crisp KPI pill cards ---
-            RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 6f, TextAnchor.MiddleCenter);
+            RectTransform kpiGroup = UiFactory.CreateRow("CenterKpis", fill, 4f, TextAnchor.MiddleCenter);
 
             // 1. Cash hero medallion (emerald positive / coral overdraft + projected daily net cash flow)
-            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 224f, UiIcons.Cash, UiTheme.Success, out RectTransform cashStack);
+            _cashContainer = CreateKpiPill(kpiGroup, "CashPill", 168f, UiIcons.Cash, UiTheme.Success, out RectTransform cashStack);
             _cashBorderImg = _cashContainer.GetComponent<Image>();
             Transform cashFillT = _cashContainer.Find("Fill");
             if (cashFillT != null) _cashFillImg = cashFillT.GetComponent<Image>();
@@ -217,48 +232,67 @@ namespace Hotelium.Presentation.UI
             _overdraftChip.gameObject.SetActive(false);
 
             // 2. Occupancy % with mini fill bar
-            RectTransform occPill = CreateKpiPill(kpiGroup, "OccPill", 118f, UiIcons.Bed, UiTheme.Info, out RectTransform occStack);
+            RectTransform occPill = CreateKpiPill(kpiGroup, "OccPill", 90f, UiIcons.Bed, UiTheme.Info, out RectTransform occStack);
             Text occLbl = UiFactory.CreateLabel("Lbl", occStack, "OCCUPANCY", UiTheme.FontKpiLabel, UiTheme.TextMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             occLbl.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(occLbl.gameObject, minHeight: 11f, prefHeight: 11f);
-            _occValue = UiFactory.CreateLabel("Value", occStack, "0.0%", 14, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _occValue = UiFactory.CreateLabel("Value", occStack, "0.0%", 13, UiTheme.TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             _occValue.verticalOverflow = VerticalWrapMode.Overflow;
             UiFactory.SetLayout(_occValue.gameObject, minHeight: 17f, prefHeight: 17f);
             _occBar = UiFactory.CreateProgressBar("OccBar", occStack, 0f, UiTheme.Info, 4f);
             UiTooltipTrigger.Attach(occPill.gameObject, "Occupancy", "Share of bookable guest rooms occupied right now");
 
             // 3. ADR / RevPAR
-            _adrRevParValue = CreateStandardKpiPill(kpiGroup, "AdrRevParPill", "ADR / REVPAR", "\u20AC0 / \u20AC0", 152f, UiIcons.Chart, UiTheme.Success);
+            _adrRevParValue = CreateStandardKpiPill(kpiGroup, "AdrRevParPill", "ADR / REVPAR", "\u20AC0 / \u20AC0", 116f, UiIcons.Chart, UiTheme.Success);
             UiTooltipTrigger.Attach(_adrRevParValue.transform.parent.parent.parent.gameObject, "ADR / RevPAR", "Average daily rate vs revenue per available room", "F1");
 
             // 4. Prestige (PP)
-            _prestigeValue = CreateStandardKpiPill(kpiGroup, "PrestigePill", "PRESTIGE", "0 PP", 102f, UiIcons.Star, UiTheme.AccentGold);
+            _prestigeValue = CreateStandardKpiPill(kpiGroup, "PrestigePill", "PRESTIGE", "0 PP", 76f, UiIcons.Star, UiTheme.AccentGold);
             UiTooltipTrigger.Attach(_prestigeValue.transform.parent.parent.parent.gameObject, "Prestige Points", "Earned from milestones, reviews & hotel upgrades", "F6");
 
             // 5. Guests / Staff compact pill
-            _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 118f, UiIcons.Guest, UiTheme.Purple);
+            _guestsStaffValue = CreateStandardKpiPill(kpiGroup, "HeadcountPill", "GUESTS / STAFF", "0 / 0", 86f, UiIcons.Guest, UiTheme.Purple);
             UiTooltipTrigger.Attach(_guestsStaffValue.transform.parent.parent.parent.gameObject, "Guests / Staff", "Current in-house guests vs active employees", "F4");
 
             RectTransform rightSpacer = UiFactory.CreateRect("RightSpacer", fill);
-            UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 8f);
+            UiFactory.SetLayout(rightSpacer.gameObject, flexWidth: 1f, minWidth: 4f);
 
-            // --- RIGHT CLUSTER: Day/Clock + Live Day-Cycle Bar + Speed pills + Actions ---
+            // Compact clickable chips: Country/Concept, R&D, Decisions alert
+            _btnWorldMap = UiFactory.CreateButton("WorldMapChip", fill, "DE \u00B7 Munich", UiTheme.CatWorldBg, UiTheme.CatWorld, OnWorldMapButtonClicked, 9, 86f, 34f, UiTheme.CatWorld, FontStyle.Bold);
+            UiTooltipTrigger.Attach(_btnWorldMap.gameObject, "Empire & Concept", "Open World Map to inspect countries, concepts & hotels");
+
+            _btnResearch = UiFactory.CreateButton("ResearchChip", fill, "R&D Idle", UiTheme.CatResearchBg, UiTheme.CatResearch, OnResearchButtonClicked, 9, 78f, 34f, UiTheme.CatResearch, FontStyle.Bold);
+            UiTooltipTrigger.Attach(_btnResearch.gameObject, "Research & Development", "Open R&D tree to unlock floors & technologies");
+
+            _btnDecisions = UiFactory.CreateButton("DecisionChip", fill, "1 Decision", UiTheme.WarningBg, UiTheme.AccentGold, OnDecisionsButtonClicked, 9, 82f, 34f, UiTheme.AccentGold, FontStyle.Bold);
+            Transform decFill = _btnDecisions.transform.Find("Fill");
+            _decisionBgImg = decFill != null ? decFill.GetComponent<Image>() : _btnDecisions.GetComponent<Image>();
+            _btnDecisions.gameObject.SetActive(false);
+            UiTooltipTrigger.Attach(_btnDecisions.gameObject, "Executive Decisions", "Pending strategic events awaiting your choice");
+            Text wmTxt = _btnWorldMap.GetComponentInChildren<Text>();
+            if (wmTxt != null) wmTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            Text rdTxt = _btnResearch.GetComponentInChildren<Text>();
+            if (rdTxt != null) rdTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            Text decTxt = _btnDecisions.GetComponentInChildren<Text>();
+            if (decTxt != null) decTxt.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // --- RIGHT CLUSTER: Day-by-Day calendar + Live Day-Cycle Bar + Speed pills + +1d + Actions ---
             RectTransform clockStack = UiFactory.CreateColumn("ClockCluster", fill, 1f);
-            UiFactory.SetLayout(clockStack.gameObject, minWidth: 78f, prefWidth: 84f);
-            _dayLabel = UiFactory.CreateLabel("Day", clockStack, "DAY 1", 9, UiTheme.TextMuted, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(clockStack.gameObject, minWidth: 120f, prefWidth: 132f);
+            _dayLabel = UiFactory.CreateLabel("Day", clockStack, "Day 1 \u00B7 Mon \u00B7 Jan 1", 9, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
             _dayLabel.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(_dayLabel.gameObject, minHeight: 11f, prefHeight: 11f);
-            _clockValue = UiFactory.CreateLabel("Time", clockStack, "07:00", 14, UiTheme.TextPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiFactory.SetLayout(_dayLabel.gameObject, minHeight: 13f, prefHeight: 13f);
+            _clockValue = UiFactory.CreateLabel("Time", clockStack, "Y1 \u00B7 Winter", 10, UiTheme.TextSecondary, TextAnchor.MiddleRight, FontStyle.Bold);
             _clockValue.verticalOverflow = VerticalWrapMode.Overflow;
-            UiFactory.SetLayout(_clockValue.gameObject, minHeight: 17f, prefHeight: 17f);
+            UiFactory.SetLayout(_clockValue.gameObject, minHeight: 14f, prefHeight: 14f);
             _dayCycleBar = UiFactory.CreateProgressBar("DayCycleBar", clockStack, 0.3f, UiTheme.AccentPrimary, 3f);
 
-            // Compact segmented speed control capsule (explicit width so outer reserves space in parent HLG!)
+            // Compact segmented speed control capsule (Pause, 1x, 2x, 4x, +1d)
             RectTransform speedCapsule = UiFactory.CreatePanel("SpeedCapsule", fill, UiTheme.BgInput, UiTheme.BorderSubtle, 1f, true, 8, false);
-            UiFactory.SetLayout(speedCapsule.gameObject, minWidth: 158f, prefWidth: 158f, prefHeight: 40f);
+            UiFactory.SetLayout(speedCapsule.gameObject, minWidth: 166f, prefWidth: 166f, prefHeight: 38f);
             RectTransform speedFill = UiFactory.GetPanelFill(speedCapsule);
             var speedHlg = speedFill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            speedHlg.padding = new RectOffset(3, 3, 3, 3);
+            speedHlg.padding = new RectOffset(2, 2, 2, 2);
             speedHlg.spacing = 2f;
             speedHlg.childAlignment = TextAnchor.MiddleCenter;
             speedHlg.childControlWidth = true;
@@ -266,17 +300,19 @@ namespace Hotelium.Presentation.UI
             speedHlg.childForceExpandWidth = false;
             speedHlg.childForceExpandHeight = true;
 
-            _btnPause = UiFactory.CreateButton("SpeedPause", speedFill, string.Empty, UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 11, 34f, 32f, Color.clear, FontStyle.Bold, 13f);
-            _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
-            _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
-            _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 11, 36f, 32f, Color.clear, FontStyle.Bold);
+            _btnPause = UiFactory.CreateButton("SpeedPause", speedFill, string.Empty, UiIcons.Pause, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Paused), 10, 28f, 32f, Color.clear, FontStyle.Bold, 12f);
+            _btn1x = UiFactory.CreateButton("Speed1x", speedFill, "1\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Normal1x), 10, 30f, 32f, Color.clear, FontStyle.Bold);
+            _btn2x = UiFactory.CreateButton("Speed2x", speedFill, "2\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.Fast2x), 10, 30f, 32f, Color.clear, FontStyle.Bold);
+            _btn4x = UiFactory.CreateButton("Speed4x", speedFill, "4\u00D7", UiTheme.BtnNeutral, UiTheme.TextPrimary, () => SetSpeed(SimulationSpeed.VeryFast4x), 10, 30f, 32f, Color.clear, FontStyle.Bold);
+            _btnNextDay = UiFactory.CreateButton("NextDayBtn", speedFill, "+1d", UiTheme.AccentSoft, UiTheme.TextPrimary, OnNextDayClicked, 10, 36f, 32f, Color.clear, FontStyle.Bold);
             UiTooltipTrigger.Attach(_btnPause.gameObject, "Pause", "Freeze simulation time while building", "Space");
             UiTooltipTrigger.Attach(_btn1x.gameObject, "Normal Speed", "Run simulation at 1x pace", "1");
             UiTooltipTrigger.Attach(_btn2x.gameObject, "Fast Speed", "Run simulation at 2x pace", "2");
             UiTooltipTrigger.Attach(_btn4x.gameObject, "Turbo Speed", "Run simulation at 4x pace", "3");
+            UiTooltipTrigger.Attach(_btnNextDay.gameObject, "Next Day", "Advance simulation immediately by 1 full day", "N");
 
             // Incident chip (calm when 0, glows coral when > 0)
-            _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 11, 54f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
+            _btnIncidents = UiFactory.CreateButton("IncidentChip", fill, "0", UiIcons.AlertBell, UiTheme.BtnNeutral, UiTheme.TextMuted, OnIncidentButtonClicked, 10, 44f, 36f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
             UiTooltipTrigger.Attach(_btnIncidents.gameObject, "Active Incidents", "Jump to urgent guest or room incidents");
 
             // Night Report icon button
@@ -284,11 +320,11 @@ namespace Hotelium.Presentation.UI
             {
                 CloseToolsPopover();
                 _root.OpenNightReportModal();
-            }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
+            }, 10, 32f, 36f, UiTheme.BorderSubtle, FontStyle.Bold, 15f);
             UiTooltipTrigger.Attach(_btnNightReport.gameObject, "Night Report", "Open daily P&L, occupancy & audit summary");
 
             // Quick Tools dropdown button
-            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.BtnNeutral, UiTheme.TextPrimary, ToggleToolsPopover, 11, 82f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 13f);
+            _btnTools = UiFactory.CreateButton("QuickToolsBtn", fill, "Tools", UiIcons.Wrench, UiTheme.BtnNeutral, UiTheme.TextPrimary, ToggleToolsPopover, 10, 64f, 36f, UiTheme.BorderSubtle, FontStyle.Bold, 12f);
             _toolsAlertDot = CreateAlertDot(_btnTools.transform, UiTheme.Danger);
             UiTooltipTrigger.Attach(_btnTools.gameObject, "Quick Tools", "Grid expansion, auto-place, overlays, camera & audio");
 
@@ -297,7 +333,7 @@ namespace Hotelium.Presentation.UI
             {
                 CloseToolsPopover();
                 _root.OpenPauseMenu();
-            }, 11, 38f, 38f, UiTheme.BorderSubtle, FontStyle.Bold, 16f);
+            }, 10, 32f, 36f, UiTheme.BorderSubtle, FontStyle.Bold, 15f);
             UiTooltipTrigger.Attach(_btnMenu.gameObject, "Menu & Settings", "Pause, save/load, display, audio & controls", "Esc");
 
             // Slim Overdraft Warning Banner just below floating top bar
@@ -639,6 +675,12 @@ namespace Hotelium.Presentation.UI
                 }
             }
 
+            if (_decisionPulsing && _btnDecisions != null && _btnDecisions.gameObject.activeSelf && _decisionBgImg != null)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.0f);
+                _decisionBgImg.color = Color.Lerp(UiTheme.WarningBg, new Color(0.45f, 0.30f, 0.08f, 0.95f), pulse * 0.7f);
+            }
+
             for (int i = _floatingDeltas.Count - 1; i >= 0; i--)
             {
                 FloatingDelta d = _floatingDeltas[i];
@@ -679,8 +721,13 @@ namespace Hotelium.Presentation.UI
                 _adrRevParValue.text = "\u2014";
                 _prestigeValue.text = "\u2014";
                 _guestsStaffValue.text = "0 / 0";
-                _dayLabel.text = "DAY -";
-                _clockValue.text = "--:--";
+                _dayLabel.text = "Day -";
+                _clockValue.text = "Y- \u00B7 -";
+                if (_btnWorldMap != null) UiFactory.SetButtonStyle(_btnWorldMap, UiTheme.CatWorldBg, UiTheme.TextMuted, UiTheme.BorderSubtle, "--");
+                if (_btnResearch != null) UiFactory.SetButtonStyle(_btnResearch, UiTheme.CatResearchBg, UiTheme.TextMuted, UiTheme.BorderSubtle, "R&D Idle");
+                if (_btnDecisions != null) _btnDecisions.gameObject.SetActive(false);
+                if (_btnNextDay != null) _btnNextDay.interactable = false;
+                _decisionPulsing = false;
                 _overdraftBanner.SetActive(false);
                 _insolvencyPulsing = false;
                 _overdraftChip.gameObject.SetActive(false);
@@ -825,9 +872,80 @@ namespace Hotelium.Presentation.UI
 
             _guestsStaffValue.text = activeGuests + " / " + kpi.StaffCount;
 
-            // Day / Clock
-            _dayLabel.text = "DAY " + kpi.DayNumber;
-            _clockValue.text = kpi.FormattedTime;
+            // Day-by-Day Calendar readout (no HH:MM clock)
+            int dayZero = Mathf.Max(0, kpi.DayNumber - 1);
+            string weekday = Weekdays[dayZero % 7];
+            int year = (dayZero / 365) + 1;
+            int dayOfYear = dayZero % 365;
+            int monthIdx = 0;
+            int rem = dayOfYear;
+            while (monthIdx < 11 && rem >= DaysInMonths[monthIdx])
+            {
+                rem -= DaysInMonths[monthIdx];
+                monthIdx++;
+            }
+
+            int dayOfMonth = rem + 1;
+            string monthAbbr = MonthAbbrs[monthIdx];
+            string season = (monthIdx == 11 || monthIdx <= 1) ? "Winter"
+                : (monthIdx <= 4 ? "Spring" : (monthIdx <= 7 ? "Summer" : "Autumn"));
+
+            _dayLabel.text = "Day " + kpi.DayNumber + " \u00B7 " + weekday + " \u00B7 " + monthAbbr + " " + dayOfMonth;
+            _clockValue.text = "Y" + year + " \u00B7 " + season;
+            if (_btnNextDay != null) _btnNextDay.interactable = !kpi.IsBankrupt;
+
+            // Country / Concept chip
+            if (_btnWorldMap != null)
+            {
+                string code = string.IsNullOrEmpty(kpi.ActiveCountryCode) ? "DE" : kpi.ActiveCountryCode;
+                string city = string.IsNullOrEmpty(kpi.ActiveCityName) ? "City" : kpi.ActiveCityName;
+                string chipText = code + " \u00B7 " + city;
+                if (chipText.Length > 12) chipText = code + " \u00B7 " + city.Substring(0, 7) + ".";
+                UiFactory.SetButtonStyle(_btnWorldMap, UiTheme.CatWorldBg, UiTheme.CatWorld, UiTheme.CatWorld, chipText);
+                string countryName = string.IsNullOrEmpty(kpi.ActiveCountryName) ? code : kpi.ActiveCountryName;
+                string conceptName = string.IsNullOrEmpty(kpi.ActiveConceptName) ? "Standard" : kpi.ActiveConceptName;
+                UiTooltipTrigger.Attach(
+                    _btnWorldMap.gameObject,
+                    countryName + " \u2014 " + city,
+                    conceptName + " (" + kpi.OwnedHotelsCount + (kpi.OwnedHotelsCount == 1 ? " hotel)" : " hotels)"));
+            }
+
+            // R&D pill
+            if (_btnResearch != null)
+            {
+                bool hasResearch = !string.IsNullOrEmpty(kpi.ActiveResearchName) && kpi.ActiveResearchRequiredDays > 0;
+                if (hasResearch)
+                {
+                    string rdText = "R&D " + kpi.ActiveResearchProgressDays + "/" + kpi.ActiveResearchRequiredDays + "d";
+                    UiFactory.SetButtonStyle(_btnResearch, UiTheme.AccentSoft, UiTheme.CatResearch, UiTheme.CatResearch, rdText);
+                    UiTooltipTrigger.Attach(
+                        _btnResearch.gameObject,
+                        "Research: " + kpi.ActiveResearchName,
+                        kpi.ActiveResearchProgressDays + " / " + kpi.ActiveResearchRequiredDays + " days (" + kpi.CompletedResearchCount + "/" + kpi.TotalResearchCount + " done)");
+                }
+                else
+                {
+                    UiFactory.SetButtonStyle(_btnResearch, UiTheme.CatResearchBg, UiTheme.TextMuted, UiTheme.BorderSubtle, "R&D Idle");
+                    UiTooltipTrigger.Attach(
+                        _btnResearch.gameObject,
+                        "Research & Development",
+                        kpi.CompletedResearchCount + "/" + kpi.TotalResearchCount + " completed \u2014 click to pick a topic");
+                }
+            }
+
+            // Pending Decisions alert pill (only visible when > 0)
+            if (_btnDecisions != null)
+            {
+                int decCount = kpi.PendingDecisionsCount;
+                _decisionPulsing = decCount > 0;
+                _btnDecisions.gameObject.SetActive(decCount > 0);
+                if (decCount > 0)
+                {
+                    string decText = decCount == 1 ? "1 Decision" : (decCount + " Decisions");
+                    UiFactory.SetButtonStyle(_btnDecisions, UiTheme.WarningBg, UiTheme.AccentGold, UiTheme.AccentGold, decText);
+                }
+            }
+
             if (_dayCycleBar != null)
             {
                 float dayT = Mathf.Clamp01(kpi.MinuteOfDay / 1440f);
@@ -1124,6 +1242,59 @@ namespace Hotelium.Presentation.UI
                 _root.ShowToast("Floor grid expanded!", ToastSeverity.Success);
                 _root.NotifyStateChanged();
             }
+        }
+
+        private void OnNextDayClicked()
+        {
+            IGameApplicationService game = _root != null ? _root.Game : null;
+            if (game == null || !game.HasActiveGame) return;
+            game.AdvanceDays(1);
+            if (HoteliumAudioManager.Instance != null)
+            {
+                HoteliumAudioManager.Instance.PlayUiClick();
+            }
+
+            if (_root.SimulationHost != null)
+            {
+                _root.SimulationHost.MarkDirty();
+            }
+            _root.NotifyStateChanged();
+        }
+
+        private void OnWorldMapButtonClicked()
+        {
+            CloseToolsPopover();
+            if (HoteliumAudioManager.Instance != null)
+            {
+                HoteliumAudioManager.Instance.PlayUiClick();
+            }
+
+            Action handler = OnWorldMapClicked;
+            if (handler != null) handler();
+        }
+
+        private void OnResearchButtonClicked()
+        {
+            CloseToolsPopover();
+            if (HoteliumAudioManager.Instance != null)
+            {
+                HoteliumAudioManager.Instance.PlayUiClick();
+            }
+
+            Action handler = OnResearchClicked;
+            if (handler != null) handler();
+        }
+
+        private void OnDecisionsButtonClicked()
+        {
+            CloseToolsPopover();
+            if (HoteliumAudioManager.Instance != null)
+            {
+                HoteliumAudioManager.Instance.PlayUiClick();
+            }
+
+            Action handler = OnDecisionsClicked;
+            if (handler != null) handler();
         }
 
         private void OnIncidentButtonClicked()

@@ -81,8 +81,8 @@ namespace Hotelium.Tests.Application
 
             // Speed controls and Advance(dt).
             Assert.That(harness.Facade.SetSpeed(SimulationSpeed.Fast2x).IsSuccess, Is.True);
-            var advRes = harness.Facade.Advance(0.25); // 24 game min/sec * 0.25s = 6 ticks
-            Assert.That(advRes.TicksExecuted, Is.EqualTo(6));
+            var advRes = harness.Facade.Advance(0.25); // 480 game min/sec * 0.25s = 120 ticks
+            Assert.That(advRes.TicksExecuted, Is.EqualTo(120));
 
             Assert.That(harness.Facade.TogglePause().IsSuccess, Is.True);
             Assert.That(harness.Facade.GetKpiSummary().SimulationSpeed, Is.EqualTo(SimulationSpeed.Paused));

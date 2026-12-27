@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Hotelium.Application.Common;
 using Hotelium.Application.Queries;
+using Hotelium.Domain.Common;
 using Hotelium.Presentation.Bootstrap;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -321,18 +322,29 @@ namespace Hotelium.Presentation.World
             }
 
             KpiSummaryDto kpi = game.GetKpiSummary();
-            float targetHour = Mathf.Repeat(kpi.MinuteOfDay / 60f, 24f);
+            float weatherNudge = 0f;
+            switch (kpi.TodayWeather)
+            {
+                case WeatherCondition.Stormy:
+                    weatherNudge = -1.2f;
+                    break;
+                case WeatherCondition.Rainy:
+                    weatherNudge = -0.8f;
+                    break;
+                case WeatherCondition.Cloudy:
+                    weatherNudge = -0.3f;
+                    break;
+            }
+
+            // Hold calm architectural daylight around solar noon (no 0..24h strobing at day-by-day speed).
+            float targetHour = 12.5f + weatherNudge;
             if (force || !_hasAppliedOnce)
             {
                 ApplyHour(targetHour, true);
                 return;
             }
 
-            float diff = targetHour - _lastAppliedHour;
-            if (diff > 12f) diff -= 24f;
-            if (diff < -12f) diff += 24f;
-
-            float nextHour = Mathf.Repeat(_lastAppliedHour + diff * Mathf.Clamp01(Time.deltaTime * 5f), 24f);
+            float nextHour = Mathf.Lerp(_lastAppliedHour, targetHour, Mathf.Clamp01(Time.unscaledDeltaTime * 2.5f));
             ApplyHour(nextHour, weatherDirty);
         }
 

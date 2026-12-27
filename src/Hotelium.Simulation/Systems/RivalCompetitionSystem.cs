@@ -4,6 +4,7 @@ using Hotelium.Domain.Common;
 using Hotelium.Domain.Events;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
+using Hotelium.Domain.World;
 using Hotelium.Domain.Rooms;
 
 namespace Hotelium.Simulation.Systems
@@ -153,6 +154,32 @@ namespace Hotelium.Simulation.Systems
                 operatingCostFloor: avgBase * 0.68m,
                 marketingBudget: 1.15f,
                 pricingAggressiveness: 0.65f));
+        }
+
+        public static void SeedRivalsForCountry(State.SimulationWorld world, string countryCode)
+        {
+            world.Rivals.Clear();
+            CountryDefinition country = CountryMarketCatalog.GetOrDefault(countryCode);
+            if (country.Rivals.Length == 0)
+            {
+                SeedDefaultRivals(world);
+                return;
+            }
+
+            for (int i = 0; i < country.Rivals.Length; i++)
+            {
+                CountryRivalTemplate rt = country.Rivals[i];
+                decimal baseRate = rt.BaseRate > 0m ? rt.BaseRate : 120m;
+                world.Rivals.Add(new RivalHotelState(
+                    rt.Id,
+                    rt.Name,
+                    rt.Archetype,
+                    stars: rt.QualityScore,
+                    baseRate: baseRate,
+                    operatingCostFloor: decimal.Round(baseRate * 0.62m, 2, MidpointRounding.AwayFromZero),
+                    marketingBudget: rt.Archetype == RivalArchetype.CorporateChain ? 1.15f : 1.00f,
+                    pricingAggressiveness: rt.Aggression));
+            }
         }
 
         public static MarketShareResult ComputeCurrentMarketShare(State.SimulationWorld world, BalanceConfig cfg, int dayIndex)

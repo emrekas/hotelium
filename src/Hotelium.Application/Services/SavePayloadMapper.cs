@@ -8,8 +8,10 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Properties;
+using Hotelium.Domain.Research;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 using Hotelium.Simulation.State;
 
 namespace Hotelium.Application.Services
@@ -85,7 +87,10 @@ namespace Hotelium.Application.Services
                 Rivals = MapRivals(snapshot.Rivals),
                 MacroEconomy = MapMacroEconomy(snapshot.MacroEconomy),
                 Compliance = MapCompliance(snapshot.Compliance),
-                MentorMissions = MapMentorMissions(snapshot.MentorMissions)
+                MentorMissions = MapMentorMissions(snapshot.MentorMissions),
+                Research = MapResearch(snapshot.Research),
+                Empire = MapEmpire(snapshot.Empire, h.Name),
+                Decisions = MapDecisions(snapshot.Decisions)
             };
 
             return payload;
@@ -154,6 +159,9 @@ namespace Hotelium.Application.Services
             MacroEconomyState macroEconomy = RehydrateMacroEconomy(payload.MacroEconomy);
             ComplianceState compliance = RehydrateCompliance(payload.Compliance);
             MentorMissionState mentorMissions = RehydrateMentorMissions(payload.MentorMissions);
+            ResearchState research = RehydrateResearch(payload.Research);
+            EmpireState empire = RehydrateEmpire(payload.Empire, hd.Name);
+            ExecutiveDecisionState decisions = RehydrateDecisions(payload.Decisions);
 
             return new SimulationWorldSnapshot(
                 hotel,
@@ -179,7 +187,10 @@ namespace Hotelium.Application.Services
                 rivals,
                 macroEconomy,
                 compliance,
-                mentorMissions);
+                mentorMissions,
+                research,
+                empire,
+                decisions);
         }
 
         private static ExternalRefSaveData? ToExternalRefDto(UnitExternalRef? ext)
@@ -203,7 +214,7 @@ namespace Hotelium.Application.Services
             return new UnitExternalRef(dto.ProviderName, dto.ExternalId, dto.ExternalCode);
         }
 
-        private static FloorGridSaveData MapFloorGrid(FloorGrid grid)
+        internal static FloorGridSaveData MapFloorGrid(FloorGrid grid)
         {
             var rooms = new List<PlacedRoomSaveData>(grid.Rooms.Count);
             for (int i = 0; i < grid.Rooms.Count; i++)
@@ -238,7 +249,8 @@ namespace Hotelium.Application.Services
                     IsConnectedToEntrance = r.IsConnectedToEntrance,
                     IsConnectedToReception = r.IsConnectedToReception,
                     WorkAnchorTile = new GridCoordSaveData { X = r.WorkAnchorTile.X, Y = r.WorkAnchorTile.Y },
-                    InstalledFurnitureKeys = new List<string>(r.InstalledFurnitureKeys)
+                    InstalledFurnitureKeys = new List<string>(r.InstalledFurnitureKeys),
+                    FloorIndex = r.FloorIndex
                 });
             }
 
@@ -249,11 +261,12 @@ namespace Hotelium.Application.Services
                 ExpansionCount = grid.ExpansionCount,
                 EntranceTile = new GridCoordSaveData { X = grid.EntranceTile.X, Y = grid.EntranceTile.Y },
                 TopologyVersion = grid.TopologyVersion,
+                UnlockedFloors = grid.UnlockedFloors,
                 Rooms = rooms
             };
         }
 
-        private static FloorGrid RehydrateFloorGrid(FloorGridSaveData dto, string currency)
+        internal static FloorGrid RehydrateFloorGrid(FloorGridSaveData dto, string currency)
         {
             var rooms = new List<PlacedRoom>(dto.Rooms.Count);
             for (int i = 0; i < dto.Rooms.Count; i++)
@@ -279,7 +292,8 @@ namespace Hotelium.Application.Services
                     r.IsConnectedToEntrance,
                     r.IsConnectedToReception,
                     new GridCoord(r.WorkAnchorTile.X, r.WorkAnchorTile.Y),
-                    r.InstalledFurnitureKeys));
+                    r.InstalledFurnitureKeys,
+                    r.FloorIndex ?? 0));
             }
 
             return FloorGrid.Rehydrate(
@@ -288,10 +302,11 @@ namespace Hotelium.Application.Services
                 dto.ExpansionCount,
                 new GridCoord(dto.EntranceTile.X, dto.EntranceTile.Y),
                 dto.TopologyVersion,
-                rooms);
+                rooms,
+                dto.UnlockedFloors ?? 1);
         }
 
-        private static List<RoomTypeSaveData> MapRoomTypes(List<RoomType> roomTypes)
+        internal static List<RoomTypeSaveData> MapRoomTypes(List<RoomType> roomTypes)
         {
             var list = new List<RoomTypeSaveData>(roomTypes.Count);
             for (int i = 0; i < roomTypes.Count; i++)
@@ -324,7 +339,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<RoomType> RehydrateRoomTypes(List<RoomTypeSaveData> dtos, string currency)
+        internal static List<RoomType> RehydrateRoomTypes(List<RoomTypeSaveData> dtos, string currency)
         {
             var list = new List<RoomType>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -354,7 +369,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<UnitSaveData> MapUnits(List<Unit> units)
+        internal static List<UnitSaveData> MapUnits(List<Unit> units)
         {
             var list = new List<UnitSaveData>(units.Count);
             for (int i = 0; i < units.Count; i++)
@@ -383,7 +398,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<Unit> RehydrateUnits(List<UnitSaveData> dtos)
+        internal static List<Unit> RehydrateUnits(List<UnitSaveData> dtos)
         {
             var list = new List<Unit>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -410,7 +425,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<GuestSaveData> MapGuests(List<Guest> guests)
+        internal static List<GuestSaveData> MapGuests(List<Guest> guests)
         {
             var list = new List<GuestSaveData>(guests.Count);
             for (int i = 0; i < guests.Count; i++)
@@ -434,7 +449,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<Guest> RehydrateGuests(List<GuestSaveData> dtos, string currency)
+        internal static List<Guest> RehydrateGuests(List<GuestSaveData> dtos, string currency)
         {
             var list = new List<Guest>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -456,7 +471,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<ReservationSaveData> MapReservations(List<Reservation> reservations)
+        internal static List<ReservationSaveData> MapReservations(List<Reservation> reservations)
         {
             var list = new List<ReservationSaveData>(reservations.Count);
             for (int i = 0; i < reservations.Count; i++)
@@ -505,7 +520,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<Reservation> RehydrateReservations(List<ReservationSaveData> dtos, string currency)
+        internal static List<Reservation> RehydrateReservations(List<ReservationSaveData> dtos, string currency)
         {
             var list = new List<Reservation>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -557,7 +572,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<StaySaveData> MapStays(List<Stay> stays)
+        internal static List<StaySaveData> MapStays(List<Stay> stays)
         {
             var list = new List<StaySaveData>(stays.Count);
             for (int i = 0; i < stays.Count; i++)
@@ -583,7 +598,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<Stay> RehydrateStays(List<StaySaveData> dtos)
+        internal static List<Stay> RehydrateStays(List<StaySaveData> dtos)
         {
             var list = new List<Stay>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -605,7 +620,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<EmployeeSaveData> MapEmployees(List<Employee> employees)
+        internal static List<EmployeeSaveData> MapEmployees(List<Employee> employees)
         {
             var list = new List<EmployeeSaveData>(employees.Count);
             for (int i = 0; i < employees.Count; i++)
@@ -642,7 +657,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<Employee> RehydrateEmployees(List<EmployeeSaveData> dtos, string currency)
+        internal static List<Employee> RehydrateEmployees(List<EmployeeSaveData> dtos, string currency)
         {
             var list = new List<Employee>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -713,7 +728,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<OperationalTaskSaveData> MapTasks(List<OperationalTask> tasks)
+        internal static List<OperationalTaskSaveData> MapTasks(List<OperationalTask> tasks)
         {
             var list = new List<OperationalTaskSaveData>(tasks.Count);
             for (int i = 0; i < tasks.Count; i++)
@@ -740,7 +755,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<OperationalTask> RehydrateTasks(List<OperationalTaskSaveData> dtos)
+        internal static List<OperationalTask> RehydrateTasks(List<OperationalTaskSaveData> dtos)
         {
             var list = new List<OperationalTask>(dtos.Count);
             for (int i = 0; i < dtos.Count; i++)
@@ -1134,7 +1149,7 @@ namespace Hotelium.Application.Services
         private static SatisfactionBreakdown FromBreakdownDto(SatisfactionBreakdownSaveData d)
             => new SatisfactionBreakdown(d.Cleanliness, d.RoomQuality, d.CheckInService, d.ValueForMoney, d.Facilities);
 
-        private static List<GuestAgentSaveData> MapGuestAgents(List<GuestAgentSnapshot>? agents)
+        internal static List<GuestAgentSaveData> MapGuestAgents(List<GuestAgentSnapshot>? agents)
         {
             if (agents == null || agents.Count == 0)
             {
@@ -1172,7 +1187,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<GuestAgentSnapshot> RehydrateGuestAgents(List<GuestAgentSaveData>? dtos)
+        internal static List<GuestAgentSnapshot> RehydrateGuestAgents(List<GuestAgentSaveData>? dtos)
         {
             if (dtos == null || dtos.Count == 0)
             {
@@ -1239,7 +1254,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<HotelIncidentSaveData> MapIncidents(List<HotelIncident>? incidents)
+        internal static List<HotelIncidentSaveData> MapIncidents(List<HotelIncident>? incidents)
         {
             var list = new List<HotelIncidentSaveData>(incidents?.Count ?? 0);
             if (incidents == null) return list;
@@ -1266,7 +1281,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<HotelIncident> RehydrateIncidents(List<HotelIncidentSaveData>? dtos)
+        internal static List<HotelIncident> RehydrateIncidents(List<HotelIncidentSaveData>? dtos)
         {
             var list = new List<HotelIncident>(dtos?.Count ?? 0);
             if (dtos == null) return list;
@@ -1409,7 +1424,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<RivalHotelSaveData> MapRivals(List<RivalHotelState>? rivals)
+        internal static List<RivalHotelSaveData> MapRivals(List<RivalHotelState>? rivals)
         {
             var list = new List<RivalHotelSaveData>(rivals?.Count ?? 0);
             if (rivals == null) return list;
@@ -1456,7 +1471,7 @@ namespace Hotelium.Application.Services
             return list;
         }
 
-        private static List<RivalHotelState> RehydrateRivals(List<RivalHotelSaveData>? dtos)
+        internal static List<RivalHotelState> RehydrateRivals(List<RivalHotelSaveData>? dtos)
         {
             var list = new List<RivalHotelState>(dtos?.Count ?? 0);
             if (dtos == null) return list;
@@ -1611,6 +1626,283 @@ namespace Hotelium.Application.Services
             }
 
             return state;
+        }
+
+        private static ResearchSaveDto MapResearch(ResearchState? state)
+        {
+            ResearchState s = state ?? new ResearchState();
+            return new ResearchSaveDto
+            {
+                CompletedNodeIds = new List<string>(s.CompletedNodeIds),
+                ActiveNodeId = s.ActiveNodeId,
+                ActiveDaysProgress = s.ActiveDaysProgress,
+                ActiveDaysRequired = s.ActiveDaysRequired
+            };
+        }
+
+        private static ResearchState RehydrateResearch(ResearchSaveDto? dto)
+        {
+            var state = new ResearchState();
+            if (dto != null)
+            {
+                state.Restore(
+                    dto.CompletedNodeIds,
+                    dto.ActiveNodeId,
+                    dto.ActiveDaysProgress,
+                    dto.ActiveDaysRequired);
+            }
+
+            return state;
+        }
+
+        private static EmpireSaveDto MapEmpire(EmpireState? state, string fallbackHotelName)
+        {
+            EmpireState s = state != null ? state.Clone() : new EmpireState();
+            s.EnsureStarterBranch(fallbackHotelName);
+            var branches = new List<OwnedHotelBranchSaveDto>(s.Branches.Count);
+            for (int i = 0; i < s.Branches.Count; i++)
+            {
+                OwnedHotelBranch b = s.Branches[i];
+                branches.Add(new OwnedHotelBranchSaveDto
+                {
+                    BranchId = b.BranchId,
+                    HotelName = b.HotelName,
+                    CountryCode = b.CountryCode,
+                    Concept = b.Concept,
+                    Level = b.Level,
+                    RoomCount = b.RoomCount,
+                    UnlockedFloors = b.UnlockedFloors,
+                    StarRating = b.StarRating,
+                    EstimatedDailyRevenue = b.EstimatedDailyRevenue,
+                    EstimatedDailyProfit = b.EstimatedDailyProfit,
+                    MarketSharePercent = b.MarketSharePercent,
+                    LaunchedOnDay = b.LaunchedOnDay,
+                    SerializedPropertyStateJson = b.SerializedPropertyStateJson
+                });
+            }
+
+            return new EmpireSaveDto
+            {
+                ActiveBranchId = s.ActiveBranchId,
+                ActiveCountryCode = s.ActiveCountryCode,
+                ActiveConcept = s.ActiveConcept,
+                TotalEmpireDailyProfitLastDay = s.TotalEmpireDailyProfitLastDay,
+                Branches = branches
+            };
+        }
+
+        private static EmpireState RehydrateEmpire(EmpireSaveDto? dto, string fallbackHotelName)
+        {
+            var state = new EmpireState();
+            if (dto != null)
+            {
+                state.ActiveBranchId = string.IsNullOrWhiteSpace(dto.ActiveBranchId) ? "branch_de_hq" : dto.ActiveBranchId;
+                state.ActiveCountryCode = string.IsNullOrWhiteSpace(dto.ActiveCountryCode) ? "DE" : dto.ActiveCountryCode;
+                state.ActiveConcept = dto.ActiveConcept;
+                state.TotalEmpireDailyProfitLastDay = dto.TotalEmpireDailyProfitLastDay;
+                if (dto.Branches != null)
+                {
+                    for (int i = 0; i < dto.Branches.Count; i++)
+                    {
+                        OwnedHotelBranchSaveDto b = dto.Branches[i];
+                        state.Branches.Add(new OwnedHotelBranch
+                        {
+                            BranchId = b.BranchId,
+                            HotelName = b.HotelName,
+                            CountryCode = string.IsNullOrWhiteSpace(b.CountryCode) ? "DE" : b.CountryCode,
+                            Concept = b.Concept,
+                            Level = Math.Max(1, b.Level),
+                            RoomCount = Math.Max(0, b.RoomCount),
+                            UnlockedFloors = Math.Max(1, b.UnlockedFloors),
+                            StarRating = b.StarRating,
+                            EstimatedDailyRevenue = b.EstimatedDailyRevenue,
+                            EstimatedDailyProfit = b.EstimatedDailyProfit,
+                            MarketSharePercent = b.MarketSharePercent,
+                            LaunchedOnDay = b.LaunchedOnDay,
+                            SerializedPropertyStateJson = b.SerializedPropertyStateJson
+                        });
+                    }
+                }
+            }
+
+            state.EnsureStarterBranch(fallbackHotelName);
+            return state;
+        }
+
+        private static ExecutiveDecisionStateSaveDto MapDecisions(ExecutiveDecisionState? state)
+        {
+            ExecutiveDecisionState s = state ?? new ExecutiveDecisionState();
+            var items = new List<ExecutiveDecisionItemSaveDto>(s.ActiveDecisions.Count);
+            for (int i = 0; i < s.ActiveDecisions.Count; i++)
+            {
+                ExecutiveDecisionItem d = s.ActiveDecisions[i];
+                var opts = new List<ExecutiveDecisionOptionSaveDto>(d.Options.Count);
+                for (int o = 0; o < d.Options.Count; o++)
+                {
+                    ExecutiveDecisionOption opt = d.Options[o];
+                    opts.Add(new ExecutiveDecisionOptionSaveDto
+                    {
+                        OptionIndex = opt.OptionIndex,
+                        Label = opt.Label,
+                        EffectSummary = opt.EffectSummary,
+                        CashDelta = opt.CashDelta,
+                        ReputationDelta = opt.ReputationDelta,
+                        ResearchDaysDelta = opt.ResearchDaysDelta,
+                        DemandBoostDays = opt.DemandBoostDays,
+                        DemandBoostMultiplier = opt.DemandBoostMultiplier,
+                        StaffSkillDelta = opt.StaffSkillDelta,
+                        StaffMoraleDelta = opt.StaffMoraleDelta,
+                        RoomConditionDelta = opt.RoomConditionDelta
+                    });
+                }
+
+                items.Add(new ExecutiveDecisionItemSaveDto
+                {
+                    Id = d.Id,
+                    Title = d.Title,
+                    Description = d.Description,
+                    CategoryTag = d.CategoryTag,
+                    SpawnedOnDay = d.SpawnedOnDay,
+                    ExpiresOnDay = d.ExpiresOnDay,
+                    IsResolved = d.IsResolved,
+                    Options = opts
+                });
+            }
+
+            return new ExecutiveDecisionStateSaveDto
+            {
+                NextDecisionDay = s.NextDecisionDay,
+                DemandBoostUntilDay = s.DemandBoostUntilDay,
+                ActiveDemandBoostMultiplier = s.ActiveDemandBoostMultiplier,
+                TotalResolvedCount = s.TotalResolvedCount,
+                ActiveDecisions = items
+            };
+        }
+
+        private static ExecutiveDecisionState RehydrateDecisions(ExecutiveDecisionStateSaveDto? dto)
+        {
+            var state = new ExecutiveDecisionState();
+            if (dto == null)
+            {
+                return state;
+            }
+
+            state.NextDecisionDay = dto.NextDecisionDay > 0 ? dto.NextDecisionDay : 2;
+            state.DemandBoostUntilDay = dto.DemandBoostUntilDay;
+            state.ActiveDemandBoostMultiplier = dto.ActiveDemandBoostMultiplier > 0f ? dto.ActiveDemandBoostMultiplier : 1.0f;
+            state.TotalResolvedCount = Math.Max(0, dto.TotalResolvedCount);
+            if (dto.ActiveDecisions != null)
+            {
+                for (int i = 0; i < dto.ActiveDecisions.Count; i++)
+                {
+                    ExecutiveDecisionItemSaveDto d = dto.ActiveDecisions[i];
+                    var opts = new List<ExecutiveDecisionOption>(d.Options?.Count ?? 0);
+                    if (d.Options != null)
+                    {
+                        for (int o = 0; o < d.Options.Count; o++)
+                        {
+                            ExecutiveDecisionOptionSaveDto opt = d.Options[o];
+                            opts.Add(new ExecutiveDecisionOption
+                            {
+                                OptionIndex = opt.OptionIndex,
+                                Label = opt.Label,
+                                EffectSummary = opt.EffectSummary,
+                                CashDelta = opt.CashDelta,
+                                ReputationDelta = opt.ReputationDelta,
+                                ResearchDaysDelta = opt.ResearchDaysDelta,
+                                DemandBoostDays = opt.DemandBoostDays,
+                                DemandBoostMultiplier = opt.DemandBoostMultiplier > 0f ? opt.DemandBoostMultiplier : 1.0f,
+                                StaffSkillDelta = opt.StaffSkillDelta,
+                                StaffMoraleDelta = opt.StaffMoraleDelta,
+                                RoomConditionDelta = opt.RoomConditionDelta
+                            });
+                        }
+                    }
+
+                    state.ActiveDecisions.Add(new ExecutiveDecisionItem
+                    {
+                        Id = d.Id,
+                        Title = d.Title,
+                        Description = d.Description,
+                        CategoryTag = d.CategoryTag,
+                        SpawnedOnDay = d.SpawnedOnDay,
+                        ExpiresOnDay = d.ExpiresOnDay,
+                        IsResolved = d.IsResolved,
+                        Options = opts
+                    });
+                }
+            }
+
+            return state;
+        }
+
+        internal static HotelSaveData MapHotel(Hotel h)
+        {
+            return new HotelSaveData
+            {
+                Id = h.Id.Value,
+                ExternalRef = ToExternalRefDto(h.ExternalRef),
+                Name = h.Name,
+                Description = h.Description,
+                Location = AddressSnapshot.FromDomain(h.Location),
+                TimeZone = h.TimeZone,
+                CurrencyCode = h.CurrencyCode,
+                CheckInMinuteOfDay = h.CheckInTime.MinuteOfDay,
+                CheckOutMinuteOfDay = h.CheckOutTime.MinuteOfDay,
+                IsTestProperty = h.IsTestProperty,
+                ImportedAtUtc = h.ImportedAtUtc,
+                CurrentTier = h.CurrentTier,
+                ProfitableMonthsCount = h.ProfitableMonthsCount,
+                ConsecutiveOverdraftDays = h.ConsecutiveOverdraftDays,
+                IsBankrupt = h.IsBankrupt,
+                BankruptcyCause = h.BankruptcyCause,
+                TurnedAwayTodayCount = h.TurnedAwayTodayCount,
+                TotalTurnedAwayCount = h.TotalTurnedAwayCount,
+                LastCandidateRefreshDay = h.LastCandidateRefreshDay,
+                StartMode = h.StartMode,
+                PeakBookableRooms = h.PeakBookableRooms,
+                PeakReputation = h.PeakReputation,
+                PeakRevPar = h.PeakRevPar,
+                Difficulty = h.Difficulty,
+                IsInsolvencyWarning = h.IsInsolvencyWarning,
+                InsolvencyRecoveryDaysRemaining = h.InsolvencyRecoveryDaysRemaining,
+                CrisisRecoveryUntilDay = h.CrisisRecoveryUntilDay,
+                TotalRenovationSpend = h.TotalRenovationSpend
+            };
+        }
+
+        internal static Hotel RehydrateHotel(HotelSaveData hd)
+        {
+            string currency = Money.NormalizeCurrencyCode(hd.CurrencyCode);
+            return Hotel.Rehydrate(
+                HotelId.From(hd.Id),
+                FromExternalRefDto(hd.ExternalRef),
+                hd.Name,
+                hd.Description,
+                (hd.Location ?? new AddressSnapshot()).ToDomain(),
+                hd.TimeZone,
+                currency,
+                new GameTime(ClampMinuteOfDay(hd.CheckInMinuteOfDay)),
+                new GameTime(ClampMinuteOfDay(hd.CheckOutMinuteOfDay)),
+                hd.IsTestProperty,
+                hd.ImportedAtUtc,
+                hd.CurrentTier,
+                hd.ProfitableMonthsCount,
+                hd.ConsecutiveOverdraftDays,
+                hd.IsBankrupt,
+                hd.BankruptcyCause,
+                hd.TurnedAwayTodayCount,
+                hd.TotalTurnedAwayCount,
+                hd.LastCandidateRefreshDay,
+                hd.StartMode,
+                hd.PeakBookableRooms,
+                hd.PeakReputation,
+                hd.PeakRevPar,
+                hd.Difficulty,
+                hd.IsInsolvencyWarning,
+                hd.InsolvencyRecoveryDaysRemaining,
+                hd.CrisisRecoveryUntilDay,
+                hd.TotalRenovationSpend);
         }
 
         private static int ClampMinuteOfDay(int minute)

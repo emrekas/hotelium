@@ -18,22 +18,24 @@ namespace Hotelium.Tests.Simulation
         {
             var clock = new SimulationClock(initialTotalGameMinutes: 0, SimulationSpeed.Normal1x);
 
-            // 1x: 120 real seconds = 1440 ticks
+            // 1x: 6 real seconds ~= 1440 ticks (within 1 tick for IEEE-754 1/240s step subtraction)
             int t1 = 0;
-            for (int i = 0; i < 1200; i++) t1 += clock.ConsumeRealDelta(0.1, isFrozen: false);
-            Assert.That(t1, Is.EqualTo(1440));
+            for (int i = 0; i < 48; i++) t1 += clock.ConsumeRealDelta(0.125, isFrozen: false);
+            Assert.That(t1, Is.InRange(1439, 1440));
 
-            // 2x: 60 real seconds = 1440 ticks
+            // 2x: 3 real seconds ~= 1440 ticks
+            clock.ResetAccumulator();
             clock.SetSpeed(SimulationSpeed.Fast2x);
             int t2 = 0;
-            for (int i = 0; i < 600; i++) t2 += clock.ConsumeRealDelta(0.1, isFrozen: false);
-            Assert.That(t2, Is.EqualTo(1440));
+            for (int i = 0; i < 24; i++) t2 += clock.ConsumeRealDelta(0.125, isFrozen: false);
+            Assert.That(t2, Is.InRange(1439, 1440));
 
-            // 4x: 30 real seconds = 1440 ticks
+            // 4x: 1.5 real seconds ~= 1440 ticks
+            clock.ResetAccumulator();
             clock.SetSpeed(SimulationSpeed.VeryFast4x);
             int t4 = 0;
-            for (int i = 0; i < 300; i++) t4 += clock.ConsumeRealDelta(0.1, isFrozen: false);
-            Assert.That(t4, Is.EqualTo(1440));
+            for (int i = 0; i < 12; i++) t4 += clock.ConsumeRealDelta(0.125, isFrozen: false);
+            Assert.That(t4, Is.InRange(1439, 1440));
 
             // Paused and frozen execute 0 ticks
             clock.SetSpeed(SimulationSpeed.Paused);

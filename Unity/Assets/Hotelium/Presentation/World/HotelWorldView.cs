@@ -29,9 +29,13 @@ namespace Hotelium.Presentation.World
 
         private readonly Dictionary<PlacedRoomId, RoomBlockView> _activeRooms = new Dictionary<PlacedRoomId, RoomBlockView>();
         private readonly Stack<RoomBlockView> _roomPool = new Stack<RoomBlockView>();
+        public const float FloorHeight = 3.2f;
+
         private readonly List<DoorView> _activeDoors = new List<DoorView>();
+        private readonly List<int> _activeDoorFloors = new List<int>();
         private readonly Stack<DoorView> _doorPool = new Stack<DoorView>();
         private readonly Dictionary<GridCoord, PlacedRoomDto> _tileLookup = new Dictionary<GridCoord, PlacedRoomDto>();
+        private readonly Dictionary<long, PlacedRoomDto> _floorTileLookup = new Dictionary<long, PlacedRoomDto>();
         private readonly Dictionary<UnitId, UnitViewDto> _unitLookup = new Dictionary<UnitId, UnitViewDto>();
         private readonly Dictionary<PlacedRoomId, HotelIncidentDto> _incidentByRoom = new Dictionary<PlacedRoomId, HotelIncidentDto>();
         private readonly Dictionary<UnitId, PlacedRoomId> _unitToRoom = new Dictionary<UnitId, PlacedRoomId>();
@@ -45,10 +49,12 @@ namespace Hotelium.Presentation.World
         private bool _hasInitialSynced;
 
         public float TileSize { get { return _tileSize; } }
+        public int ActiveFloorIndex { get; private set; }
         public FloorGridReadModel CurrentGrid { get; private set; }
         public RoomDetailDto SelectedRoomDetails { get; private set; }
 
         public event Action<FloorGridReadModel> OnGridSynced;
+        public event Action<int> OnActiveFloorChanged;
 
         private void Awake()
         {
@@ -213,14 +219,108 @@ namespace Hotelium.Presentation.World
             HandleStateDirty();
         }
 
-        private bool HasRoomAtTile(int x, int y)
+        private static long MakeFloorTileKey(int floorIndex, int x, int y)
         {
-            return _tileLookup.ContainsKey(new GridCoord(x, y));
+            return ((long)(floorIndex & 0xFFFF) << 40) |
+                   ((long)(x & 0xFFFFF) << 20) |
+                   (long)(y & 0xFFFFF);
+        }
+
+        private bool HasRoomAtTileOnFloor(int x, int y, int floorIndex)
+        {
+            return _floorTileLookup.ContainsKey(MakeFloorTileKey(floorIndex, x, y));
+        }
+
+        public void SetActiveFloor(int floorIndex)
+        {
+            int maxFloor = CurrentGrid != null ? Mathf.Max(0, CurrentGrid.UnlockedFloors - 1) : 0;
+            int clamped = Mathf.Clamp(floorIndex, 0, maxFloor);
+            bool changed = clamped != ActiveFloorIndex;
+            ActiveFloorIndex = clamped;
+
+            RebuildActiveFloorTileLookup();
+            ApplyFloorVisibility();
+
+            if (_gridRenderer != null)
+            {
+                _gridRenderer.SetFloorElevation(ActiveFloorIndex * FloorHeight, ActiveFloorIndex > 0);
+            }
+
+            if (changed)
+            {
+                Action<int> handler = OnActiveFloorChanged;
+                if (handler != null)
+                {
+                    handler(ActiveFloorIndex);
+                }
+            }
+        }
+
+        private void RebuildActiveFloorTileLookup()
+        {
+            _tileLookup.Clear();
+            if (CurrentGrid == null || CurrentGrid.Rooms == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<PlacedRoomDto> rooms = CurrentGrid.Rooms;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                PlacedRoomDto dto = rooms[i];
+                if (dto.FloorIndex != ActiveFloorIndex)
+                {
+                    continue;
+                }
+
+                for (int dy = 0; dy < dto.Height; dy++)
+                {
+                    for (int dx = 0; dx < dto.Width; dx++)
+                    {
+                        _tileLookup[new GridCoord(dto.X + dx, dto.Y + dy)] = dto;
+                    }
+                }
+            }
+        }
+
+        private void ApplyFloorVisibility()
+        {
+            foreach (KeyValuePair<PlacedRoomId, RoomBlockView> kvp in _activeRooms)
+            {
+                RoomBlockView view = kvp.Value;
+                if (view == null || view.CurrentData == null)
+                {
+                    continue;
+                }
+
+                int f = view.CurrentData.FloorIndex;
+                bool visible = f <= ActiveFloorIndex;
+                bool interactive = f == ActiveFloorIndex;
+                view.SetFloorPresentation(visible, interactive);
+            }
+
+            for (int i = 0; i < _activeDoors.Count && i < _activeDoorFloors.Count; i++)
+            {
+                DoorView dv = _activeDoors[i];
+                if (dv != null)
+                {
+                    bool visible = _activeDoorFloors[i] <= ActiveFloorIndex;
+                    if (dv.gameObject.activeSelf != visible)
+                    {
+                        dv.gameObject.SetActive(visible);
+                    }
+                }
+            }
         }
 
         public PlacedRoomDto GetRoomDtoAt(GridCoord coord)
         {
-            if (_tileLookup.TryGetValue(coord, out PlacedRoomDto room))
+            return GetRoomDtoAt(coord, ActiveFloorIndex);
+        }
+
+        public PlacedRoomDto GetRoomDtoAt(GridCoord coord, int floorIndex)
+        {
+            if (_floorTileLookup.TryGetValue(MakeFloorTileKey(floorIndex, coord.X, coord.Y), out PlacedRoomDto room))
             {
                 return room;
             }
@@ -243,7 +343,7 @@ namespace Hotelium.Presentation.World
             if (_activeRooms.TryGetValue(roomId, out RoomBlockView view) && view != null && view.CurrentData != null)
             {
                 PlacedRoomDto d = view.CurrentData;
-                worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, 0f, (d.Y + d.Height * 0.5f) * _tileSize);
+                worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, d.FloorIndex * FloorHeight, (d.Y + d.Height * 0.5f) * _tileSize);
                 return true;
             }
 
@@ -258,7 +358,7 @@ namespace Hotelium.Presentation.World
                 PlacedRoomDto d = kvp.Value != null ? kvp.Value.CurrentData : null;
                 if (d != null && d.LinkedUnitId.HasValue && d.LinkedUnitId.Value == unitId)
                 {
-                    worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, 0f, (d.Y + d.Height * 0.5f) * _tileSize);
+                    worldCenter = new Vector3((d.X + d.Width * 0.5f) * _tileSize, d.FloorIndex * FloorHeight, (d.Y + d.Height * 0.5f) * _tileSize);
                     return true;
                 }
             }
@@ -269,12 +369,12 @@ namespace Hotelium.Presentation.World
 
         public Vector3 GridToWorldCorner(int x, int y)
         {
-            return new Vector3(x * _tileSize, 0f, y * _tileSize);
+            return new Vector3(x * _tileSize, ActiveFloorIndex * FloorHeight, y * _tileSize);
         }
 
         public Vector3 GridToWorldCenter(int x, int y)
         {
-            return new Vector3((x + 0.5f) * _tileSize, 0f, (y + 0.5f) * _tileSize);
+            return new Vector3((x + 0.5f) * _tileSize, ActiveFloorIndex * FloorHeight, (y + 0.5f) * _tileSize);
         }
 
         public GridCoord WorldToGrid(Vector3 worldPos)
@@ -349,7 +449,16 @@ namespace Hotelium.Presentation.World
         {
             OverlayMode mode = _overlayController != null ? _overlayController.CurrentMode : OverlayMode.None;
             var seenIds = new HashSet<PlacedRoomId>();
+            int maxFloor = Mathf.Max(0, grid.UnlockedFloors - 1);
+            bool floorClamped = false;
+            if (ActiveFloorIndex > maxFloor)
+            {
+                ActiveFloorIndex = maxFloor;
+                floorClamped = true;
+            }
+
             _tileLookup.Clear();
+            _floorTileLookup.Clear();
             _unitToRoom.Clear();
             _incidentByRoom.Clear();
 
@@ -360,9 +469,10 @@ namespace Hotelium.Presentation.World
                 _doorPool.Push(dv);
             }
             _activeDoors.Clear();
+            _activeDoorFloors.Clear();
 
             IReadOnlyList<PlacedRoomDto> rooms = grid.Rooms;
-            // Pass 1: populate full tile occupancy lookup FIRST so RoomBlockView puts windows only on true exterior walls.
+            // Pass 1: populate full per-floor tile occupancy lookup FIRST so RoomBlockView puts windows only on true exterior walls.
             for (int i = 0; i < rooms.Count; i++)
             {
                 PlacedRoomDto dto = rooms[i];
@@ -375,7 +485,11 @@ namespace Hotelium.Presentation.World
                 {
                     for (int dx = 0; dx < dto.Width; dx++)
                     {
-                        _tileLookup[new GridCoord(dto.X + dx, dto.Y + dy)] = dto;
+                        _floorTileLookup[MakeFloorTileKey(dto.FloorIndex, dto.X + dx, dto.Y + dy)] = dto;
+                        if (dto.FloorIndex == ActiveFloorIndex)
+                        {
+                            _tileLookup[new GridCoord(dto.X + dx, dto.Y + dy)] = dto;
+                        }
                     }
                 }
             }
@@ -436,7 +550,8 @@ namespace Hotelium.Presentation.World
                     ? _overlayController.EvaluateRoomOverlayLabel(dto, mode)
                     : null;
 
-                view.Bind(dto, _tileSize, selected, overlayColor, HasRoomAtTile, overlayLabel);
+                int roomFloor = dto.FloorIndex;
+                view.Bind(dto, _tileSize, selected, overlayColor, (tx, ty) => HasRoomAtTileOnFloor(tx, ty, roomFloor), overlayLabel);
                 _incidentByRoom.TryGetValue(dto.Id, out HotelIncidentDto roomIncident);
                 view.BindIncident(roomIncident);
 
@@ -445,7 +560,7 @@ namespace Hotelium.Presentation.World
                     view.PlayBuildBounce();
                     if (_feedbackSystem != null)
                     {
-                        Vector3 center = new Vector3((dto.X + dto.Width * 0.5f) * _tileSize, 0.2f, (dto.Y + dto.Height * 0.5f) * _tileSize);
+                        Vector3 center = new Vector3((dto.X + dto.Width * 0.5f) * _tileSize, roomFloor * FloorHeight + 0.2f, (dto.Y + dto.Height * 0.5f) * _tileSize);
                         _feedbackSystem.SpawnDustBurst(center);
                     }
                 }
@@ -457,7 +572,11 @@ namespace Hotelium.Presentation.World
                         DoorView doorView = RentDoorView();
                         bool swingOpen = dto.IsConnectedToReception && (dto.Category == RoomCategory.Reception || dto.IsOccupied);
                         doorView.Configure(dto.Doors[d], _tileSize, dto.IsConnectedToReception, swingOpen);
+                        Vector3 doorPos = doorView.transform.position;
+                        doorPos.y += roomFloor * FloorHeight;
+                        doorView.transform.position = doorPos;
                         _activeDoors.Add(doorView);
+                        _activeDoorFloors.Add(roomFloor);
                     }
                 }
             }
@@ -479,6 +598,21 @@ namespace Hotelium.Presentation.World
                 view.ResetForPool();
                 view.gameObject.SetActive(false);
                 _roomPool.Push(view);
+            }
+
+            ApplyFloorVisibility();
+            if (_gridRenderer != null)
+            {
+                _gridRenderer.SetFloorElevation(ActiveFloorIndex * FloorHeight, ActiveFloorIndex > 0);
+            }
+
+            if (floorClamped)
+            {
+                Action<int> handler = OnActiveFloorChanged;
+                if (handler != null)
+                {
+                    handler(ActiveFloorIndex);
+                }
             }
         }
 

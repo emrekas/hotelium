@@ -37,7 +37,9 @@ namespace Hotelium.Presentation.UI
             ManagementTab.Loans,
             ManagementTab.Staff,
             ManagementTab.Reviews,
-            ManagementTab.Progression
+            ManagementTab.Progression,
+            ManagementTab.Research,
+            ManagementTab.WorldMap
         };
 
         // Collapsible Floating Build Tray
@@ -48,7 +50,14 @@ namespace Hotelium.Presentation.UI
         private Button _btnReception;
         private Button _btnHousekeeping;
         private Button _btnStaffRoom;
+        private Button _btnElevator;
+        private Button _btnRestaurant;
+        private Button _btnSpa;
         private Button _btnDemolish;
+        private bool _elevatorUnlocked;
+        private bool _restaurantUnlocked;
+        private bool _spaUnlocked;
+        private string _lastResearchGateSig = string.Empty;
         private Button _btnRotate;
         private Button _btnDoor;
         private Button _btnUndo;
@@ -129,14 +138,14 @@ namespace Hotelium.Presentation.UI
                 UiTheme.CatBuildBg,
                 "Construct rooms, corridors & blueprints",
                 ToggleBuildTray,
-                78f,
+                72f,
                 out _buildIndicator,
                 out _buildActiveDot);
 
             UiFactory.CreateDivider(fill, UiTheme.BorderSubtle, 1f, false);
 
-            var labels = new[] { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals" };
-            var keys = new[] { "F1", "F2", "F3", "F4", "F5", "F6" };
+            var labels = new[] { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals", "Research", "World" };
+            var keys = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" };
             var tooltips = new[]
             {
                 "Income statement, cash flow & daily P&L",
@@ -144,7 +153,9 @@ namespace Hotelium.Presentation.UI
                 "Credit lines, debt & repayments",
                 "Hiring, shifts, breaks & staff policies",
                 "Guest feedback, complaints & ratings",
-                "Hotel tiers, prestige & milestones"
+                "Hotel tiers, prestige & milestones",
+                "Research technologies & switch hotel concepts",
+                "Global map, branches & expansion"
             };
             var icons = new[]
             {
@@ -153,25 +164,31 @@ namespace Hotelium.Presentation.UI
                 UiIcons.Bank,
                 UiIcons.Staff,
                 UiIcons.Reviews,
-                UiIcons.Trophy
+                UiIcons.Trophy,
+                UiIcons.Blueprint,
+                UiIcons.Expand
             };
-            _tabAccentColors = new[]
+            _tabAccentColors = new Color[]
             {
                 UiTheme.CatFinance,
                 UiTheme.CatMarket,
                 UiTheme.CatLoans,
                 UiTheme.CatStaff,
                 UiTheme.CatReviews,
-                UiTheme.CatGoals
+                UiTheme.CatGoals,
+                new Color32(56, 189, 248, 255),
+                new Color32(234, 179, 8, 255)
             };
-            _tabBgColors = new[]
+            _tabBgColors = new Color[]
             {
                 UiTheme.CatFinanceBg,
                 UiTheme.CatMarketBg,
                 UiTheme.CatLoansBg,
                 UiTheme.CatStaffBg,
                 UiTheme.CatReviewsBg,
-                UiTheme.CatGoalsBg
+                UiTheme.CatGoalsBg,
+                new Color32(14, 52, 74, 235),
+                new Color32(74, 58, 12, 235)
             };
 
             _tabButtons = new Button[_dockTabs.Length];
@@ -195,7 +212,7 @@ namespace Hotelium.Presentation.UI
                         CloseBuildTray();
                         _root.ToggleManagementTab(tab);
                     },
-                    78f,
+                    72f,
                     out _tabIndicators[i],
                     out _tabAlertDots[i]);
             }
@@ -358,7 +375,7 @@ namespace Hotelium.Presentation.UI
             tray.anchorMin = new Vector2(0.5f, 0f);
             tray.anchorMax = new Vector2(0.5f, 0f);
             tray.pivot = new Vector2(0.5f, 0f);
-            tray.sizeDelta = new Vector2(1140f, UiTheme.BuildTrayHeight);
+            tray.sizeDelta = new Vector2(1360f, UiTheme.BuildTrayHeight);
             tray.anchoredPosition = new Vector2(0f, UiTheme.BottomMargin + UiTheme.BottomDockHeight + 10f);
             _buildTrayGo = tray.gameObject;
 
@@ -403,6 +420,9 @@ namespace Hotelium.Presentation.UI
             _btnReception = UiFactory.CreateButton("Tool_Reception", mainRow, "Reception\n3\u00D73", UiIcons.Desk, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.Reception), 10, 78f, 54f, null, FontStyle.Bold, 16f);
             _btnHousekeeping = UiFactory.CreateButton("Tool_HK", mainRow, "HK\n2\u00D73", UiIcons.Broom, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.HousekeepingRoom), 10, 64f, 54f, null, FontStyle.Bold, 16f);
             _btnStaffRoom = UiFactory.CreateButton("Tool_Staff", mainRow, "Staff Rm\n3\u00D73", UiIcons.Coffee, UiTheme.BtnNeutral, UiTheme.TextPrimary, () => OnPlaceCategoryClicked(RoomCategory.StaffRoom), 10, 74f, 54f, null, FontStyle.Bold, 16f);
+            _btnElevator = UiFactory.CreateButton("Tool_Elevator", mainRow, "Elevator\n[Lock]", UiIcons.ArrowUp, UiTheme.BtnDisabled, UiTheme.TextDisabled, () => OnResearchGatedCategoryClicked(RoomCategory.Elevator, _elevatorUnlocked), 10, 72f, 54f, UiTheme.BorderSubtle, FontStyle.Bold, 15f);
+            _btnRestaurant = UiFactory.CreateButton("Tool_Restaurant", mainRow, "Restaur.\n[Lock]", UiIcons.Coffee, UiTheme.BtnDisabled, UiTheme.TextDisabled, () => OnResearchGatedCategoryClicked(RoomCategory.Restaurant, _restaurantUnlocked), 10, 74f, 54f, UiTheme.BorderSubtle, FontStyle.Bold, 15f);
+            _btnSpa = UiFactory.CreateButton("Tool_Spa", mainRow, "Spa\n[Lock]", UiIcons.Star, UiTheme.BtnDisabled, UiTheme.TextDisabled, () => OnResearchGatedCategoryClicked(RoomCategory.Spa, _spaUnlocked), 10, 64f, 54f, UiTheme.BorderSubtle, FontStyle.Bold, 15f);
 
             UiFactory.CreateDivider(mainRow, UiTheme.BorderStrong, 1f, false);
 
@@ -555,6 +575,7 @@ namespace Hotelium.Presentation.UI
             IReadOnlyList<RoomTypeViewDto> types = game.GetRoomTypesView();
             string sym = UiTheme.GetCurrencySymbol(game.GetKpiSummary().CurrencyCode);
 
+            UpdateResearchGatedTools(game.GetResearchView());
             RebuildRoomTypesIfChanged(types, sym);
             UpdateToolHighlights(buildTool);
 
@@ -768,6 +789,9 @@ namespace Hotelium.Presentation.UI
             StyleTool(_btnReception, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.Reception, false);
             StyleTool(_btnHousekeeping, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.HousekeepingRoom, false);
             StyleTool(_btnStaffRoom, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.StaffRoom, false);
+            if (_elevatorUnlocked) StyleTool(_btnElevator, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.Elevator, false);
+            if (_restaurantUnlocked) StyleTool(_btnRestaurant, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.Restaurant, false);
+            if (_spaUnlocked) StyleTool(_btnSpa, mode == BuildToolMode.PlaceRoom && cat == RoomCategory.Spa, false);
             StyleTool(_btnDemolish, mode == BuildToolMode.Demolish, true);
 
             for (int i = 0; i < _roomTypeButtons.Count; i++)
@@ -823,6 +847,79 @@ namespace Hotelium.Presentation.UI
             {
                 _root.BuildTool.SetPlaceRoomMode(category);
                 Refresh(_root.Game, _root.BuildTool);
+            }
+        }
+
+        private void OnResearchGatedCategoryClicked(RoomCategory category, bool unlocked)
+        {
+            if (!unlocked)
+            {
+                _root.OpenResearchTab();
+                return;
+            }
+
+            OnPlaceCategoryClicked(category);
+        }
+
+        private void UpdateResearchGatedTools(ResearchViewDto research)
+        {
+            string elevName = "Structural Core II";
+            string restName = "Bistro Kitchen Standards";
+            string spaName = "Thermal Spa Engineering";
+            bool elevDone = false;
+            bool restDone = false;
+            bool spaDone = false;
+
+            if (research != null && research.Nodes != null)
+            {
+                for (int i = 0; i < research.Nodes.Count; i++)
+                {
+                    ResearchNodeDto n = research.Nodes[i];
+                    if (string.Equals(n.Id, "arch_floor_2", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        elevDone = n.IsCompleted;
+                        if (!string.IsNullOrEmpty(n.Name)) elevName = n.Name;
+                    }
+                    else if (string.Equals(n.Id, "amenity_restaurant", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        restDone = n.IsCompleted;
+                        if (!string.IsNullOrEmpty(n.Name)) restName = n.Name;
+                    }
+                    else if (string.Equals(n.Id, "amenity_spa", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        spaDone = n.IsCompleted;
+                        if (!string.IsNullOrEmpty(n.Name)) spaName = n.Name;
+                    }
+                }
+            }
+
+            _elevatorUnlocked = elevDone;
+            _restaurantUnlocked = restDone;
+            _spaUnlocked = spaDone;
+
+            string sig = (elevDone ? "1" : "0") + (restDone ? "1" : "0") + (spaDone ? "1" : "0");
+            if (sig == _lastResearchGateSig) return;
+            _lastResearchGateSig = sig;
+
+            ApplyResearchGateVisual(_btnElevator, "Elevator", "2\u00D72", elevDone, elevName);
+            ApplyResearchGateVisual(_btnRestaurant, "Restaur.", "4\u00D74", restDone, restName);
+            ApplyResearchGateVisual(_btnSpa, "Spa", "4\u00D74", spaDone, spaName);
+        }
+
+        private static void ApplyResearchGateVisual(Button btn, string label, string sizeHint, bool unlocked, string requiredNodeName)
+        {
+            if (btn == null) return;
+            if (unlocked)
+            {
+                UiFactory.SetButtonText(btn, label + "\n" + sizeHint);
+                UiFactory.SetButtonStyle(btn, UiTheme.BtnNeutral, UiTheme.TextPrimary, UiTheme.BorderSubtle);
+                UiTooltipTrigger.Attach(btn.gameObject, label, "Place " + label + " (" + sizeHint + ")");
+            }
+            else
+            {
+                UiFactory.SetButtonText(btn, label + "\n[Lock]");
+                UiFactory.SetButtonStyle(btn, UiTheme.BtnDisabled, UiTheme.TextDisabled, UiTheme.BorderSubtle);
+                UiTooltipTrigger.Attach(btn.gameObject, label + " (Locked)", "Requires Research: " + requiredNodeName + "\nClick to open Research.");
             }
         }
 

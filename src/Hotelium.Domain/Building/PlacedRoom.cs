@@ -20,6 +20,7 @@ namespace Hotelium.Domain.Building
         public bool IsConnectedToEntrance { get; private set; }
         public bool IsConnectedToReception { get; private set; }
         public GridCoord WorkAnchorTile { get; }
+        public int FloorIndex { get; private set; }
 
         public PlacedRoom(
             PlacedRoomId id,
@@ -30,7 +31,8 @@ namespace Hotelium.Domain.Building
             IEnumerable<DoorPlacement> doors,
             Money buildCostPaid,
             GridCoord? workAnchorTile = null,
-            IEnumerable<string>? installedFurnitureKeys = null)
+            IEnumerable<string>? installedFurnitureKeys = null,
+            int floorIndex = 0)
         {
             if (id.IsEmpty) throw new ArgumentException("PlacedRoomId cannot be empty.", nameof(id));
             if (doors is null) throw new ArgumentNullException(nameof(doors));
@@ -38,6 +40,7 @@ namespace Hotelium.Domain.Building
             {
                 throw new ArgumentException("GuestRoom requires a non-empty RoomTypeId.", nameof(roomTypeId));
             }
+            if (floorIndex < 0) throw new ArgumentOutOfRangeException(nameof(floorIndex), "FloorIndex cannot be negative.");
 
             Id = id;
             Category = category;
@@ -48,6 +51,7 @@ namespace Hotelium.Domain.Building
             _installedFurnitureKeys = installedFurnitureKeys != null ? new List<string>(installedFurnitureKeys) : new List<string>();
             BuildCostPaid = buildCostPaid;
             WorkAnchorTile = workAnchorTile ?? bounds.CenterTile;
+            FloorIndex = floorIndex;
         }
 
         public static PlacedRoom Rehydrate(
@@ -61,9 +65,10 @@ namespace Hotelium.Domain.Building
             bool isConnectedToEntrance,
             bool isConnectedToReception,
             GridCoord workAnchorTile,
-            IEnumerable<string>? installedFurnitureKeys = null)
+            IEnumerable<string>? installedFurnitureKeys = null,
+            int floorIndex = 0)
         {
-            var room = new PlacedRoom(id, category, roomTypeId, linkedUnitId, bounds, doors, buildCostPaid, workAnchorTile, installedFurnitureKeys)
+            var room = new PlacedRoom(id, category, roomTypeId, linkedUnitId, bounds, doors, buildCostPaid, workAnchorTile, installedFurnitureKeys, floorIndex)
             {
                 IsConnectedToEntrance = isConnectedToEntrance,
                 IsConnectedToReception = isConnectedToReception

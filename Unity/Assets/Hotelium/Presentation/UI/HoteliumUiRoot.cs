@@ -25,7 +25,9 @@ namespace Hotelium.Presentation.UI
         Loans = 3,
         Staff = 4,
         Reviews = 5,
-        Progression = 6
+        Progression = 6,
+        Research = 7,
+        WorldMap = 8
     }
 
     public enum ToastSeverity
@@ -79,8 +81,13 @@ namespace Hotelium.Presentation.UI
             ManagementTab.Loans,
             ManagementTab.Staff,
             ManagementTab.Reviews,
-            ManagementTab.Progression
+            ManagementTab.Progression,
+            ManagementTab.Research,
+            ManagementTab.WorldMap
         };
+
+        private RectTransform _drawerRt;
+        private HotelWorldView _worldView;
 
         private FinancePanel _financePanel;
         private MarketPanel _marketPanel;
@@ -88,11 +95,14 @@ namespace Hotelium.Presentation.UI
         private StaffPanel _staffPanel;
         private ReviewsPanel _reviewsPanel;
         private ProgressionPanel _progressionPanel;
+        private ResearchPanel _researchPanel;
+        private WorldMapPanel _worldMapPanel;
 
         private PropertyBrowserModal _propertyBrowserModal;
         private SaveLoadModal _saveLoadModal;
         private GameOverModal _gameOverModal;
         private NightReportModal _nightReportModal;
+        private ExecutiveDecisionModal _executiveDecisionModal;
         private CreditsModal _creditsModal;
         private MainMenuView _mainMenuView;
         private PauseSettingsModal _pauseSettingsModal;
@@ -215,6 +225,8 @@ namespace Hotelium.Presentation.UI
                 else if (Input.GetKeyDown(KeyCode.F4)) ToggleManagementTab(ManagementTab.Staff);
                 else if (Input.GetKeyDown(KeyCode.F5)) ToggleManagementTab(ManagementTab.Reviews);
                 else if (Input.GetKeyDown(KeyCode.F6)) ToggleManagementTab(ManagementTab.Progression);
+                else if (Input.GetKeyDown(KeyCode.F7)) ToggleManagementTab(ManagementTab.Research);
+                else if (Input.GetKeyDown(KeyCode.F8)) ToggleManagementTab(ManagementTab.WorldMap);
             }
         }
 
@@ -254,6 +266,9 @@ namespace Hotelium.Presentation.UI
             // Persistent HUD layers (all grouped under _gameplayHudRoot so Main Menu hides cleanly)
             _topBar = gameObject.AddComponent<TopKpiBarView>();
             _topBar.Initialize(this, _gameplayHudRoot);
+            _topBar.OnResearchClicked += OpenResearchTab;
+            _topBar.OnWorldMapClicked += OpenWorldMapTab;
+            _topBar.OnDecisionsClicked += OpenExecutiveDecisionModal;
 
             _bottomBar = gameObject.AddComponent<BottomBuildBarView>();
             _bottomBar.Initialize(this, _gameplayHudRoot);
@@ -278,6 +293,7 @@ namespace Hotelium.Presentation.UI
             // Bottom-right persistent MGT2 world lens & view toggle pod
             _worldLensBar = gameObject.AddComponent<WorldLensBarView>();
             _worldLensBar.Initialize(this, _gameplayHudRoot);
+            _worldLensBar.OnOpenResearchRequested += OpenResearchTab;
 
             // Contextual bottom-left inspectors (positioned directly above EventTicker)
             _roomInspector = gameObject.AddComponent<RoomInspectorPanel>();
@@ -317,6 +333,9 @@ namespace Hotelium.Presentation.UI
             _nightReportModal = gameObject.AddComponent<NightReportModal>();
             _nightReportModal.Initialize(this, _canvasRoot);
 
+            _executiveDecisionModal = gameObject.AddComponent<ExecutiveDecisionModal>();
+            _executiveDecisionModal.Initialize(this, _canvasRoot);
+
             _creditsModal = gameObject.AddComponent<CreditsModal>();
             _creditsModal.Initialize(_canvasRoot);
 
@@ -341,6 +360,7 @@ namespace Hotelium.Presentation.UI
             drawer.pivot = new Vector2(1f, 0.5f);
             drawer.offsetMin = new Vector2(-(UiTheme.DrawerWidth + 12f), UiTheme.BottomBarHeight + 8f);
             drawer.offsetMax = new Vector2(-12f, -(UiTheme.TopBarTotalHeight + 8f));
+            _drawerRt = drawer;
             _drawerGo = drawer.gameObject;
 
             RectTransform fill = UiFactory.GetPanelFill(drawer);
@@ -389,7 +409,7 @@ namespace Hotelium.Presentation.UI
             tabHlg.childForceExpandWidth = true;
             tabHlg.childForceExpandHeight = true;
 
-            string[] tabLabels = { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals" };
+            string[] tabLabels = { "Finance", "Market", "Loans", "Staff", "Reviews", "Goals", "Research", "World" };
             _drawerTabButtons = new UnityEngine.UI.Button[DrawerTabsOrder.Length];
             for (int i = 0; i < DrawerTabsOrder.Length; i++)
             {
@@ -401,7 +421,7 @@ namespace Hotelium.Presentation.UI
                     UiTheme.BtnNeutral,
                     UiTheme.TextSecondary,
                     () => SelectManagementTab(tab),
-                    11,
+                    10,
                     0f,
                     26f,
                     UiTheme.BorderSubtle,
@@ -445,6 +465,14 @@ namespace Hotelium.Presentation.UI
             _progressionPanel = gameObject.AddComponent<ProgressionPanel>();
             _progressionPanel.Initialize(this, progPane);
 
+            RectTransform resPane = UiFactory.CreateRect("ResearchPane", _drawerTabPanes);
+            _researchPanel = gameObject.AddComponent<ResearchPanel>();
+            _researchPanel.Initialize(this, resPane);
+
+            RectTransform worldPane = UiFactory.CreateRect("WorldMapPane", _drawerTabPanes);
+            _worldMapPanel = gameObject.AddComponent<WorldMapPanel>();
+            _worldMapPanel.Initialize(this, worldPane);
+
             _drawerGo.SetActive(false);
         }
 
@@ -479,8 +507,18 @@ namespace Hotelium.Presentation.UI
             SetPaneActive(_marketPanel, _activeTab == ManagementTab.Market);
             SetPaneActive(_loansPanel, _activeTab == ManagementTab.Loans);
             SetPaneActive(_staffPanel, _activeTab == ManagementTab.Staff);
+            if (_drawerRt != null)
+            {
+                float targetWidth = tab == ManagementTab.WorldMap
+                    ? 1060f
+                    : (tab == ManagementTab.Research ? 780f : UiTheme.DrawerWidth);
+                _drawerRt.offsetMin = new Vector2(-(targetWidth + 12f), UiTheme.BottomBarHeight + 8f);
+            }
+
             SetPaneActive(_reviewsPanel, _activeTab == ManagementTab.Reviews);
             SetPaneActive(_progressionPanel, _activeTab == ManagementTab.Progression);
+            SetPaneActive(_researchPanel, _activeTab == ManagementTab.Research);
+            SetPaneActive(_worldMapPanel, _activeTab == ManagementTab.WorldMap);
 
             switch (tab)
             {
@@ -507,6 +545,14 @@ namespace Hotelium.Presentation.UI
                 case ManagementTab.Progression:
                     _drawerTitle.text = "Progression & Tiers";
                     _progressionPanel.Refresh(Game, force: true);
+                    break;
+                case ManagementTab.Research:
+                    _drawerTitle.text = "Research & Concepts";
+                    _researchPanel.Refresh(Game, force: true);
+                    break;
+                case ManagementTab.WorldMap:
+                    _drawerTitle.text = "World Map & Empire";
+                    _worldMapPanel.Refresh(Game, force: true);
                     break;
             }
 
@@ -707,11 +753,48 @@ namespace Hotelium.Presentation.UI
             SyncInputBlocking();
         }
 
+        public void OpenResearchTab()
+        {
+            if (_inMainMenu) return;
+            SelectManagementTab(ManagementTab.Research);
+        }
+
+        public void OpenWorldMapTab()
+        {
+            if (_inMainMenu) return;
+            SelectManagementTab(ManagementTab.WorldMap);
+        }
+
+        public void OpenExecutiveDecisionModal()
+        {
+            if (_inMainMenu) return;
+            if (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) _pauseSettingsModal.Close(false);
+            if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
+            if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
+            if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_creditsModal != null && _creditsModal.IsOpen) _creditsModal.Close();
+            if (_executiveDecisionModal != null) _executiveDecisionModal.Open();
+            SyncInputBlocking();
+        }
+
+        public void ForceRefreshWorldView()
+        {
+            if (_worldView == null)
+            {
+                _worldView = FindAnyObjectByType<HotelWorldView>();
+            }
+            if (_worldView != null)
+            {
+                _worldView.ForceRefresh();
+            }
+        }
+
         public void OpenCreditsModal()
         {
             if (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) _propertyBrowserModal.Close();
             if (_saveLoadModal != null && _saveLoadModal.IsOpen) _saveLoadModal.Close();
             if (_nightReportModal != null && _nightReportModal.IsOpen) _nightReportModal.Close();
+            if (_executiveDecisionModal != null && _executiveDecisionModal.IsOpen) _executiveDecisionModal.Close();
             if (_creditsModal != null) _creditsModal.Open();
             SyncInputBlocking();
         }
@@ -903,6 +986,7 @@ namespace Hotelium.Presentation.UI
             return (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
                    (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
                    (_nightReportModal != null && _nightReportModal.IsOpen) ||
+                   (_executiveDecisionModal != null && _executiveDecisionModal.IsOpen) ||
                    (_creditsModal != null && _creditsModal.IsOpen) ||
                    (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen) ||
                    (_gameOverModal != null && _gameOverModal.IsOpen);
@@ -1025,6 +1109,8 @@ namespace Hotelium.Presentation.UI
                     case ManagementTab.Staff: _staffPanel.Refresh(game); break;
                     case ManagementTab.Reviews: _reviewsPanel.Refresh(game); break;
                     case ManagementTab.Progression: _progressionPanel.Refresh(game); break;
+                    case ManagementTab.Research: _researchPanel.Refresh(game); break;
+                    case ManagementTab.WorldMap: _worldMapPanel.Refresh(game); break;
                 }
             }
 
@@ -1033,6 +1119,7 @@ namespace Hotelium.Presentation.UI
             bool otherModalOpen = (_saveLoadModal != null && _saveLoadModal.IsOpen) ||
                                   (_propertyBrowserModal != null && _propertyBrowserModal.IsOpen) ||
                                   (_nightReportModal != null && _nightReportModal.IsOpen) ||
+                                  (_executiveDecisionModal != null && _executiveDecisionModal.IsOpen) ||
                                   (_creditsModal != null && _creditsModal.IsOpen) ||
                                   (_pauseSettingsModal != null && _pauseSettingsModal.IsOpen);
             if (!otherModalOpen)
@@ -1128,6 +1215,13 @@ namespace Hotelium.Presentation.UI
             if (_nightReportModal != null && _nightReportModal.IsOpen)
             {
                 _nightReportModal.Close();
+                SyncInputBlocking();
+                return;
+            }
+
+            if (_executiveDecisionModal != null && _executiveDecisionModal.IsOpen)
+            {
+                _executiveDecisionModal.Close();
                 SyncInputBlocking();
                 return;
             }
@@ -1508,6 +1602,18 @@ namespace Hotelium.Presentation.UI
 
             _eventSubscriptions.Add(bus.Subscribe<RoomTemplateSavedEvent>(e =>
                 ShowToast("Blueprint saved: " + e.Name, ToastSeverity.Success, 3.0f)));
+
+            _eventSubscriptions.Add(bus.Subscribe<ActiveHotelSwitchedEvent>(e =>
+            {
+                ForceRefreshWorldView();
+                ShowToast("Entered " + (string.IsNullOrEmpty(e.HotelName) ? e.CountryCode : e.HotelName) + " hotel", ToastSeverity.Success, 3.2f);
+            }));
+
+            _eventSubscriptions.Add(bus.Subscribe<ResearchCompletedEvent>(e =>
+                ShowToast("Research complete: " + e.NodeName, ToastSeverity.Success, 4.5f)));
+
+            _eventSubscriptions.Add(bus.Subscribe<ExecutiveDecisionSpawnedEvent>(e =>
+                ShowToast("Executive decision: " + e.Title, ToastSeverity.Warning, 5.0f)));
 
             _eventSubscriptions.Add(bus.Subscribe<SaveFailedNotification>(e =>
                 ShowToast("Save failed (" + e.SlotId + "): " + e.ErrorMessage, ToastSeverity.Error, 6f)));

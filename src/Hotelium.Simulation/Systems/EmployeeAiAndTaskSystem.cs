@@ -237,11 +237,13 @@ namespace Hotelium.Simulation.Systems
                 }
 
                 // Apply real furniture/equipment speed bonuses (0% bonus when no furniture is installed).
+                bool hasKeyless = world.Research.IsCompleted("ops_keyless");
                 switch (activeTask.Type)
                 {
                     case OperationalTaskType.CheckIn:
                     case OperationalTaskType.CheckOut:
                         speed *= FurnitureBonusHelper.GetCheckInSpeedMultiplier(world, cfg);
+                        if (hasKeyless) speed *= 1.15f;
                         break;
                     case OperationalTaskType.Cleaning:
                     case OperationalTaskType.Inspection:
@@ -256,6 +258,10 @@ namespace Hotelium.Simulation.Systems
                 float fatigueGain = cfg.FatigueGainPerWorkMinute
                     * (hasStaffRoom ? 1.0f : cfg.MissingStaffRoomFatigueMultiplier)
                     * emp.ActiveTaskFatigueMultiplier;
+                if (hasKeyless && emp.Role == EmployeeRole.Receptionist)
+                {
+                    fatigueGain *= 0.85f;
+                }
                 emp.AdjustFatigue(fatigueGain);
 
                 bool completed = activeTask.AdvanceWork(speed, context.CurrentGameMinute);

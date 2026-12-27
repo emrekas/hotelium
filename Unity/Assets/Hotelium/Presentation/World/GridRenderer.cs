@@ -9,8 +9,15 @@ namespace Hotelium.Presentation.World
     public sealed class GridRenderer : MonoBehaviour
     {
         private GameObject _gridRoot;
+        private GameObject _foundationPlinthGo;
+        private GameObject _entranceMarkerGo;
+        private Renderer _floorSlabRenderer;
         private Texture2D _checkerTexture;
         private Material _checkerMaterial;
+        private Texture2D _upperGridTexture;
+        private Material _upperGridMaterial;
+        private float _currentElevation;
+        private bool _isUpperFloor;
         private int _builtWidth = -1;
         private int _builtHeight = -1;
         private int _builtEntranceX = -1;
@@ -31,6 +38,7 @@ namespace Hotelium.Presentation.World
                 Mathf.Approximately(_builtTileSize, tileSize) &&
                 _gridRoot != null)
             {
+                ApplyFloorElevation();
                 return;
             }
 
@@ -51,6 +59,85 @@ namespace Hotelium.Presentation.World
             BuildFloorSlab(worldW, worldH, width, height);
             BuildBorderFrame(worldW, worldH, tileSize);
             BuildEntranceMarker(entranceX, entranceY, width, height, tileSize);
+            ApplyFloorElevation();
+        }
+
+        public void SetFloorElevation(float yOffset, bool isUpperFloor)
+        {
+            _currentElevation = yOffset;
+            _isUpperFloor = isUpperFloor;
+            ApplyFloorElevation();
+        }
+
+        private void ApplyFloorElevation()
+        {
+            if (_gridRoot == null)
+            {
+                return;
+            }
+
+            _gridRoot.transform.localPosition = new Vector3(0f, _currentElevation, 0f);
+            if (_foundationPlinthGo != null)
+            {
+                _foundationPlinthGo.SetActive(!_isUpperFloor);
+            }
+
+            if (_entranceMarkerGo != null)
+            {
+                _entranceMarkerGo.SetActive(!_isUpperFloor);
+            }
+
+            if (_floorSlabRenderer != null)
+            {
+                if (_isUpperFloor)
+                {
+                    EnsureUpperGridMaterial(_builtWidth, _builtHeight);
+                    _floorSlabRenderer.sharedMaterial = _upperGridMaterial != null ? _upperGridMaterial : _checkerMaterial;
+                    _floorSlabRenderer.receiveShadows = false;
+                }
+                else
+                {
+                    _floorSlabRenderer.sharedMaterial = _checkerMaterial;
+                    _floorSlabRenderer.receiveShadows = true;
+                }
+            }
+        }
+
+        private void EnsureUpperGridMaterial(int width, int height)
+        {
+            if (_upperGridTexture == null)
+            {
+                const int size = 64;
+                _upperGridTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Repeat,
+                    name = "Hotelium_UpperFloorGrid"
+                };
+
+                Color fill = new Color(0.84f, 0.90f, 0.96f, 0.14f);
+                Color line = new Color(0.72f, 0.86f, 0.98f, 0.58f);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        bool isBorder = x < 2 || y < 2;
+                        _upperGridTexture.SetPixel(x, y, isBorder ? line : fill);
+                    }
+                }
+
+                _upperGridTexture.Apply(false, true);
+            }
+
+            if (_upperGridMaterial == null)
+            {
+                _upperGridMaterial = RoomPalette.CreateUnlitTransparentMaterial("Hotelium_UpperGridMat");
+                RoomPalette.ApplyBaseColor(_upperGridMaterial, Color.white);
+            }
+
+            int tileW = Mathf.Max(1, width);
+            int tileH = Mathf.Max(1, height);
+            RoomPalette.ApplyMainTexture(_upperGridMaterial, _upperGridTexture, new Vector2(tileW, tileH));
         }
 
         private void BuildFloorSlab(float worldW, float worldH, int width, int height)
@@ -68,6 +155,7 @@ namespace Hotelium.Presentation.World
             renderer.sharedMaterial = _checkerMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = true;
+            _floorSlabRenderer = renderer;
 
             var collider = floorGo.GetComponent<Collider>();
             if (collider != null)
@@ -83,6 +171,7 @@ namespace Hotelium.Presentation.World
             plinth.transform.localScale = new Vector3(worldW + 0.36f, 0.100f, worldH + 0.36f);
             plinth.GetComponent<Renderer>().sharedMaterial = RoomPalette.GetOpaque(RoomPalette.GridBorderColor);
             RoomPalette.SafeDestroy(plinth.GetComponent<Collider>());
+            _foundationPlinthGo = plinth;
         }
 
         private void BuildBorderFrame(float worldW, float worldH, float tileSize)
@@ -119,6 +208,7 @@ namespace Hotelium.Presentation.World
         {
             var markerRoot = new GameObject("EntranceMarker");
             markerRoot.transform.SetParent(_gridRoot.transform, false);
+            _entranceMarkerGo = markerRoot;
 
             Vector3 tileCenter = new Vector3((ex + 0.5f) * tileSize, 0f, (ey + 0.5f) * tileSize);
 
@@ -247,6 +337,16 @@ namespace Hotelium.Presentation.World
             if (_checkerTexture != null)
             {
                 RoomPalette.SafeDestroy(_checkerTexture);
+            }
+
+            if (_upperGridMaterial != null)
+            {
+                RoomPalette.SafeDestroy(_upperGridMaterial);
+            }
+
+            if (_upperGridTexture != null)
+            {
+                RoomPalette.SafeDestroy(_upperGridTexture);
             }
         }
     }

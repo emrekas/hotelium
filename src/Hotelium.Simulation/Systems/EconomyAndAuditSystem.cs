@@ -5,6 +5,7 @@ using Hotelium.Domain.Events;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 
 namespace Hotelium.Simulation.Systems
 {
@@ -125,12 +126,55 @@ namespace Hotelium.Simulation.Systems
                 soldRooms++;
             }
 
-            // 2. Daily utilities (base + per built guest room, scaled by star tier & difficulty CostOfGoods).
+            // 1b. Daily amenity revenue from connected Restaurant (F&B) and Spa rooms.
+            int connectedRestaurants = 0;
+            int connectedSpas = 0;
+            for (int i = 0; i < world.FloorGrid.Rooms.Count; i++)
+            {
+                var pr = world.FloorGrid.Rooms[i];
+                if (!pr.IsConnectedToReception) continue;
+                if (pr.Category == RoomCategory.Restaurant) connectedRestaurants++;
+                else if (pr.Category == RoomCategory.Spa) connectedSpas++;
+            }
+
+            CountryDefinition activeCountry = CountryMarketCatalog.GetOrDefault(world.Empire.ActiveCountryCode);
+            HotelConceptDefinition activeConcept = HotelConceptCatalog.Get(world.Empire.ActiveConcept);
+
+            if (connectedRestaurants > 0 && soldRooms > 0)
+            {
+                decimal fnbRevenue = decimal.Round(connectedRestaurants * soldRooms * 28m * (decimal)activeCountry.AdrMultiplier, 2, MidpointRounding.AwayFromZero);
+                if (fnbRevenue > 0m)
+                {
+                    PostTransaction(
+                        context,
+                        TransactionCategory.AncillaryRevenue,
+                        Money.Of(fnbRevenue, currency),
+                        $"Restaurant F&B revenue ({connectedRestaurants}x, {soldRooms} occupied)",
+                        businessDay: auditDay);
+                }
+            }
+
+            if (connectedSpas > 0 && soldRooms > 0)
+            {
+                decimal spaRevenue = decimal.Round(connectedSpas * soldRooms * 42m * (decimal)activeCountry.AdrMultiplier, 2, MidpointRounding.AwayFromZero);
+                if (spaRevenue > 0m)
+                {
+                    PostTransaction(
+                        context,
+                        TransactionCategory.AncillaryRevenue,
+                        Money.Of(spaRevenue, currency),
+                        $"Spa wellness revenue ({connectedSpas}x, {soldRooms} occupied)",
+                        businessDay: auditDay);
+                }
+            }
+
+            // 2. Daily utilities (base + per built guest room, scaled by star tier, difficulty, green tech & concept).
             DifficultyPresetConfig preset = cfg.GetDifficultyPreset(world.Hotel.Difficulty);
             int tierIndex = Math.Max(1, (int)world.Hotel.CurrentTier);
             context.Navigation.EnsureCacheValid(world.FloorGrid);
             int builtGuestRooms = context.Navigation.BuiltGuestRoomCount;
-            decimal utilitiesAmount = ComputeDailyUtilities(cfg, preset, tierIndex, builtGuestRooms);
+            decimal upkeepMult = (decimal)activeConcept.UpkeepMultiplier * (world.Research.IsCompleted("ops_green_hotel") ? 0.75m : 1.00m);
+            decimal utilitiesAmount = decimal.Round(ComputeDailyUtilities(cfg, preset, tierIndex, builtGuestRooms) * upkeepMult, 2, MidpointRounding.AwayFromZero);
             if (utilitiesAmount > 0m)
             {
                 PostTransaction(
@@ -154,7 +198,7 @@ namespace Hotelium.Simulation.Systems
             }
 
             // 2c. Quadratic star-prestige upkeep.
-            decimal prestigeUpkeepAmount = ComputeDailyPrestigeUpkeep(cfg, preset, tierIndex);
+            decimal prestigeUpkeepAmount = decimal.Round(ComputeDailyPrestigeUpkeep(cfg, preset, tierIndex) * upkeepMult, 2, MidpointRounding.AwayFromZero);
             if (prestigeUpkeepAmount > 0m)
             {
                 PostTransaction(
@@ -443,13 +487,17 @@ namespace Hotelium.Simulation.Systems
                 }
             }
 
+            CountryDefinition payrollCountry = CountryMarketCatalog.GetOrDefault(world.Empire.ActiveCountryCode);
+            decimal adjustedPayroll = decimal.Round(totalPayroll.Amount * (decimal)payrollCountry.WageMultiplier, 2, MidpointRounding.AwayFromZero);
+            totalPayroll = Money.Of(adjustedPayroll, currency);
+
             if (totalPayroll.Amount > 0m)
             {
                 PostTransaction(
                     context,
                     TransactionCategory.Payroll,
                     -totalPayroll,
-                    $"Monthly payroll settlement (Month {monthIndex})");
+                    $"Monthly payroll settlement (Month {monthIndex}, {payrollCountry.CountryCode})");
             }
 
             // 2. Deduct loan installments (declining-balance interest + principal — FR-053, FR-054).

@@ -72,6 +72,14 @@ namespace Hotelium.Application.Services
                 case InspectionCompletedEvent e: bus.Publish(e); break;
                 case InspectionViolationResolvedEvent e: bus.Publish(e); break;
                 case RoomRenovatedEvent e: bus.Publish(e); break;
+                case ResearchStartedEvent e: bus.Publish(e); break;
+                case ResearchCompletedEvent e: bus.Publish(e); break;
+                case FloorConstructedEvent e: bus.Publish(e); break;
+                case CountryHotelLaunchedEvent e: bus.Publish(e); break;
+                case ActiveHotelSwitchedEvent e: bus.Publish(e); break;
+                case HotelConceptChangedEvent e: bus.Publish(e); break;
+                case ExecutiveDecisionSpawnedEvent e: bus.Publish(e); break;
+                case ExecutiveDecisionResolvedEvent e: bus.Publish(e); break;
             }
         }
 
@@ -149,6 +157,14 @@ namespace Hotelium.Application.Services
                 case RoomRenovatedEvent e: return $"Renovated room ({e.Cost.ToDisplayString()}, quality boost until Day {e.BoostUntilDayNumber}).";
                 case MentorMissionCompletedEvent e: return $"MENTOR GOAL READY: {e.Title} (claim \u20AC{e.CashReward:0} + {e.PrestigeReward} Prestige).";
                 case MentorMissionClaimedEvent e: return $"Claimed mentor goal '{e.Title}' (+\u20AC{e.CashReward:0}, +{e.PrestigeReward} Prestige).";
+                case ResearchStartedEvent e: return $"Started research '{e.NodeName}' ({e.DaysRequired} days, \u20AC{e.Cost:0}).";
+                case ResearchCompletedEvent e: return $"RESEARCH COMPLETED: {e.NodeName} — {e.UnlockSummary}.";
+                case FloorConstructedEvent e: return $"Constructed Floor {e.NewFloorIndex + 1} ({e.UnlockedFloors} unlocked, \u20AC{e.Cost:0}).";
+                case CountryHotelLaunchedEvent e: return $"Launched '{e.HotelName}' in {e.CountryCode} ({e.Concept}, \u20AC{e.AcquisitionCost:0}).";
+                case ActiveHotelSwitchedEvent e: return $"Switched active hotel to '{e.HotelName}' ({e.CountryCode}).";
+                case HotelConceptChangedEvent e: return $"Rebranded hotel concept: {e.PreviousConcept} -> {e.NewConcept} (\u20AC{e.Fee:0}).";
+                case ExecutiveDecisionSpawnedEvent e: return $"EXECUTIVE DECISION: {e.Title} [{e.CategoryTag}]";
+                case ExecutiveDecisionResolvedEvent e: return $"Decision resolved: {e.OptionLabel}.";
                 default: return evt.GetType().Name;
             }
         }

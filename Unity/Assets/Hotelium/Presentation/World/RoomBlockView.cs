@@ -176,7 +176,7 @@ namespace Hotelium.Presentation.World
             float worldH = room.Height * tileSize;
             _roomWorldW = worldW;
             _roomWorldH = worldH;
-            transform.position = new Vector3(room.X * tileSize, 0f, room.Y * tileSize);
+            transform.position = new Vector3(room.X * tileSize, room.FloorIndex * HotelWorldView.FloorHeight, room.Y * tileSize);
 
             string signature = BuildGeometrySignature(room, tileSize, hasRoomAt);
             if (_structureRoot == null || signature != _geometrySignature)
@@ -264,6 +264,26 @@ namespace Hotelium.Presentation.World
             if (_selectionRoot != null)
             {
                 _selectionRoot.SetActive(selected);
+            }
+        }
+
+        public void SetFloorPresentation(bool visible, bool interactable)
+        {
+            if (gameObject.activeSelf != visible)
+            {
+                gameObject.SetActive(visible);
+            }
+
+            if (visible)
+            {
+                Collider[] colliders = GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < colliders.Length; i++)
+                {
+                    if (colliders[i] != null)
+                    {
+                        colliders[i].enabled = interactable;
+                    }
+                }
             }
         }
 
@@ -1083,6 +1103,12 @@ namespace Hotelium.Presentation.World
                 case RoomCategory.Restaurant:
                     BuildRestaurantProps(propsRoot.transform, worldW, worldH);
                     break;
+                case RoomCategory.Elevator:
+                    BuildElevatorProps(propsRoot.transform, worldW, worldH);
+                    break;
+                case RoomCategory.Spa:
+                    BuildSpaProps(propsRoot.transform, worldW, worldH);
+                    break;
             }
         }
 
@@ -1687,7 +1713,7 @@ namespace Hotelium.Presentation.World
             }
         }
 
-        private static void BuildRestaurantProps(Transform parent, float worldW, float worldH)
+        private void BuildRestaurantProps(Transform parent, float worldW, float worldH)
         {
             int cols = Mathf.Max(1, Mathf.FloorToInt(worldW / 2.2f));
             int rows = Mathf.Max(1, Mathf.FloorToInt(worldH / 2.2f));
@@ -1736,6 +1762,110 @@ namespace Hotelium.Presentation.World
                     CreatePropBox(parent, "ChairSeatR", new Vector3(x + 0.60f, 0.23f, z), new Vector3(0.28f, 0.06f, 0.28f), chairColor);
                     CreatePropBox(parent, "ChairBackR", new Vector3(x + 0.72f, 0.38f, z), new Vector3(0.05f, 0.28f, 0.28f), chairColor);
                 }
+            }
+
+            // Warm wood service counter & bistro accent lamps along the north wall.
+            if (!usedReal && worldW >= 1.6f)
+            {
+                float cw = Mathf.Min(worldW * 0.62f, 2.4f);
+                float cz = worldH - 0.36f;
+                RoomPalette.CreateSoftShadowDisc(parent, new Vector3(worldW * 0.5f, 0.064f, cz), cw * 0.52f, 0.26f, 0.22f);
+                CreatePropBox(parent, "BistroCounterBase", new Vector3(worldW * 0.5f, 0.34f, cz), new Vector3(cw, 0.56f, 0.38f), RoomPalette.Hex("#6B4226"));
+                CreatePropBox(parent, "BistroCounterTop", new Vector3(worldW * 0.5f, 0.64f, cz), new Vector3(cw + 0.08f, 0.06f, 0.46f), RoomPalette.LobbyMarbleColor);
+                CreateEmissiveBox(parent, "BistroMenuGlow", new Vector3(worldW * 0.5f, 0.90f, worldH - 0.14f), new Vector3(cw * 0.70f, 0.22f, 0.04f), RoomPalette.Hex("#FFD89B"), 0.85f);
+            }
+
+            if (worldW >= 2.0f && worldH >= 2.0f)
+            {
+                Material lampShadeMat = CreateRegisteredLampShadeMaterial("BistroLampShade");
+                BuildGlobeLamp(parent, new Vector3(0.32f, RoomFloorTopY, worldH - 0.32f), lampShadeMat);
+                BuildGlobeLamp(parent, new Vector3(worldW - 0.32f, RoomFloorTopY, worldH - 0.32f), lampShadeMat);
+            }
+        }
+
+        private static void BuildElevatorProps(Transform parent, float worldW, float worldH)
+        {
+            Color steelDark = RoomPalette.Hex("#4B5563");
+            Color steelMid = RoomPalette.Hex("#7B8794");
+            Color steelBrushed = RoomPalette.Hex("#B4BDC7");
+            Color seamColor = RoomPalette.Hex("#1E242B");
+            Color indicatorCyan = RoomPalette.Hex("#38BDF8");
+
+            float shaftW = Mathf.Clamp(worldW - 0.30f, 0.68f, 1.80f);
+            float shaftD = Mathf.Clamp(worldH - 0.34f, 0.68f, 1.80f);
+            float cx = worldW * 0.5f;
+            float backZ = worldH - 0.22f - shaftD * 0.5f;
+            float frontZ = backZ - shaftD * 0.5f;
+            float h = 1.04f;
+            float baseY = RoomFloorTopY;
+
+            // Brushed steel shaft enclosure panels
+            CreatePropBox(parent, "ElevatorBack", new Vector3(cx, baseY + h * 0.5f, backZ + shaftD * 0.5f - 0.04f), new Vector3(shaftW, h, 0.08f), steelDark);
+            CreatePropBox(parent, "ElevatorSideL", new Vector3(cx - shaftW * 0.5f + 0.04f, baseY + h * 0.5f, backZ), new Vector3(0.08f, h, shaftD), steelMid);
+            CreatePropBox(parent, "ElevatorSideR", new Vector3(cx + shaftW * 0.5f - 0.04f, baseY + h * 0.5f, backZ), new Vector3(0.08f, h, shaftD), steelMid);
+            CreatePropBox(parent, "ElevatorFrameTop", new Vector3(cx, baseY + h - 0.08f, frontZ), new Vector3(shaftW + 0.06f, 0.16f, 0.11f), steelDark);
+            CreatePropBox(parent, "ElevatorThreshold", new Vector3(cx, baseY + 0.015f, frontZ), new Vector3(shaftW + 0.04f, 0.03f, 0.14f), steelBrushed);
+
+            // Twin metallic sliding doors + center seam
+            float leafW = shaftW * 0.41f;
+            float doorH = h - 0.20f;
+            CreatePropBox(parent, "ElevatorDoorL", new Vector3(cx - leafW * 0.52f, baseY + doorH * 0.5f + 0.03f, frontZ), new Vector3(leafW, doorH, 0.05f), steelBrushed);
+            CreatePropBox(parent, "ElevatorDoorR", new Vector3(cx + leafW * 0.52f, baseY + doorH * 0.5f + 0.03f, frontZ), new Vector3(leafW, doorH, 0.05f), steelBrushed);
+            CreatePropBox(parent, "ElevatorDoorSeam", new Vector3(cx, baseY + doorH * 0.5f + 0.03f, frontZ - 0.01f), new Vector3(0.025f, doorH, 0.06f), seamColor);
+
+            // Floor indicator bar & call button plate
+            CreateEmissiveBox(parent, "ElevatorFloorIndicator", new Vector3(cx, baseY + h - 0.08f, frontZ - 0.06f), new Vector3(Mathf.Min(0.46f, shaftW * 0.45f), 0.06f, 0.02f), indicatorCyan, 1.4f);
+            if (cx + shaftW * 0.5f + 0.08f < worldW - 0.06f)
+            {
+                float btnX = cx + shaftW * 0.5f + 0.07f;
+                CreatePropBox(parent, "CallPlate", new Vector3(btnX, baseY + 0.52f, frontZ - 0.02f), new Vector3(0.08f, 0.18f, 0.03f), steelDark);
+                CreateEmissiveBox(parent, "CallBtnUp", new Vector3(btnX, baseY + 0.55f, frontZ - 0.038f), new Vector3(0.03f, 0.03f, 0.01f), indicatorCyan, 1.2f);
+            }
+        }
+
+        private static void BuildSpaProps(Transform parent, float worldW, float worldH)
+        {
+            Color stoneBorder = RoomPalette.Hex("#E3DDD2");
+            Color stoneInner = RoomPalette.Hex("#C9C0B0");
+            Color waterColor = RoomPalette.Hex("#38B6C4");
+            Color waterRim = RoomPalette.Hex("#7BE0EC");
+            Color woodColor = RoomPalette.Hex("#9B724E");
+            Color towelColor = RoomPalette.Hex("#F8F6F2");
+
+            float baseY = RoomFloorTopY;
+            float poolW = Mathf.Clamp(worldW * 0.56f, 1.0f, 3.0f);
+            float poolD = Mathf.Clamp(worldH * 0.52f, 0.9f, 2.4f);
+            float poolX = worldW * 0.5f;
+            float poolZ = worldH * 0.56f;
+
+            // Warm stone raised coping border + serene turquoise plunge pool slab
+            RoomPalette.CreateSoftShadowDisc(parent, new Vector3(poolX, baseY + 0.008f, poolZ), poolW * 0.58f, poolD * 0.58f, 0.18f);
+            CreatePropBox(parent, "SpaPoolDeck", new Vector3(poolX, baseY + 0.07f, poolZ), new Vector3(poolW + 0.32f, 0.14f, poolD + 0.32f), stoneBorder);
+            CreatePropBox(parent, "SpaPoolLip", new Vector3(poolX, baseY + 0.145f, poolZ), new Vector3(poolW + 0.12f, 0.03f, poolD + 0.12f), stoneInner);
+            CreateBox(parent, "SpaWater", new Vector3(poolX, baseY + 0.155f, poolZ), new Vector3(poolW, 0.04f, poolD), RoomPalette.GetEmissiveOpaque(waterColor, waterRim, 0.28f));
+
+            // Submerged entry step on south side of pool
+            CreatePropBox(parent, "SpaStep", new Vector3(poolX, baseY + 0.06f, poolZ - poolD * 0.5f - 0.24f), new Vector3(Mathf.Min(0.85f, poolW * 0.55f), 0.10f, 0.24f), stoneBorder);
+
+            // Minimalist wooden lounge chairs flanking the pool when space allows
+            if (worldW >= 2.8f)
+            {
+                float[] lx = { 0.48f, worldW - 0.48f };
+                for (int i = 0; i < lx.Length; i++)
+                {
+                    float lz = Mathf.Max(0.55f, worldH * 0.28f);
+                    RoomPalette.CreateSoftShadowDisc(parent, new Vector3(lx[i], baseY + 0.008f, lz), 0.30f, 0.56f, 0.18f);
+                    CreatePropBox(parent, "LoungerFrame", new Vector3(lx[i], baseY + 0.14f, lz), new Vector3(0.46f, 0.12f, 0.96f), woodColor);
+                    CreatePropBox(parent, "LoungerPad", new Vector3(lx[i], baseY + 0.22f, lz), new Vector3(0.40f, 0.05f, 0.90f), towelColor);
+                    CreatePropBox(parent, "LoungerHead", new Vector3(lx[i], baseY + 0.29f, lz + 0.34f), new Vector3(0.32f, 0.09f, 0.18f), RoomPalette.Hex("#88D4DC"));
+                }
+            }
+
+            // Corner bamboo/planter accents
+            if (worldW >= 1.8f && worldH >= 1.8f)
+            {
+                BuildPottedPlant(parent, new Vector3(0.32f, baseY, worldH - 0.32f), 0.95f);
+                BuildPottedPlant(parent, new Vector3(worldW - 0.32f, baseY, worldH - 0.32f), 0.95f);
             }
         }
 
@@ -1906,6 +2036,10 @@ namespace Hotelium.Presentation.World
                     return "STAFF";
                 case RoomCategory.Restaurant:
                     return "CAFE";
+                case RoomCategory.Elevator:
+                    return "ELEV";
+                case RoomCategory.Spa:
+                    return "SPA";
                 default:
                     return room.Label ?? string.Empty;
             }

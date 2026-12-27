@@ -116,7 +116,9 @@ namespace Hotelium.Domain.Common
                     new RoomCategoryCostConfig { Category = RoomCategory.Reception, MinWidth = 3, MinHeight = 3, CostPerTile = 120m, FixtureKitCost = 1200m, UnlockTier = ProgressionTier.Tier1Startup },
                     new RoomCategoryCostConfig { Category = RoomCategory.HousekeepingRoom, MinWidth = 2, MinHeight = 3, CostPerTile = 100m, FixtureKitCost = 800m, UnlockTier = ProgressionTier.Tier1Startup },
                     new RoomCategoryCostConfig { Category = RoomCategory.StaffRoom, MinWidth = 3, MinHeight = 3, CostPerTile = 100m, FixtureKitCost = 1000m, UnlockTier = ProgressionTier.Tier1Startup },
-                    new RoomCategoryCostConfig { Category = RoomCategory.Restaurant, MinWidth = 5, MinHeight = 6, CostPerTile = 250m, FixtureKitCost = 8000m, UnlockTier = ProgressionTier.Tier4Upscale }
+                    new RoomCategoryCostConfig { Category = RoomCategory.Restaurant, MinWidth = 4, MinHeight = 4, CostPerTile = 220m, FixtureKitCost = 6500m, UnlockTier = ProgressionTier.Tier1Startup },
+                    new RoomCategoryCostConfig { Category = RoomCategory.Elevator, MinWidth = 2, MinHeight = 2, CostPerTile = 350m, FixtureKitCost = 4000m, UnlockTier = ProgressionTier.Tier1Startup },
+                    new RoomCategoryCostConfig { Category = RoomCategory.Spa, MinWidth = 4, MinHeight = 4, CostPerTile = 260m, FixtureKitCost = 9000m, UnlockTier = ProgressionTier.Tier1Startup }
                 },
                 RoomArchetypes = new List<RoomArchetypeConfig>
                 {
@@ -296,7 +298,17 @@ namespace Hotelium.Domain.Common
             RoomCategoryCostConfig? cfg = RoomCategoryCosts.FirstOrDefault(x => x.Category == category);
             if (cfg is null)
             {
-                throw new InvalidOperationException($"Missing RoomCategoryCostConfig for '{category}'.");
+                switch (category)
+                {
+                    case RoomCategory.Elevator:
+                        return new RoomCategoryCostConfig { Category = RoomCategory.Elevator, MinWidth = 2, MinHeight = 2, CostPerTile = 350m, FixtureKitCost = 4000m, UnlockTier = ProgressionTier.Tier1Startup };
+                    case RoomCategory.Spa:
+                        return new RoomCategoryCostConfig { Category = RoomCategory.Spa, MinWidth = 4, MinHeight = 4, CostPerTile = 260m, FixtureKitCost = 9000m, UnlockTier = ProgressionTier.Tier1Startup };
+                    case RoomCategory.Restaurant:
+                        return new RoomCategoryCostConfig { Category = RoomCategory.Restaurant, MinWidth = 4, MinHeight = 4, CostPerTile = 220m, FixtureKitCost = 6500m, UnlockTier = ProgressionTier.Tier1Startup };
+                    default:
+                        throw new InvalidOperationException($"Missing RoomCategoryCostConfig for '{category}'.");
+                }
             }
 
             return cfg;

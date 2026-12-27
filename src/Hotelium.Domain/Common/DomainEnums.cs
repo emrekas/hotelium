@@ -73,7 +73,28 @@ namespace Hotelium.Domain.Common
         GuestRoom = 2,
         HousekeepingRoom = 3,
         StaffRoom = 4,
-        Restaurant = 5
+        Restaurant = 5,
+        Elevator = 6,
+        Spa = 7
+    }
+
+    public enum ResearchCategory
+    {
+        Architecture = 0,
+        HotelConcepts = 1,
+        Amenities = 2,
+        Operations = 3,
+        GlobalExpansion = 4
+    }
+
+    public enum HotelConceptType
+    {
+        StandardCity = 0,
+        BoutiqueArt = 1,
+        BusinessHub = 2,
+        UrbanCapsule = 3,
+        WellnessResort = 4,
+        GrandFlagship = 5
     }
 
     public enum RoomArchetype

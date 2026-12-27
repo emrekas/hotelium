@@ -160,10 +160,10 @@ namespace Hotelium.Tests.Simulation
             var roomsClone = src.FloorGrid.Rooms.Select(r =>
                 PlacedRoom.Rehydrate(r.Id, r.Category, r.RoomTypeId, r.LinkedUnitId, r.Bounds,
                     r.Doors.ToList(), r.BuildCostPaid, r.IsConnectedToEntrance, r.IsConnectedToReception, r.WorkAnchorTile,
-                    r.InstalledFurnitureKeys.ToList())).ToList();
+                    r.InstalledFurnitureKeys.ToList(), r.FloorIndex)).ToList();
             var gridClone = FloorGrid.Rehydrate(
                 src.FloorGrid.Width, src.FloorGrid.Height, src.FloorGrid.ExpansionCount,
-                src.FloorGrid.EntranceTile, src.FloorGrid.TopologyVersion, roomsClone);
+                src.FloorGrid.EntranceTile, src.FloorGrid.TopologyVersion, roomsClone, src.FloorGrid.UnlockedFloors);
 
             var rtClone = src.RoomTypes.Select(rt =>
                 RoomType.Rehydrate(rt.Id, rt.ExternalRef, rt.Code, rt.Name, rt.Description, rt.Archetype,
@@ -284,7 +284,8 @@ namespace Hotelium.Tests.Simulation
                 new MarketingState(src.Marketing.ActiveTier), repClone,
                 new List<MarketEvent>(src.MarketEvents), simClone, guestAgentsClone,
                 incidentsClone, nightReportsClone, templatesClone,
-                rivalsClone, macroClone, complianceClone, mentorMissionsClone);
+                rivalsClone, macroClone, complianceClone, mentorMissionsClone,
+                src.Research.Clone(), src.Empire.Clone(), src.Decisions.Clone());
         }
     }
 }

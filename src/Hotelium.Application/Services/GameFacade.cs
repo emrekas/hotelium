@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -18,8 +21,10 @@ using Hotelium.Domain.Guests;
 using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Properties;
+using Hotelium.Domain.Research;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 using Hotelium.Simulation;
 using Hotelium.Simulation.Clock;
 using Hotelium.Simulation.State;
@@ -323,7 +328,8 @@ namespace Hotelium.Application.Services
                 command.Doors,
                 command.RoomTypeId,
                 command.WorkAnchorTile,
-                chargeCost: true);
+                chargeCost: true,
+                floorIndex: command.FloorIndex);
 
             DrainAndPublishEvents(engine);
 
@@ -1199,6 +1205,672 @@ namespace Hotelium.Application.Services
             return CommandResult.Ok();
         }
 
+        // ─────────────────────────────────────────────────────────────────────
+        // Tycoon Depth: Research, Multi-Floor, World Map Empire & Decisions
+        // ─────────────────────────────────────────────────────────────────────
+
+        public CommandResult StartResearch(string nodeId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.StartResearch(nodeId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "RESEARCH_START_FAILED", res.ErrorMessage ?? "Failed to start research.");
+            Journal.Record(engine.TotalGameMinutes, nameof(StartResearch), new StartResearchCommand(nodeId), result);
+            return result;
+        }
+
+        public CommandResult CancelResearch()
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.CancelResearch();
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "RESEARCH_CANCEL_FAILED", res.ErrorMessage ?? "Failed to cancel research.");
+            Journal.Record(engine.TotalGameMinutes, nameof(CancelResearch), new CancelResearchCommand(), result);
+            return result;
+        }
+
+        public CommandResult ConstructNewFloor()
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult<int> res = engine!.ConstructNewFloor();
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "FLOOR_CONSTRUCT_FAILED", res.ErrorMessage ?? "Failed to construct new floor.");
+            Journal.Record(engine.TotalGameMinutes, nameof(ConstructNewFloor), new ConstructNewFloorCommand(), result);
+            return result;
+        }
+
+        public CommandResult SetHotelConcept(HotelConceptType concept)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.SetHotelConcept(concept);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "CONCEPT_SET_FAILED", res.ErrorMessage ?? "Failed to set hotel concept.");
+            Journal.Record(engine.TotalGameMinutes, nameof(SetHotelConcept), new SetHotelConceptCommand(concept), result);
+            return result;
+        }
+
+        public CommandResult LaunchCountryHotel(string countryCode, string hotelName, HotelConceptType concept)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult<OwnedHotelBranch> res = engine!.LaunchCountryHotel(countryCode, hotelName, concept);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "LAUNCH_COUNTRY_FAILED", res.ErrorMessage ?? "Failed to launch country hotel.");
+            Journal.Record(engine.TotalGameMinutes, nameof(LaunchCountryHotel), new LaunchCountryHotelCommand(countryCode, hotelName, concept), result);
+            return result;
+        }
+
+        public CommandResult SwitchActiveHotel(string branchId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            if (string.IsNullOrWhiteSpace(branchId))
+            {
+                return CommandResult.Fail("BRANCH_NOT_FOUND", "Branch ID cannot be empty.");
+            }
+
+            SimulationWorld w = engine!.World;
+            OwnedHotelBranch outgoingBranch = w.Empire.EnsureStarterBranch(w.Hotel.Name);
+            OwnedHotelBranch? targetBranch = w.Empire.GetBranch(branchId);
+            if (targetBranch == null)
+            {
+                return CommandResult.Fail("BRANCH_NOT_FOUND", $"Branch '{branchId}' not found.");
+            }
+
+            if (string.Equals(outgoingBranch.BranchId, targetBranch.BranchId, StringComparison.Ordinal))
+            {
+                return CommandResult.Ok();
+            }
+
+            // Capture outgoing property state and sync summary metrics before switching.
+            SimulationWorldSnapshot exportSnap = engine.ExportSaveData();
+            outgoingBranch.Concept = w.Empire.ActiveConcept;
+            outgoingBranch.RoomCount = w.Units.Count;
+            outgoingBranch.UnlockedFloors = w.FloorGrid.UnlockedFloors;
+            outgoingBranch.StarRating = w.Reputation.StarRating;
+            outgoingBranch.SerializedPropertyStateJson = SerializeBranchState(exportSnap);
+
+            // Switch Empire active pointers BEFORE ReplaceActivePropertyForBranchSwitch so emitted event carries target branch.
+            w.Empire.SetActiveBranch(targetBranch.BranchId);
+
+            string ledgerCurrency = w.Ledger.CurrencyCode;
+            if (!string.IsNullOrWhiteSpace(targetBranch.SerializedPropertyStateJson))
+            {
+                BranchPropertyStateDto restored = DeserializeBranchState(targetBranch.SerializedPropertyStateJson!);
+                Hotel restoredHotel = SavePayloadMapper.RehydrateHotel(restored.Hotel);
+                FloorGrid restoredGrid = SavePayloadMapper.RehydrateFloorGrid(restored.FloorGrid, ledgerCurrency);
+                List<RoomType> restoredRoomTypes = SavePayloadMapper.RehydrateRoomTypes(restored.RoomTypes, ledgerCurrency);
+                List<Unit> restoredUnits = SavePayloadMapper.RehydrateUnits(restored.Units);
+                List<Guest> restoredGuests = SavePayloadMapper.RehydrateGuests(restored.Guests, ledgerCurrency);
+                List<Reservation> restoredReservations = SavePayloadMapper.RehydrateReservations(restored.Reservations, ledgerCurrency);
+                List<Stay> restoredStays = SavePayloadMapper.RehydrateStays(restored.Stays);
+                List<Employee> restoredEmployees = SavePayloadMapper.RehydrateEmployees(restored.Employees, ledgerCurrency);
+                List<OperationalTask> restoredTasks = SavePayloadMapper.RehydrateTasks(restored.Tasks);
+                List<GuestAgentSnapshot> restoredGuestAgentSnaps = SavePayloadMapper.RehydrateGuestAgents(restored.GuestAgents);
+                var restoredGuestAgents = new List<GuestAgent>(restoredGuestAgentSnaps.Count);
+                for (int i = 0; i < restoredGuestAgentSnaps.Count; i++)
+                {
+                    GuestAgentSnapshot ga = restoredGuestAgentSnaps[i];
+                    restoredGuestAgents.Add(GuestAgent.Rehydrate(
+                        ReservationId.From(ga.ReservationId),
+                        GuestId.From(ga.GuestId),
+                        ga.DisplayName,
+                        ga.Segment,
+                        ga.PartySize,
+                        ga.AssignedPlacedRoomId.HasValue ? PlacedRoomId.From(ga.AssignedPlacedRoomId.Value) : (PlacedRoomId?)null,
+                        ga.AssignedUnitId.HasValue ? UnitId.From(ga.AssignedUnitId.Value) : (UnitId?)null,
+                        ga.AssignedUnitNumber,
+                        ga.VisualState,
+                        new GridCoord(ga.CurrentTileX, ga.CurrentTileY),
+                        new GridCoord(ga.TargetTileX, ga.TargetTileY),
+                        ga.MoveProgress,
+                        ga.MoodScore,
+                        ga.StayNights,
+                        ga.NightlyRate,
+                        ga.StateTimerMinutes,
+                        ga.WanderCooldownMinutes));
+                }
+                List<HotelIncident> restoredIncidents = SavePayloadMapper.RehydrateIncidents(restored.Incidents);
+                List<RivalHotelState> restoredRivals = SavePayloadMapper.RehydrateRivals(restored.Rivals);
+
+                engine.ReplaceActivePropertyForBranchSwitch(
+                    restoredHotel,
+                    restoredGrid,
+                    restoredRoomTypes,
+                    restoredUnits,
+                    restoredEmployees,
+                    restoredRivals,
+                    restoredGuests,
+                    restoredReservations,
+                    restoredStays,
+                    restoredTasks,
+                    restoredGuestAgents,
+                    restoredIncidents);
+            }
+            else
+            {
+                CountryDefinition country = CountryMarketCatalog.GetOrDefault(targetBranch.CountryCode);
+                BalanceConfig cfg = engine.Config;
+
+                var newHotel = new Hotel(
+                    HotelId.From(GameSessionFactory.CreateDeterministicGuid($"branch|{targetBranch.BranchId}|{country.CountryCode}|{_lastSeed}")),
+                    null,
+                    string.IsNullOrWhiteSpace(targetBranch.HotelName) ? $"{country.CityName} Hotel" : targetBranch.HotelName,
+                    $"{country.CityName}, {country.CountryName} branch ({country.ChallengeTitle})",
+                    new AddressInfo($"{country.CityName} Main Blvd", null, string.Empty, country.CityName, null, country.CountryCode),
+                    w.Hotel.TimeZone,
+                    ledgerCurrency,
+                    w.Hotel.CheckInTime,
+                    w.Hotel.CheckOutTime,
+                    w.Hotel.IsTestProperty,
+                    w.Hotel.ImportedAtUtc,
+                    PropertyStartMode.EmptyGridWithStarterStub,
+                    w.Hotel.Difficulty);
+
+                var newGrid = new FloorGrid(
+                    cfg.DefaultGridWidth,
+                    cfg.DefaultGridHeight,
+                    new GridCoord(cfg.DefaultEntranceX, cfg.DefaultEntranceY),
+                    unlockedFloors: 1);
+
+                var newRoomTypes = new List<RoomType>(w.SortedRoomTypes.Count);
+                for (int i = 0; i < w.SortedRoomTypes.Count; i++)
+                {
+                    RoomType src = w.SortedRoomTypes[i];
+                    decimal adjustedBase = decimal.Round(src.BaseNightlyPrice.Amount * (decimal)country.AdrMultiplier, 2, MidpointRounding.AwayFromZero);
+                    decimal adjustedRate = decimal.Round(src.PlayerNightlyRate.Amount * (decimal)country.AdrMultiplier, 2, MidpointRounding.AwayFromZero);
+                    newRoomTypes.Add(RoomType.Rehydrate(
+                        RoomTypeId.From(GameSessionFactory.CreateDeterministicGuid($"branch_rt|{targetBranch.BranchId}|{src.Code}")),
+                        null,
+                        src.Code,
+                        src.Name,
+                        src.Description,
+                        src.Archetype,
+                        src.MaxOccupancy,
+                        src.Rank,
+                        src.MinSize,
+                        src.CostPerTile,
+                        src.FixtureKitCost,
+                        Money.Of(Math.Max(1m, adjustedBase), ledgerCurrency),
+                        Money.Of(Math.Max(1m, adjustedRate), ledgerCurrency),
+                        src.BaseQuality,
+                        src.UnlockTier,
+                        src.IsUnlocked,
+                        0,
+                        src.AttributeTags));
+                }
+
+                var newUnits = new List<Unit>();
+                int unitSeq = 101;
+                for (int i = 0; i < newRoomTypes.Count; i++)
+                {
+                    RoomType rt = newRoomTypes[i];
+                    if (!rt.IsUnlocked) continue;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        string unitNumber = $"{unitSeq++}";
+                        newUnits.Add(new Unit(
+                            UnitId.From(GameSessionFactory.CreateDeterministicGuid($"branch_unit|{targetBranch.BranchId}|{unitNumber}")),
+                            null,
+                            unitNumber,
+                            rt.Id,
+                            rt.MaxOccupancy,
+                            rt.AttributeTags));
+                    }
+                }
+
+                engine.ReplaceActivePropertyForBranchSwitch(
+                    newHotel,
+                    newGrid,
+                    newRoomTypes,
+                    newUnits,
+                    Array.Empty<Employee>(),
+                    Array.Empty<RivalHotelState>());
+
+                Hotelium.Simulation.Systems.RivalCompetitionSystem.SeedRivalsForCountry(engine.World, country.CountryCode);
+                AutoPlacer.PlaceStarterStub(engine, chargeCost: false);
+                engine.SeedStarterTeam();
+
+                targetBranch.RoomCount = engine.World.Units.Count;
+                targetBranch.UnlockedFloors = engine.World.FloorGrid.UnlockedFloors;
+            }
+
+            _buildUndoStack.Clear();
+            DrainAndPublishEvents(engine);
+
+            var ok = CommandResult.Ok();
+            Journal.Record(engine.TotalGameMinutes, nameof(SwitchActiveHotel), new SwitchActiveHotelCommand(branchId), ok);
+            return ok;
+        }
+
+        public CommandResult UpgradeBranchHotel(string branchId)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.UpgradeBranchHotel(branchId);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "BRANCH_UPGRADE_FAILED", res.ErrorMessage ?? "Failed to upgrade branch hotel.");
+            Journal.Record(engine.TotalGameMinutes, nameof(UpgradeBranchHotel), new UpgradeBranchHotelCommand(branchId), result);
+            return result;
+        }
+
+        public CommandResult ResolveExecutiveDecision(string decisionId, int optionIndex)
+        {
+            if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
+            {
+                return guardErr!;
+            }
+
+            DomainResult res = engine!.ResolveExecutiveDecision(decisionId, optionIndex);
+            DrainAndPublishEvents(engine);
+            CommandResult result = res.IsSuccess
+                ? CommandResult.Ok()
+                : CommandResult.Fail(res.ErrorCode ?? "DECISION_RESOLVE_FAILED", res.ErrorMessage ?? "Failed to resolve decision.");
+            Journal.Record(engine.TotalGameMinutes, nameof(ResolveExecutiveDecision), new ResolveExecutiveDecisionCommand(decisionId, optionIndex), result);
+            return result;
+        }
+
+        public ResearchViewDto GetResearchView()
+        {
+            if (_engine == null)
+            {
+                return new ResearchViewDto();
+            }
+
+            SimulationWorld w = _engine.World;
+            ResearchState rs = w.Research;
+            decimal cash = w.Ledger.CurrentBalance.Amount;
+            IReadOnlyList<ResearchNodeDefinition> allNodes = ResearchCatalog.All;
+
+            var nodeDtos = new List<ResearchNodeDto>(allNodes.Count);
+            int completedCount = 0;
+            for (int i = 0; i < allNodes.Count; i++)
+            {
+                ResearchNodeDefinition def = allNodes[i];
+                bool completed = rs.IsCompleted(def.Id);
+                if (completed) completedCount++;
+
+                bool inProgress = string.Equals(rs.ActiveNodeId, def.Id, StringComparison.Ordinal);
+                bool prereqsMet = true;
+                for (int p = 0; p < def.PrerequisiteIds.Length; p++)
+                {
+                    if (!rs.IsCompleted(def.PrerequisiteIds[p]))
+                    {
+                        prereqsMet = false;
+                        break;
+                    }
+                }
+
+                nodeDtos.Add(new ResearchNodeDto
+                {
+                    Id = def.Id,
+                    Name = def.Name,
+                    Description = def.Description,
+                    Category = def.Category,
+                    Cost = def.Cost,
+                    DaysRequired = def.DaysRequired,
+                    PrerequisiteIds = def.PrerequisiteIds,
+                    UnlockSummary = def.UnlockSummary,
+                    IsCompleted = completed,
+                    IsInProgress = inProgress,
+                    PrerequisitesMet = prereqsMet,
+                    CanAfford = cash >= def.Cost,
+                    ProgressDays = inProgress ? rs.ActiveDaysProgress : (completed ? def.DaysRequired : 0)
+                });
+            }
+
+            List<HotelConceptDto> conceptDtos = BuildConceptDtos(w);
+            ResearchNodeDefinition? activeDef = !string.IsNullOrEmpty(rs.ActiveNodeId)
+                ? ResearchCatalog.GetById(rs.ActiveNodeId)
+                : null;
+
+            return new ResearchViewDto
+            {
+                CompletedCount = completedCount,
+                TotalCount = allNodes.Count,
+                ActiveNodeId = rs.ActiveNodeId,
+                ActiveNodeName = activeDef?.Name,
+                ActiveNodeDescription = activeDef?.Description,
+                ActiveProgressDays = rs.ActiveDaysProgress,
+                ActiveRequiredDays = rs.ActiveDaysRequired,
+                ActiveConcept = w.Empire.ActiveConcept,
+                Nodes = nodeDtos,
+                Concepts = conceptDtos
+            };
+        }
+
+        public WorldMapViewDto GetWorldMapView()
+        {
+            if (_engine == null)
+            {
+                return new WorldMapViewDto();
+            }
+
+            SimulationWorld w = _engine.World;
+            w.Empire.EnsureStarterBranch(w.Hotel.Name);
+            CountryDefinition activeCountry = CountryMarketCatalog.GetOrDefault(w.Empire.ActiveCountryCode);
+            HotelConceptDefinition activeConcept = HotelConceptCatalog.Get(w.Empire.ActiveConcept);
+
+            var branchByCountry = new Dictionary<string, OwnedHotelBranch>(StringComparer.OrdinalIgnoreCase);
+            var branchDtos = new List<OwnedHotelBranchDto>(w.Empire.Branches.Count);
+            for (int i = 0; i < w.Empire.Branches.Count; i++)
+            {
+                OwnedHotelBranch b = w.Empire.Branches[i];
+                if (!branchByCountry.ContainsKey(b.CountryCode))
+                {
+                    branchByCountry[b.CountryCode] = b;
+                }
+
+                CountryDefinition bc = CountryMarketCatalog.GetOrDefault(b.CountryCode);
+                HotelConceptDefinition bConcept = HotelConceptCatalog.Get(b.Concept);
+                bool isActive = string.Equals(b.BranchId, w.Empire.ActiveBranchId, StringComparison.Ordinal);
+
+                branchDtos.Add(new OwnedHotelBranchDto
+                {
+                    BranchId = b.BranchId,
+                    HotelName = b.HotelName,
+                    CountryCode = b.CountryCode,
+                    CityName = bc.CityName,
+                    Concept = b.Concept,
+                    ConceptName = bConcept.DisplayName,
+                    Level = b.Level,
+                    MaxLevel = 5,
+                    RoomCount = isActive ? w.Units.Count : b.RoomCount,
+                    UnlockedFloors = isActive ? w.FloorGrid.UnlockedFloors : b.UnlockedFloors,
+                    StarRating = isActive ? w.Reputation.StarRating : b.StarRating,
+                    EstimatedDailyRevenue = b.EstimatedDailyRevenue,
+                    EstimatedDailyProfit = b.EstimatedDailyProfit,
+                    MarketSharePercent = b.MarketSharePercent,
+                    UpgradeCost = b.Level < 5 ? 15000m * b.Level : 0m,
+                    IsActive = isActive
+                });
+            }
+
+            IReadOnlyList<CountryDefinition> allCountries = CountryMarketCatalog.All;
+            var countryDtos = new List<CountryMarketDto>(allCountries.Count);
+            for (int i = 0; i < allCountries.Count; i++)
+            {
+                CountryDefinition c = allCountries[i];
+                bool unlocked = string.IsNullOrEmpty(c.RequiredResearchId) || w.Research.IsCompleted(c.RequiredResearchId);
+                bool owned = branchByCountry.TryGetValue(c.CountryCode, out OwnedHotelBranch? ownedBranch);
+                bool isActive = string.Equals(c.CountryCode, w.Empire.ActiveCountryCode, StringComparison.OrdinalIgnoreCase);
+                ResearchNodeDefinition? reqDef = !string.IsNullOrEmpty(c.RequiredResearchId)
+                    ? ResearchCatalog.GetById(c.RequiredResearchId)
+                    : null;
+
+                var rivalDtos = new List<CountryRivalPreviewDto>(c.Rivals.Length);
+                for (int r = 0; r < c.Rivals.Length; r++)
+                {
+                    CountryRivalTemplate rt = c.Rivals[r];
+                    rivalDtos.Add(new CountryRivalPreviewDto
+                    {
+                        Id = rt.Id,
+                        Name = rt.Name,
+                        Archetype = rt.Archetype,
+                        BaseRate = rt.BaseRate,
+                        QualityScore = rt.QualityScore
+                    });
+                }
+
+                countryDtos.Add(new CountryMarketDto
+                {
+                    CountryCode = c.CountryCode,
+                    CountryName = c.CountryName,
+                    CityName = c.CityName,
+                    CurrencyCode = c.CurrencyCode,
+                    MapX = c.MapX,
+                    MapY = c.MapY,
+                    RequiredResearchId = c.RequiredResearchId,
+                    RequiredResearchName = reqDef?.Name,
+                    IsUnlocked = unlocked,
+                    IsOwned = owned,
+                    IsActive = isActive,
+                    OwnedBranchId = ownedBranch?.BranchId,
+                    LandAcquisitionCost = c.LandAcquisitionCost,
+                    DemandMultiplier = c.DemandMultiplier,
+                    AdrMultiplier = c.AdrMultiplier,
+                    WageMultiplier = c.WageMultiplier,
+                    BuildCostMultiplier = c.BuildCostMultiplier,
+                    ChallengeTitle = c.ChallengeTitle,
+                    ChallengeDescription = c.ChallengeDescription,
+                    PrimarySegmentsSummary = c.PrimarySegmentsSummary,
+                    Rivals = rivalDtos
+                });
+            }
+
+            List<HotelConceptDto> allConcepts = BuildConceptDtos(w);
+            var unlockedConcepts = new List<HotelConceptDto>(allConcepts.Count);
+            for (int i = 0; i < allConcepts.Count; i++)
+            {
+                if (allConcepts[i].IsUnlocked)
+                {
+                    unlockedConcepts.Add(allConcepts[i]);
+                }
+            }
+
+            return new WorldMapViewDto
+            {
+                ActiveBranchId = w.Empire.ActiveBranchId,
+                ActiveCountryCode = w.Empire.ActiveCountryCode,
+                ActiveCityName = activeCountry.CityName,
+                ActiveConceptName = activeConcept.DisplayName,
+                OwnedHotelsCount = w.Empire.Branches.Count,
+                TotalEmpireDailyProfit = w.Empire.TotalEmpireDailyProfitLastDay,
+                GlobalCash = w.Ledger.CurrentBalance.Amount,
+                Countries = countryDtos,
+                Branches = branchDtos,
+                UnlockedConcepts = unlockedConcepts
+            };
+        }
+
+        public IReadOnlyList<ExecutiveDecisionDto> GetExecutiveDecisionsView()
+        {
+            if (_engine == null)
+            {
+                return Array.Empty<ExecutiveDecisionDto>();
+            }
+
+            SimulationWorld w = _engine.World;
+            int dayIndex = _engine.Clock.DayIndex;
+            decimal cash = w.Ledger.CurrentBalance.Amount;
+            List<ExecutiveDecisionItem> pending = w.Decisions.GetPendingDecisions();
+            var list = new List<ExecutiveDecisionDto>(pending.Count);
+
+            for (int i = 0; i < pending.Count; i++)
+            {
+                ExecutiveDecisionItem item = pending[i];
+                var opts = new List<ExecutiveDecisionOptionDto>(item.Options.Count);
+                for (int o = 0; o < item.Options.Count; o++)
+                {
+                    ExecutiveDecisionOption opt = item.Options[o];
+                    bool canAfford = opt.CashDelta >= 0m || cash >= -opt.CashDelta;
+                    opts.Add(new ExecutiveDecisionOptionDto
+                    {
+                        OptionIndex = opt.OptionIndex,
+                        Label = opt.Label,
+                        EffectSummary = opt.EffectSummary,
+                        CashDelta = opt.CashDelta,
+                        CanAfford = canAfford
+                    });
+                }
+
+                list.Add(new ExecutiveDecisionDto
+                {
+                    Id = item.Id,
+                    Title = item.Title,
+                    Description = item.Description,
+                    CategoryTag = item.CategoryTag,
+                    SpawnedOnDay = item.SpawnedOnDay,
+                    ExpiresOnDay = item.ExpiresOnDay,
+                    DaysRemaining = Math.Max(0, item.ExpiresOnDay - dayIndex),
+                    Options = opts
+                });
+            }
+
+            return list;
+        }
+
+        private static List<HotelConceptDto> BuildConceptDtos(SimulationWorld w)
+        {
+            IReadOnlyList<HotelConceptDefinition> all = HotelConceptCatalog.All;
+            var list = new List<HotelConceptDto>(all.Count);
+            for (int i = 0; i < all.Count; i++)
+            {
+                HotelConceptDefinition def = all[i];
+                bool unlocked = string.IsNullOrEmpty(def.RequiredResearchId) || w.Research.IsCompleted(def.RequiredResearchId);
+                list.Add(new HotelConceptDto
+                {
+                    Concept = def.Concept,
+                    DisplayName = def.DisplayName,
+                    RequiredResearchId = def.RequiredResearchId,
+                    IsUnlocked = unlocked,
+                    IsActive = w.Empire.ActiveConcept == def.Concept,
+                    DemandMultiplier = def.DemandMultiplier,
+                    AdrMultiplier = def.AdrMultiplier,
+                    BuildCostMultiplier = def.BuildCostMultiplier,
+                    UpkeepMultiplier = def.UpkeepMultiplier,
+                    SatisfactionBonus = def.SatisfactionBonus,
+                    Summary = def.Summary
+                });
+            }
+
+            return list;
+        }
+
+        private static (decimal Cost, string? RequiredResearchId, bool ResearchUnlocked) GetNextFloorInfo(FloorGrid grid, ResearchState research)
+        {
+            if (grid.UnlockedFloors >= FloorGrid.MaxFloors)
+            {
+                return (0m, null, false);
+            }
+
+            decimal cost;
+            string reqId;
+            switch (grid.UnlockedFloors)
+            {
+                case 1:
+                    reqId = "arch_floor_2";
+                    cost = 18000m;
+                    break;
+                case 2:
+                    reqId = "arch_floor_3";
+                    cost = 32000m;
+                    break;
+                case 3:
+                    reqId = "arch_floor_4_5";
+                    cost = 50000m;
+                    break;
+                default:
+                    reqId = "arch_floor_4_5";
+                    cost = 75000m;
+                    break;
+            }
+
+            return (cost, reqId, research.IsCompleted(reqId));
+        }
+
+        [DataContract]
+        private sealed class BranchPropertyStateDto
+        {
+            [DataMember] public HotelSaveData Hotel { get; set; } = new HotelSaveData();
+            [DataMember] public string ImportedAtUtcIso { get; set; } = string.Empty;
+            [DataMember] public FloorGridSaveData FloorGrid { get; set; } = new FloorGridSaveData();
+            [DataMember] public List<RoomTypeSaveData> RoomTypes { get; set; } = new List<RoomTypeSaveData>();
+            [DataMember] public List<UnitSaveData> Units { get; set; } = new List<UnitSaveData>();
+            [DataMember] public List<GuestSaveData> Guests { get; set; } = new List<GuestSaveData>();
+            [DataMember] public List<ReservationSaveData> Reservations { get; set; } = new List<ReservationSaveData>();
+            [DataMember] public List<StaySaveData> Stays { get; set; } = new List<StaySaveData>();
+            [DataMember] public List<EmployeeSaveData> Employees { get; set; } = new List<EmployeeSaveData>();
+            [DataMember] public List<OperationalTaskSaveData> Tasks { get; set; } = new List<OperationalTaskSaveData>();
+            [DataMember] public List<GuestAgentSaveData> GuestAgents { get; set; } = new List<GuestAgentSaveData>();
+            [DataMember] public List<HotelIncidentSaveData> Incidents { get; set; } = new List<HotelIncidentSaveData>();
+            [DataMember] public List<RivalHotelSaveData> Rivals { get; set; } = new List<RivalHotelSaveData>();
+        }
+
+        private static string SerializeBranchState(SimulationWorldSnapshot snap)
+        {
+            HotelSaveData hotelDto = SavePayloadMapper.MapHotel(snap.Hotel);
+            string importedIso = hotelDto.ImportedAtUtc.ToString("O", CultureInfo.InvariantCulture);
+            hotelDto.ImportedAtUtc = default;
+
+            var dto = new BranchPropertyStateDto
+            {
+                Hotel = hotelDto,
+                ImportedAtUtcIso = importedIso,
+                FloorGrid = SavePayloadMapper.MapFloorGrid(snap.FloorGrid),
+                RoomTypes = SavePayloadMapper.MapRoomTypes(snap.RoomTypes),
+                Units = SavePayloadMapper.MapUnits(snap.Units),
+                Guests = SavePayloadMapper.MapGuests(snap.Guests),
+                Reservations = SavePayloadMapper.MapReservations(snap.Reservations),
+                Stays = SavePayloadMapper.MapStays(snap.Stays),
+                Employees = SavePayloadMapper.MapEmployees(snap.Employees),
+                Tasks = SavePayloadMapper.MapTasks(snap.Tasks),
+                GuestAgents = SavePayloadMapper.MapGuestAgents(snap.GuestAgents),
+                Incidents = SavePayloadMapper.MapIncidents(snap.Incidents),
+                Rivals = SavePayloadMapper.MapRivals(snap.Rivals)
+            };
+
+            var serializer = new DataContractJsonSerializer(typeof(BranchPropertyStateDto));
+            using (var ms = new MemoryStream())
+            {
+                serializer.WriteObject(ms, dto);
+                return Encoding.UTF8.GetString(ms.ToArray());
+            }
+        }
+
+        private static BranchPropertyStateDto DeserializeBranchState(string json)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            var serializer = new DataContractJsonSerializer(typeof(BranchPropertyStateDto));
+            using (var ms = new MemoryStream(bytes))
+            {
+                var dto = (BranchPropertyStateDto)serializer.ReadObject(ms)!;
+                if (!string.IsNullOrWhiteSpace(dto.ImportedAtUtcIso) &&
+                    DateTimeOffset.TryParse(dto.ImportedAtUtcIso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed))
+                {
+                    dto.Hotel.ImportedAtUtc = parsed;
+                }
+                return dto;
+            }
+        }
+
         public CommandResult RefreshCandidates(bool chargeFee = true)
         {
             if (!TryRequireMutableEngine(out SimulationEngine? engine, out CommandResult? guardErr))
@@ -1702,7 +2374,22 @@ namespace Hotelium.Application.Services
                 NextInspectionDayNumber = w.Compliance.NextInspectionDayIndex + 1,
                 UnresolvedViolationCount = w.Compliance.UnresolvedViolationCount,
                 CrisisRecoveryActive = crisisActive,
-                CrisisRecoveryDaysRemaining = crisisDaysLeft
+                CrisisRecoveryDaysRemaining = crisisDaysLeft,
+                ActiveResearchName = !string.IsNullOrEmpty(w.Research.ActiveNodeId)
+                    ? ResearchCatalog.GetById(w.Research.ActiveNodeId)?.Name
+                    : null,
+                ActiveResearchProgressDays = w.Research.ActiveDaysProgress,
+                ActiveResearchRequiredDays = w.Research.ActiveDaysRequired,
+                CompletedResearchCount = w.Research.CompletedNodeIds.Count,
+                TotalResearchCount = ResearchCatalog.All.Count,
+                ActiveCountryCode = w.Empire.ActiveCountryCode,
+                ActiveCountryName = CountryMarketCatalog.GetOrDefault(w.Empire.ActiveCountryCode).CountryName,
+                ActiveCityName = CountryMarketCatalog.GetOrDefault(w.Empire.ActiveCountryCode).CityName,
+                ActiveConceptName = HotelConceptCatalog.Get(w.Empire.ActiveConcept).DisplayName,
+                OwnedHotelsCount = Math.Max(1, w.Empire.Branches.Count),
+                EmpireDailyProfit = w.Empire.TotalEmpireDailyProfitLastDay,
+                PendingDecisionsCount = w.Decisions.GetPendingDecisions().Count,
+                UnlockedFloors = w.FloorGrid.UnlockedFloors
             };
         }
 
@@ -1726,6 +2413,8 @@ namespace Hotelium.Application.Services
             bool canExpand = (int)w.Hotel.CurrentTier >= (int)ProgressionTier.Tier3CityHotel &&
                              w.Ledger.CurrentBalance.Amount >= cfg.Tier3ExpandCost;
 
+            var nextFloor = GetNextFloorInfo(g, w.Research);
+
             return new FloorGridReadModel
             {
                 Width = g.Width,
@@ -1738,6 +2427,11 @@ namespace Hotelium.Application.Services
                 ExpandCost = cfg.Tier3ExpandCost,
                 ExpandAddWidth = cfg.Tier3ExpandWidth,
                 ExpandAddHeight = cfg.Tier3ExpandHeight,
+                UnlockedFloors = g.UnlockedFloors,
+                MaxFloors = FloorGrid.MaxFloors,
+                NextFloorCost = nextFloor.Cost,
+                NextFloorRequiredResearchId = nextFloor.RequiredResearchId,
+                NextFloorResearchUnlocked = nextFloor.ResearchUnlocked,
                 Rooms = rooms
             };
         }
@@ -2927,7 +3621,8 @@ namespace Hotelium.Application.Services
                 RenovationQuote = unit != null
                     ? SimulationEngine.ComputeRenovationQuote(cfg, cfg.GetDifficultyPreset(w.Hotel.Difficulty), unit, currentDayIndex)
                     : 0m,
-                IsRenovationBoostActive = unit != null && currentDayIndex < unit.RenovatedUntilDay
+                IsRenovationBoostActive = unit != null && currentDayIndex < unit.RenovatedUntilDay,
+                FloorIndex = r.FloorIndex
             };
         }
 

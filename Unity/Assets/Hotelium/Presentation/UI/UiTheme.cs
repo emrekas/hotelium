@@ -62,6 +62,10 @@ namespace Hotelium.Presentation.UI
         public static readonly Color CatReviewsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
         public static readonly Color CatGoals = new Color(0.957f, 0.447f, 0.569f, 1.0f);
         public static readonly Color CatGoalsBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatResearch = new Color(0.220f, 0.741f, 0.973f, 1.0f);
+        public static readonly Color CatResearchBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
+        public static readonly Color CatWorld = new Color(0.204f, 0.827f, 0.600f, 1.0f);
+        public static readonly Color CatWorldBg = new Color(0.149f, 0.173f, 0.208f, 1.0f);
         public static readonly Color BtnDisabled = new Color(0.106f, 0.122f, 0.145f, 0.75f);
 
         // Semantic statuses (Big Ambitions emerald #1CC95B, gold #D9A441, crimson #F23D3D)
@@ -413,6 +417,8 @@ namespace Hotelium.Presentation.UI
                 case RoomCategory.HousekeepingRoom: return "Housekeeping";
                 case RoomCategory.StaffRoom: return "Staff Room";
                 case RoomCategory.Restaurant: return "Restaurant";
+                case RoomCategory.Elevator: return "Elevator";
+                case RoomCategory.Spa: return "Spa";
                 default: return category.ToString();
             }
         }

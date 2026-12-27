@@ -7,6 +7,7 @@ using Hotelium.Domain.Market;
 using Hotelium.Domain.Operations;
 using Hotelium.Domain.Reservations;
 using Hotelium.Domain.Rooms;
+using Hotelium.Domain.World;
 
 namespace Hotelium.Simulation.Systems
 {
@@ -106,7 +107,24 @@ namespace Hotelium.Simulation.Systems
                 rec.Stay.CompleteCheckOut(context.CurrentGameMinute, breakdown, cfg.SatisfactionWeights);
                 float baseScore = rec.Stay.FinalSatisfactionScore ?? 50f;
                 float incidentDelta = SumIncidentEventDeltas(rec.Reservation);
-                float stayScore = Clamp0100(baseScore + incidentDelta);
+
+                float bonusDelta = 0f;
+                if (world.FloorGrid.HasConnectedRoomOfCategory(RoomCategory.Restaurant)) bonusDelta += 4f;
+                if (world.FloorGrid.HasConnectedRoomOfCategory(RoomCategory.Spa)) bonusDelta += 5f;
+                if (world.Research.IsCompleted("amenity_vip_concierge")) bonusDelta += 8f;
+
+                CountryDefinition activeCountry = CountryMarketCatalog.GetOrDefault(world.Empire.ActiveCountryCode);
+                HotelConceptDefinition activeConcept = HotelConceptCatalog.Get(world.Empire.ActiveConcept);
+                bonusDelta += activeConcept.SatisfactionBonus;
+
+                // Apply country cleanliness expectation sensitivity (e.g., CH 1.25x, JP 1.35x).
+                if (activeCountry.CleanlinessWeightMultiplier > 1.0f && breakdown.Cleanliness < 80f)
+                {
+                    float extraCleanPenalty = (80f - breakdown.Cleanliness) * (activeCountry.CleanlinessWeightMultiplier - 1.0f) * cfg.SatisfactionWeights.Cleanliness;
+                    bonusDelta -= extraCleanPenalty;
+                }
+
+                float stayScore = Clamp0100(baseScore + incidentDelta + bonusDelta);
 
                 float oldRep = world.Reputation.Score;
                 float normalNewRep = world.Reputation.ApplyStayScore(stayScore, cfg.ReputationEmaNewWeight);
