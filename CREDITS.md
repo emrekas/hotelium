@@ -42,15 +42,6 @@ Thank you for playing. This file acknowledges the third-party tools, libraries, 
   - **Nager.Date** (dateapi.info) — Public holiday calendar concepts.
   Neither service is affiliated with this game, and no live API calls to these services are made at runtime in offline play. The inspiration remains purely conceptual; all simulation logic is implemented in-house.
 
-## Future Asset Slots (Optional)
-
-This section is reserved for any future third-party content that may be added under permissive open licenses, such as:
-- **CC0 (Public Domain)** assets from the Kenney.nl asset library.
-- **OFL (SIL Open Font License 1.1)** fonts.
-- **QAL (Quaternius Asset License)** compatible assets.
-
-If such content is added, full attribution and license text will be provided in this file.
-
 ---
 
 *This game is a work of fiction. Any resemblance to actual persons, living or dead, or actual hotel management practices is coincidental.*

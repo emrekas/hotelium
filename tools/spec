@@ -2,9 +2,11 @@
 """spec - compact lookups over the generated API docs (docs/api). Never reads the raw specs
 unless --depth is given (then the specs are parsed in-process to re-render; nothing is dumped raw).
 
+  spec services                                  list services with op counts
+  spec list <svc>                                list operations for a service
   spec search <terms> [--ops|--schemas] [-n N]   ranked one-line hits (max 10)
-  spec op <operationId|svc/opId> [--depth N]     operation card
-  spec schema <Name|svc/Name> [--depth N]        schema card
+  spec op <operationId|svc/opId> [--depth N] [--brief]   operation card
+  spec schema <Name|svc/Name> [--depth N] [--brief]      schema card
   spec uses <SchemaName>                         operations that use it (direct + through nesting)
   spec needs <operationId>                       operations that can supply its required ids
   spec path <opA> <opB>                          shortest call chain through data-flow edges
@@ -135,6 +137,83 @@ def read_doc(rel):
 
 # ----------------------------------------------------------------------------- commands
 
+def strip_prose(text):
+    """Drop prose descriptions; keep headers, signatures, field bullets (sans desc), status lines, tables."""
+    out = []
+    in_header = True
+    section = ""
+    for line in text.rstrip("\n").split("\n"):
+        s = line.strip()
+        if not s:
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        if s.startswith("#"):
+            in_header = s.startswith("# ")
+            section = s.lstrip("#").strip().lower()
+            out.append(line)
+            continue
+        if s.startswith("|"):
+            out.append(line)
+            continue
+        if in_header:
+            if (re.match(r"^\S+\s+\|\s+service:", s)
+                    or s.startswith(("Auth:", "type:", "enum:", "Example:", "Used by", "Nested in:",
+                                     "Reaches ", "Related:", "standard:", "custom:"))):
+                out.append(line)
+            continue
+        if s.startswith(("standard:", "custom:", "Related:", "Example:", "Used by", "Nested in:", "Reaches ")):
+            out.append(line)
+            continue
+        if section == "responses":
+            if re.match(r"^\d{3}\b", s):
+                out.append(line)
+                continue
+        m = re.match(r"^(\s*-\s+\S+\s+\((?:[^()]|\([^()]*\))*\)(?:(?!\s+-\s+).)*?)\s+-\s+.*$", line)
+        if m:
+            out.append(m.group(1).rstrip())
+            continue
+        if re.match(r"^\s*-\s+", line):
+            out.append(line)
+    return "\n".join(out).strip() + "\n"
+
+
+def cmd_services(g, _a):
+    counts = collections.Counter()
+    tags = collections.defaultdict(set)
+    kinds = collections.defaultdict(collections.Counter)
+    for o in g.ops.values():
+        svc = o["service"]
+        counts[svc] += 1
+        tags[svc].add(o["tag"])
+        kinds[svc][o.get("kind", "")] += 1
+    print(f"{'service':<14}{'ops':>5}{'tags':>6}{'R':>5}{'W':>5}{'D':>5}  file")
+    for svc in sorted(counts):
+        k = kinds[svc]
+        print(f"{svc:<14}{counts[svc]:>5}{len(tags[svc]):>6}{k['read']:>5}{k['write']:>5}{k['destructive']:>5}  docs/api/index/{svc}.md")
+
+
+def cmd_list(g, a):
+    svcs = sorted({o["service"] for o in g.ops.values()})
+    target = next((s for s in svcs if s.lower() == a.service.lower()), None)
+    if not target:
+        sys.exit(f"no service '{a.service}'. Available: {', '.join(svcs)}")
+    by_tag = collections.defaultdict(list)
+    for key, o in g.ops.items():
+        if o["service"] == target:
+            by_tag[o["tag"]].append((key, o))
+    lines = [f"# {target} ({sum(len(v) for v in by_tag.values())} ops)"]
+    for tag in sorted(by_tag, key=lambda t: (t.lower(), t)):
+        lines.append(f"### {tag}")
+        for key, o in sorted(by_tag[tag], key=lambda x: (x[1]["path"], x[1]["method"])):
+            summ = o.get("summary") or ""
+            if len(summ) > 120:
+                summ = summ[:119].rstrip() + "…"
+            s = f" - {summ}" if summ else ""
+            lines.append(f"{o['method']} {o['path']}{s} [{key}]")
+    emit("\n".join(lines), f"; full file: docs/api/index/{target}.md")
+
+
 def cmd_search(g, a):
     terms = [t for x in a.terms for t in words(x)]
     if not terms:
@@ -187,13 +266,16 @@ def cmd_op(g, a):
     k = resolve_op(g, a.name)
     o = g.ops[k]
     if a.depth is None:
-        emit(delink(read_doc(o["file"]), o["file"]), f"; full file: docs/api/{o['file']}")
-        return
-    import build_api_docs as B
-    m = B.load_model(SPECS)
-    B.build_graph(m)
-    op = m.ops[k]
-    emit(B.render_op(m, op, a.depth, B.Linker(None), B.standard_errors(m)))
+        text = delink(read_doc(o["file"]), o["file"])
+    else:
+        import build_api_docs as B
+        m = B.load_model(SPECS)
+        B.build_graph(m)
+        op = m.ops[k]
+        text = B.render_op(m, op, a.depth, B.Linker(None), B.standard_errors(m))
+    if a.brief:
+        text = strip_prose(text)
+    emit(text, f"; full file: docs/api/{o['file']}")
 
 
 def cmd_schema(g, a):
@@ -210,12 +292,15 @@ def cmd_schema(g, a):
     k = keys[0]
     s = g.schemas[k]
     if a.depth is None or a.depth == 1:
-        emit(delink(read_doc(s["file"]), s["file"]), f"; full file: docs/api/{s['file']}")
-        return
-    import build_api_docs as B
-    m = B.load_model(SPECS)
-    svc, name = k.split("/", 1)
-    emit(B.render_schema(m, svc, name, a.depth, B.Linker(None)))
+        text = delink(read_doc(s["file"]), s["file"])
+    else:
+        import build_api_docs as B
+        m = B.load_model(SPECS)
+        svc, name = k.split("/", 1)
+        text = B.render_schema(m, svc, name, a.depth, B.Linker(None))
+    if a.brief:
+        text = strip_prose(text)
+    emit(text, f"; full file: docs/api/{s['file']}")
 
 
 def reverse_refs(g):
@@ -336,9 +421,13 @@ def cmd_path(g, a):
 
 
 def main():
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    if hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     ap = argparse.ArgumentParser(prog="spec", description="Lookups over docs/api (see docs/api/index.md)")
     sp = ap.add_subparsers(dest="cmd", required=True)
+    sp.add_parser("services")
+    p = sp.add_parser("list")
+    p.add_argument("service")
     p = sp.add_parser("search")
     p.add_argument("terms", nargs="+")
     p.add_argument("--ops", action="store_true")
@@ -347,9 +436,11 @@ def main():
     p = sp.add_parser("op")
     p.add_argument("name")
     p.add_argument("--depth", type=int)
+    p.add_argument("--brief", action="store_true")
     p = sp.add_parser("schema")
     p.add_argument("name")
     p.add_argument("--depth", type=int)
+    p.add_argument("--brief", action="store_true")
     p = sp.add_parser("uses")
     p.add_argument("name")
     p = sp.add_parser("needs")
@@ -359,8 +450,8 @@ def main():
     p.add_argument("b")
     a = ap.parse_args()
     g = G()
-    {"search": cmd_search, "op": cmd_op, "schema": cmd_schema, "uses": cmd_uses,
-     "needs": cmd_needs, "path": cmd_path}[a.cmd](g, a)
+    {"services": cmd_services, "list": cmd_list, "search": cmd_search, "op": cmd_op,
+     "schema": cmd_schema, "uses": cmd_uses, "needs": cmd_needs, "path": cmd_path}[a.cmd](g, a)
 
 
 if __name__ == "__main__":

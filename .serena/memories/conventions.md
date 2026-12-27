@@ -1,16 +1,16 @@
 # Conventions & Gotchas
 
-## C# / .NET Core
-- `src/` targets `netstandard2.1` + C# `9.0` with `TreatWarningsAsErrors=true`: no C# 10+ syntax (`file`-scoped namespaces, `global using`, `required`, collection expressions, raw strings).
-- `IsExternalInit.cs` exists in `Hotelium.Domain/Common/` for `init` accessors.
-- `BalanceConfig` / `ChallengeConfig` / `CalendarConfig` JSON models use parameterless constructors + public setters.
-- Use `decimal` for money, integer game minutes/days for time, PCG32 streams for all randomness.
-- Update `SimulationSnapshot`, `SimulationStateHasher`, `SaveDtos`, and `SavePayloadMapper` together whenever adding persisted simulation state.
-- Apaleo OAuth uses `SendExplicitScopes = false` to avoid `HTTP 400 invalid_scope` on live sandbox.
+## C# / .NET
+- `src/` rules (`mem:tech_stack`): no C# 10+ syntax (`file`-scoped ns, `global using`, `required`, collection exprs, raw strings).
+- `IsExternalInit.cs` (`Hotelium.Domain/Common/`) enables `init`.
+- Config JSON models (`BalanceConfig`, `ChallengeConfig`, `CalendarConfig`): parameterless ctors + public setters.
+- `decimal` money, int minutes/days, PCG32 RNG.
+- New persisted state: update `SimulationSnapshot`, `SimulationStateHasher`, `SaveDtos`, `SavePayloadMapper` together.
+- Apaleo OAuth: `SendExplicitScopes = false` (avoids `HTTP 400 invalid_scope`).
 
-## Unity 6000.7 & Presentation
-- Avoid obsolete CS0618 APIs: use `FindAnyObjectByType<T>()` (never `FindFirstObjectByType`), `FindObjectsByType<T>()` (never `FindObjectsSortMode`), and never set `Camera.useOcclusionCulling`.
-- Standalone shader stripping trap: `Main.unity` builds meshes procedurally at runtime, so keep 4 serialized template materials under `Unity/Assets/Resources/Materials/` (`HoteliumLitOpaque`, `HoteliumLitEmissive`, `HoteliumLitTransparent`, `HoteliumUnlitTransparent`) AND keep `URP/Lit`, `URP/Unlit`, `URP/Particles/Unlit`, `Skybox/Procedural`, `UI/Default` in `GraphicsSettings.asset` `m_AlwaysIncludedShaders`. `RoomPalette` must clone those templates — never silently fall back to `Sprites/Default` for opaque 3D meshes (`ZWrite Off` breaks depth sorting).
-- Font guard: `UiTheme.IsFontUsable(Font)` verifies glyph advance via `RequestCharactersInTexture` + `GetCharacterInfo` before accepting `Resources.Load<Font>`, preventing blank UI if a `.ttf` is malformed. Set `VerticalWrapMode.Overflow` on tight HUD text so Inter ascenders never truncate.
-- Cutaway walls use pure camera yaw dot-product (`WallDuckDotThreshold`, min scale `0.32f`) — no radius pop or `SetActive(false)` on walls. Pause-safe animations (`PlayBuildBounce`, camera, UI) use `Time.unscaledDeltaTime`.
-- Do not commit `Unity/Assets/Captures/`, `.solomd-sync/`, `apaleo.local.json`, or `Unity/Builds/`.
+## Unity & Presentation
+- No obsolete CS0618 APIs: `FindAnyObjectByType<T>()`, `FindObjectsByType<T>()` (no `FindObjectsSortMode`), no `Camera.useOcclusionCulling`.
+- Shader stripping: keep 4 templates in `Unity/Assets/Resources/Materials/` (`HoteliumLitOpaque`, `HoteliumLitEmissive`, `HoteliumLitTransparent`, `HoteliumUnlitTransparent`) + `URP/Lit`, `URP/Unlit`, `URP/Particles/Unlit`, `Skybox/Procedural`, `UI/Default` in `GraphicsSettings.asset` `m_AlwaysIncludedShaders`. `RoomPalette` clones templates (never `Sprites/Default` fallback for opaque 3D).
+- Fonts: `UiTheme.IsFontUsable(Font)` checks glyph advance; `VerticalWrapMode.Overflow` on tight HUD text.
+- Cutaway walls: camera yaw dot-product (`WallDuckDotThreshold`, min `0.32f`), no radius pop/`SetActive(false)`. Pause-safe anims: `Time.unscaledDeltaTime`.
+- Never commit `Unity/Assets/Captures/`, `.solomd-sync/`, `Unity/Builds/` (creds: `mem:core`).

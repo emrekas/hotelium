@@ -1,184 +1,57 @@
 # Project Structure — Hotelium
 
-**Document type:** Implementation layout & naming standard  
-**Status:** Proposed  
-**Version:** 0.1  
-**Last updated:** 2026-12-24  
-**Authoritative for:** Repository folders, `.csproj` names, TFMs, namespaces, Unity project layout, test naming, and `.gitignore` rules.  
-**Related:** [01-system-architecture.md](../02-architecture/01-system-architecture.md) · [ADR-014](../02-architecture/07-technical-decisions/ADR-014-shared-library-layout-and-unity-consumption.md) · [01-development-roadmap.md](../05-planning/01-development-roadmap.md)
+Actual layout, `.csproj` matrix, test conventions, `.gitignore` rules. Links: [05-decisions.md](../02-architecture/05-decisions.md) · [04-integration-and-data.md](../02-architecture/04-integration-and-data.md).
 
-> This document specifies the **target** layout created in `WP-01` through `WP-08`. No `.csproj` or `.cs` files are created by this documentation task.
-
----
-
-## 1. Repository Root Layout
-
+## Repository Tree
 ```text
 hotelium/
-├── Hotelium.sln
-├── Directory.Build.props                # Enforces netstandard2.1 / LangVersion 9.0 / Nullable on src/
-├── Directory.Packages.props             # Central NuGet versions (Newtonsoft.Json, NUnit, etc.)
-├── .gitignore                           # Excludes bin/, obj/, Unity Library/, apaleo.local.json, synced DLLs
-│
-├── config/
-│   └── balance.json                     # Authoritative GDD §12 tuning numbers (copied to StreamingAssets)
-│
-├── src/                                 # Pure .NET libraries (netstandard2.1, C# 9, zero Unity refs)
-│   ├── Hotelium.Domain/
-│   ├── Hotelium.Simulation/
-│   ├── Hotelium.Application/
-│   ├── Hotelium.Infrastructure.Apaleo/
-│   └── Hotelium.Infrastructure.Persistence/
-│
-├── tests/                               # NUnit test projects (net8.0)
-│   ├── Hotelium.Tests.Domain/
-│   ├── Hotelium.Tests.Simulation/
-│   ├── Hotelium.Tests.Apaleo/
-│   ├── Hotelium.Tests.Persistence/
-│   └── Hotelium.Tests.Application/      # Headless vertical-slice E2E & replay tests
-│
-├── Unity/                               # Unity 6000.7.1f1 Windows project
-│   ├── Assets/
-│   │   ├── Hotelium/
-│   │   │   ├── Presentation/
-│   │   │   │   ├── Bootstrap/           # GameBootstrap (composition root), SimulationHost
-│   │   │   │   ├── Camera/              # IsometricCameraController (WASD, zoom, Q/E rotate)
-│   │   │   │   ├── World/               # GridRenderer, RoomBlockView, DoorView, OverlayController, AgentProxyView
-│   │   │   │   ├── Build/               # BuildToolController (drag-rect, door pick, demolish)
-│   │   │   │   ├── UI/                  # PropertyBrowser, KpiBar, FinancePanel, MarketPanel, LoansPanel, StaffPanel, ReviewsPanel, SpeedBar, SaveLoadPanel, GameOverModal
-│   │   │   │   └── Hotelium.Presentation.asmdef
-│   │   │   ├── Prefabs/                 # Primitive low-poly room blocks, doors, agent capsules
-│   │   │   ├── Materials/               # Flat colors & overlay tints
-│   │   │   └── Scenes/
-│   │   │       ├── Boot.unity
-│   │   │       └── HotelGame.unity
-│   │   ├── Plugins/
-│   │   │   └── Hotelium/                # Populated by tools/sync-unity-libs.ps1 (DLLs + portable PDBs; gitignored)
-│   │   └── StreamingAssets/
-│   │       └── Config/                  # Synced copy of config/balance.json
-│   ├── Packages/
-│   │   └── manifest.json                # Includes com.unity.nuget.newtonsoft-json
-│   └── ProjectSettings/
-│
-├── tools/
-│   ├── build_api_docs.py                # Existing OpenAPI doc generator
-│   ├── spec                             # Existing API spec search CLI
-│   └── sync-unity-libs.ps1              # Builds src/ & copies DLLs/PDBs + balance.json into Unity/
-│
-├── docs/api/                            # Generated Apaleo OpenAPI markdown reference (read-only)
-└── Documentation/                       # Architecture, discovery, GDD, planning docs
+├── Hotelium.sln, Directory.Packages.props, .gitignore, AGENTS.md, CLAUDE.md, CREDITS.md
+├── apaleo.local.json                    # Gitignored sandbox creds (NFR-005)
+├── config/                              # balance.json, calendar.json
+├── src/                                 # netstandard2.1 / C# 9.0 (src/Directory.Build.props)
+│   ├── Hotelium.Domain/                 # Building, Common, Economy, Events, Guests, Market, Operations, Properties, Reservations, Rooms
+│   ├── Hotelium.Simulation/             # Clock/, Navigation/, Randomness/, Scheduling/, State/(4), Systems/(16)
+│   ├── Hotelium.Application/            # Abstractions/, Commands/, Common/, Events/, Queries/, Services/
+│   ├── Hotelium.Infrastructure.Apaleo/  # Flat layout (DTOs, provider, mapper, auth/retry/read-only, LocalDemo)
+│   └── Hotelium.Infrastructure.Persistence/ # Flat layout (atomic writer, save repo/migrator, snapshot cache, config loader, paths)
+├── tests/                               # net8.0 NUnit (tests/Directory.Build.props)
+│   └── Hotelium.Tests.{Domain,Simulation,Apaleo,Persistence,Application}/
+├── Unity/Assets/
+│   ├── Hotelium/
+│   │   ├── Editor/, Fonts/, Materials/, Prefabs/, Rendering/, Scenes/Main.unity
+│   │   └── Presentation/                # Audio(2), Bootstrap(4), Build(1), Camera(1), UI(32), World(17)
+│   ├── Plugins/Hotelium/                # Synced DLLs/PDBs (gitignored)
+│   ├── StreamingAssets/                 # Synced config JSONs
+│   └── Furniture Mega Pack/, ThirdParty/, Resources/, Captures/
+├── tools/                               # build_api_docs.py, spec, sync-unity-libs.ps1
+├── docs/api/                            # Generated Apaleo OpenAPI markdown (read-only)
+└── Documentation/
 ```
 
----
+## `.csproj` Matrix & Dependencies
 
-## 2. `.csproj` Matrix, TFMs & Root Namespaces
+| Project | TFM / Lang | NuGet | Project Refs |
+|---|---|---|---|
+| `Hotelium.Domain` | `netstandard2.1` / `9.0` | — | — |
+| `Hotelium.Simulation` | `netstandard2.1` / `9.0` | — | `Domain` |
+| `Hotelium.Application` | `netstandard2.1` / `9.0` | — | `Domain`, `Simulation` |
+| `Hotelium.Infrastructure.Apaleo` | `netstandard2.1` / `9.0` | `Newtonsoft.Json` | `Application` |
+| `Hotelium.Infrastructure.Persistence` | `netstandard2.1` / `9.0` | `Newtonsoft.Json` | `Application`, `Domain`, `Simulation` |
+| `Hotelium.Tests.Domain` | `net8.0` / `12.0` | NUnit, Adapter, Test.Sdk | `Domain` |
+| `Hotelium.Tests.Simulation` | `net8.0` / `12.0` | same | `Domain`, `Simulation` |
+| `Hotelium.Tests.Apaleo` | `net8.0` / `12.0` | same | `Infrastructure.Apaleo`, `Application` |
+| `Hotelium.Tests.Persistence` | `net8.0` / `12.0` | same | `Infrastructure.Persistence`, `Application`, `Domain`, `Simulation` |
+| `Hotelium.Tests.Application` | `net8.0` / `12.0` | same | All 5 `src/` projects |
 
-| Project File | TFM | Lang | Root Namespace | Key NuGet Packages | Project References |
-|---|---|---|---|---|---|
-| `src/Hotelium.Domain/Hotelium.Domain.csproj` | `netstandard2.1` | `9.0` | `Hotelium.Domain` | *(none)* | *(none)* |
-| `src/Hotelium.Simulation/Hotelium.Simulation.csproj` | `netstandard2.1` | `9.0` | `Hotelium.Simulation` | *(none)* | `Hotelium.Domain` |
-| `src/Hotelium.Application/Hotelium.Application.csproj` | `netstandard2.1` | `9.0` | `Hotelium.Application` | *(none)* | `Hotelium.Domain`, `Hotelium.Simulation` |
-| `src/Hotelium.Infrastructure.Apaleo/Hotelium.Infrastructure.Apaleo.csproj` | `netstandard2.1` | `9.0` | `Hotelium.Infrastructure.Apaleo` | `Newtonsoft.Json` | `Hotelium.Application` |
-| `src/Hotelium.Infrastructure.Persistence/Hotelium.Infrastructure.Persistence.csproj` | `netstandard2.1` | `9.0` | `Hotelium.Infrastructure.Persistence` | `Newtonsoft.Json` | `Hotelium.Application`, `Hotelium.Domain`, `Hotelium.Simulation` |
-| `tests/Hotelium.Tests.Domain/Hotelium.Tests.Domain.csproj` | `net8.0` | `12.0` *(tests only)* | `Hotelium.Tests.Domain` | `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk` | `Hotelium.Domain` |
-| `tests/Hotelium.Tests.Simulation/Hotelium.Tests.Simulation.csproj` | `net8.0` | `12.0` | `Hotelium.Tests.Simulation` | `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk` | `Hotelium.Domain`, `Hotelium.Simulation` |
-| `tests/Hotelium.Tests.Apaleo/Hotelium.Tests.Apaleo.csproj` | `net8.0` | `12.0` | `Hotelium.Tests.Apaleo` | `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk` | `Hotelium.Infrastructure.Apaleo`, `Hotelium.Application` |
-| `tests/Hotelium.Tests.Persistence/Hotelium.Tests.Persistence.csproj` | `net8.0` | `12.0` | `Hotelium.Tests.Persistence` | `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk` | `Hotelium.Infrastructure.Persistence`, `Hotelium.Application`, `Hotelium.Domain`, `Hotelium.Simulation` |
-| `tests/Hotelium.Tests.Application/Hotelium.Tests.Application.csproj` | `net8.0` | `12.0` | `Hotelium.Tests.Application` | `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk` | All 5 `src/` projects |
+> `tools/sync-unity-libs.ps1` copies built `src/*.dll` into Unity; keep `src/` strictly `netstandard2.1` + C# `9.0`.
 
-> **Note:** Test projects may use `net8.0` and newer C# syntax since they never ship into Unity. **All `src/` projects remain strictly `netstandard2.1` + `LangVersion 9.0`.** `Directory.Build.props` applies `netstandard2.1` + `9.0` to `src/` only (e.g., via `src/Directory.Build.props` + `tests/Directory.Build.props` or MSBuild condition).
+## Key Modules
+- **`Simulation/State/`:** `GuestAgent`, `SimulationSnapshot`, `SimulationStateHasher`, `SimulationWorld`.
+- **`Simulation/Systems/` (16):** Core (`ScheduledEventDispatch`, `MarketAndDemand`, `ReservationLifecycle`, `GuestAgent`, `EmployeeAiAndTask`, `RoomMaintenance`, `EconomyAndAudit`, `ReputationAndProgression`, `DomainEventDispatch`) + Waves G–J (`Incident`, `MacroAndCompliance`, `RivalCompetition`, `MentorMission`, `FurnitureBonusHelper`).
+- **`Application/Services/`:** `GameFacade`, `GameSessionFactory`, `AutoPlacer`, `AutosaveCoordinator`, `BuildUndoStack`, `DomainEventPublisher`, `SavePayloadMapper`.
+- **`Infrastructure.Apaleo/`:** `ApaleoApiDtos`, `ApaleoHotelDataProvider`, `ApaleoOptions`, `ApaleoToSnapshotMapper`, `EnvironmentAndFileCredentialProvider`, `IDelayProvider`, `LocalDemoHotelDataProvider`, `OAuthClientCredentialsTokenProvider`, `ReadOnlyGuardHandler`, `RetryBackoffHandler`.
+- **`Infrastructure.Persistence/`:** `AtomicFileWriter`, `DefaultStoragePaths`, `FilePropertySnapshotCache`, `HoteliumJsonSettings`, `ISaveMigration`, `JsonBalanceConfigLoader`, `JsonSaveRepository`, `SaveGameEnvelope`, `SaveMigrator`, `V0ToV1SaveMigration`.
 
----
-
-## 3. Internal Folder Layout per `src/` Project
-
-### `src/Hotelium.Domain/`
-- `Common/` — Entity IDs, `Money`, `GameDate`, `GameTime`, `IDomainEvent`, `IsExternalInit` polyfill, `BalanceConfig`, enums
-- `Properties/` — `Hotel`, `AddressInfo`, `UnitExternalRef`, `ProgressionTier`, `PropertyStartMode`
-- `Building/` — `FloorGrid`, `PlacedRoom`, `GridCoord`, `RoomRect`, `DoorPlacement`, `RoomCategory`
-- `Rooms/` — `RoomType`, `Unit`, `UnitCondition`, `MaintenanceState`, `RoomArchetype`
-- `Guests/` — `Guest`, `GuestSegment`
-- `Reservations/` — `Reservation`, `Stay`, `LocalFolio`, `ReservationStatus`, `SatisfactionBreakdown`, `ReservationConflictChecker`
-- `Operations/` — `Employee`, `EmployeeCandidate`, `OperationalTask`, `EmployeeRole`, `EmployeeState`, `OperationalTaskType`
-- `Economy/` — `Ledger`, `FinancialTransaction`, `DailyFinancialSnapshot`, `Loan`, `LoanTier`, `MarketingState`, `MarketingTier`
-- `Market/` — `ReputationState`, `GuestReview`, `MarketEvent`
-- `Events/` — All concrete `IDomainEvent` implementations
-
-### `src/Hotelium.Simulation/`
-- `Clock/` — `SimulationClock`, `SimulationSpeed`, `TickBatchResult`
-- `Scheduling/` — `MinHeapPriorityQueue`, `ScheduledEvent`, `ScheduledEventType`, `EventScheduler`
-- `Randomness/` — `IRandomStream`, `Pcg32RandomStream`, `RngStreamRegistry`, `RngStreamState`
-- `Navigation/` — `GridNavigationService` (connectivity BFS + cached shortest paths)
-- `Systems/` — `ISimulationSystem` + the 8 ordered systems (`ScheduledEventDispatchSystem` .. `DomainEventDispatchSystem`)
-- `Determinism/` — `SimulationStateHasher`
-- `SimulationEngine.cs`, `SimulationContext.cs`, `SimulationState.cs`
-
-### `src/Hotelium.Application/`
-- `Abstractions/` — `IHotelDataProvider`, `IPropertySnapshotCache`, `ISaveRepository`, `IGameConfigLoader`, `IStoragePaths`, `IGameEventBus`, `ICredentialProvider`, `PropertySnapshot` DTOs
-- `Common/` — `CommandResult`, `CommandResult<T>`, `IGameApplicationService`, `InProcessGameEventBus`, `CommandJournal`
-- `Commands/` — One file per command group (`BuildCommands.cs`, `StaffCommands.cs`, `FinanceCommands.cs`, `PropertyCommands.cs`, `SimulationCommands.cs`, `SaveCommands.cs`)
-- `Queries/` — Immutable Read Model DTOs (`HotelOverviewDto`, `FloorGridReadModel`, `FinanceDashboardReadModel`, etc.)
-- `Services/` — `GameFacade`, `GameSessionFactory`, `AutoPlacer`, `AutosaveCoordinator`
-- `Events/` — Application-level UI notification events
-
-### `src/Hotelium.Infrastructure.Apaleo/`
-- `Auth/` — `ITokenProvider`, `OAuthClientCredentialsTokenProvider`, `EnvironmentAndFileCredentialProvider`, `ApaleoOptions`
-- `Http/` — `ReadOnlyGuardHandler`, `BearerTokenHandler`, `RetryBackoffHandler`, `IDelayProvider`, `ApaleoHttpClientFactory`
-- `Dtos/` — `internal` read-only DTOs matching `docs/api/` (property, unit group, unit, rate plan, rate item, time slice, error messages)
-- `Mapping/` — `ApaleoToSnapshotMapper`, `ArchetypeClassifier`, `LocalizationResolver`
-- `ApaleoHotelDataProvider.cs`
-- `LocalDemo/` — `LocalDemoHotelDataProvider.cs`, embedded JSON fixtures (`demo_muc.json`, `demo_brs.json`)
-
-### `src/Hotelium.Infrastructure.Persistence/`
-- `Paths/` — `DefaultStoragePaths`
-- `Config/` — `JsonBalanceConfigLoader`
-- `Cache/` — `FilePropertySnapshotCache`
-- `Saves/` — `SaveGameEnvelope`, `SaveGameMapper`, `JsonSaveRepository`, `CanonicalJsonHasher`, `ISaveMigration`, `SaveMigrator`, `Migrations/`
-
----
-
-## 4. Test Naming & Structure Conventions
-
-- **Framework:** NUnit 3/4 (consistent across all test projects).
-- **File naming:** `<SubjectUnderTest>Tests.cs` (e.g., `FloorGridTests.cs`, `ReservationConflictCheckerTests.cs`, `ApaleoHotelDataProviderTests.cs`, `JsonSaveRepositoryTests.cs`, `DeterminismReplayTests.cs`).
-- **Method naming:** `<MethodOrBehavior>_<Scenario>_<ExpectedOutcome>`  
-  Examples:
-  - `PlaceRoom_OverlappingExistingRoom_ReturnsBuildOverlapFailure()`
-  - `CheckOut_InHouseGuest_FlipsUnitDirtyAndCreatesCleaningTask()`
-  - `BrowsePropertiesAsync_WhenApiReturns204_ReturnsEmptyListAndStopsPaging()`
-  - `SaveAndReload_AtDay10_ProducesIdenticalDay30LedgerHash()`
-- **Fixtures & Builders:** Put local helpers in `Fixtures/` inside each test project (`HotelTestBuilder.cs`, `FakeHttpMessageHandler.cs`, `TempStorageScope.cs`).
-- **No live network in unit tests:** `Hotelium.Tests.Apaleo` uses `FakeHttpMessageHandler` exclusively; optional live sandbox tests (if added in `WP-09`) carry `[Category("LiveApaleo")]` and `[Explicit]`.
-
----
-
-## 5. Required `.gitignore` Entries (Applied in `WP-01`)
-
-```gitignore
-# .NET build outputs
-bin/
-obj/
-TestResults/
-
-# Local secrets (NFR-005 — never commit!)
-apaleo.local.json
-*.local.json
-.env
-
-# Synced Unity plugin artifacts (built by tools/sync-unity-libs.ps1)
-Unity/Assets/Plugins/Hotelium/*.dll
-Unity/Assets/Plugins/Hotelium/*.pdb
-Unity/Assets/Plugins/Hotelium/*.xml
-Unity/Assets/StreamingAssets/Config/balance.json
-
-# Unity generated folders
-Unity/[Ll]ibrary/
-Unity/[Tt]emp/
-Unity/[Oo]bj/
-Unity/[Bb]uild/
-Unity/[Bb]uilds/
-Unity/[Ll]ogs/
-Unity/[Uu]ser[Ss]ettings/
-```
-
-*(Note: Keep `Unity/Assets/Plugins/Hotelium/.gitkeep` or create folder inside `sync-unity-libs.ps1` so Unity doesn't track stale `.meta` orphans.)*
+## Test & `.gitignore` Conventions
+- **Tests:** `<Subject>Tests.cs`; `<Behavior>_<Scenario>_<Expected>`. Unit tests use `MockHttpMessageHandler`; live Apaleo tests use `[Explicit] [Category("LiveApaleo")]`.
+- **`.gitignore`:** `bin/`, `obj/`, `TestResults/`, `*.trx`, `*.coverage` · secrets (`apaleo.local.json`, `*.local.json`, `.env`) · `[Ss]aves/`, `[Cc]ache/` · synced DLLs/PDBs/XMLs & `StreamingAssets/Config/balance.json` · Unity `Library/`, `Temp/`, `Obj/`, `Build/`, `Builds/`, `Logs/`, `UserSettings/`, `MemoryCaptures/`, `Assets/Captures/`, `Unity/*.{csproj,sln,unityproj,pidb,booproj}`.
